@@ -1,0 +1,17 @@
+# Eras for era playlists. Copy to data/eras.toml and fill in your own.
+# Each era includes its start date and excludes its end date, so consecutive eras can share a boundary.
+
+[[era]]
+name = "School years"
+start = 2010-09-01
+end = 2014-07-01
+
+[[era]]
+name = "University"  # comments can go next to any field
+start = 2014-07-01
+end = 2018-07-01
+
+[[era]]
+name = "First job"
+start = 2018-07-01
+end = 2022-01-01

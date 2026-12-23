@@ -1,6 +1,6 @@
 """Playlists built from listening history, e.g. one playlist per era of your life."""
 
-import json
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from leitmotif.export import filter_by_date
 from leitmotif.paths import DATA_DIR
 from leitmotif.stats import top_tracks
 
-ERAS_FILE = DATA_DIR / "eras.json"
+ERAS_FILE = DATA_DIR / "eras.toml"
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private"
 
@@ -23,13 +23,16 @@ class Era:
     name: str
     start: str
     end: str
-    note: str = ""
 
 
 def load_eras(path: Path = ERAS_FILE) -> list[Era]:
-    """Eras from a JSON list of {"name", "start", "end", optional "note"} objects (see eras.example.json)."""
-    with open(path, encoding="utf-8") as f:
-        return [Era(**era) for era in json.load(f)]
+    """Eras from a TOML file of `[[era]]` tables with `name`, `start` and `end` (see eras.example.toml).
+
+    Dates can be TOML dates (`start = 2024-01-01`) or strings.
+    """
+    with open(path, "rb") as f:
+        eras = tomllib.load(f)["era"]
+    return [Era(name=era["name"], start=str(era["start"]), end=str(era["end"])) for era in eras]
 
 
 def create_playlist(

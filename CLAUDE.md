@@ -31,7 +31,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
   `skip_rates`, `end_reasons`, `listening_over_time`.
-- `playlists.py`: `Era`, `load_eras` (`data/eras.json`), `era_top_tracks` (preview), `create_playlist` and
+- `playlists.py`: `Era`, `load_eras` (`data/eras.toml`), `era_top_tracks` (preview), `create_playlist` and
   `create_era_playlists` (`dry_run=True` by default).
 
 Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
@@ -40,7 +40,7 @@ Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal on
 ## Data (git-ignored, personal)
 
 - Export: `data/Spotify Extended Streaming History/Streaming_History_{Audio,Video}_*.json`
-- API cache: `data/cache/`; eras: `data/eras.json` (template: `eras.example.json`)
+- API cache: `data/cache/`; eras: `data/eras.toml` (template: `eras.example.toml`)
 - Key columns: `ts`, `ms_played`, `master_metadata_track_name`, `master_metadata_album_artist_name`,
   `spotify_track_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`, `content_type`
 - `skipped` undercounts skips; `reason_end == "fwdbtn"` is far more common.

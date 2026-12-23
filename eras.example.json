@@ -1,5 +1,0 @@
-[
-  {"name": "School years", "start": "2010-09-01", "end": "2014-07-01"},
-  {"name": "University", "start": "2014-07-01", "end": "2018-07-01", "note": "optional free text"},
-  {"name": "First job", "start": "2018-07-01", "end": "2022-01-01"}
-]
