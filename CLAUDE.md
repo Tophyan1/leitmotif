@@ -37,9 +37,8 @@ The owner is the main user; friends may later clone it and run it with their own
   default, or `"streams"`), `create_playlist`, `create_era_playlists` (`dry_run=True` by default; computes weights
   when ranking by score).
 
-- `eras.py`: `weekly_profiles` (weeks × artists/tracks), `coherent_eras` (main: greedy stretches of mutually similar
-  weeks, bar 0.65, min 8 weeks, gaps allowed), `novelty` / `detect_boundaries` (split everything at change points),
-  `boundary_distances`.
+- `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
+  mutually similar weeks, bar 0.65, min 8 weeks; weeks that fit no stretch belong to no era).
 
 Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
