@@ -75,6 +75,17 @@ def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     return history[history["content_type"] == "track"]
 
 
+def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz: str = "UTC") -> pd.DataFrame:
+    """Rows with `start <= ts < end`, dates read in time zone `tz`. A missing bound means unbounded."""
+    ts = history["ts"].dt.tz_convert(tz)
+    mask = pd.Series(True, index=history.index)
+    if start is not None:
+        mask &= ts >= pd.Timestamp(start, tz=tz)
+    if end is not None:
+        mask &= ts < pd.Timestamp(end, tz=tz)
+    return history.loc[mask]
+
+
 def _content_type(df: pd.DataFrame) -> pd.Series:
     content = pd.Series("unknown", index=df.index, dtype="string")
     content[df["audiobook_uri"].notna()] = "audiobook"

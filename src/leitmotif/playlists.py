@@ -7,8 +7,9 @@ from pathlib import Path
 import pandas as pd
 import spotipy
 
-from leitmotif.export import tracks_only
+from leitmotif.export import filter_by_date
 from leitmotif.paths import DATA_DIR
+from leitmotif.stats import top_tracks
 
 ERAS_FILE = DATA_DIR / "eras.json"
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
@@ -29,38 +30,6 @@ def load_eras(path: Path = ERAS_FILE) -> list[Era]:
     """Eras from a JSON list of {"name", "start", "end", optional "note"} objects (see eras.example.json)."""
     with open(path, encoding="utf-8") as f:
         return [Era(**era) for era in json.load(f)]
-
-
-def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz: str = "UTC") -> pd.DataFrame:
-    """Rows with `start <= ts < end`, dates read in time zone `tz`. A missing bound means unbounded."""
-    ts = history["ts"].dt.tz_convert(tz)
-    mask = pd.Series(True, index=history.index)
-    if start is not None:
-        mask &= ts >= pd.Timestamp(start, tz=tz)
-    if end is not None:
-        mask &= ts < pd.Timestamp(end, tz=tz)
-    return history.loc[mask]
-
-
-def top_tracks(history: pd.DataFrame, limit: int | None = 100) -> pd.DataFrame:
-    """Most streamed tracks, one row each: URI, name, artist, album, streams and total time played.
-
-    Ranked by stream count, ties broken by time played.
-    """
-    ranked = (
-        tracks_only(history)
-        .groupby("spotify_track_uri", observed=True)
-        .agg(
-            name=("master_metadata_track_name", "first"),
-            artist=("master_metadata_album_artist_name", "first"),
-            album=("master_metadata_album_album_name", "first"),
-            streams=("ts", "size"),
-            ms_played=("ms_played", "sum"),
-        )
-        .sort_values(["streams", "ms_played"], ascending=False)
-        .reset_index()
-    )
-    return ranked if limit is None else ranked.head(limit)
 
 
 def create_playlist(
@@ -90,7 +59,7 @@ def create_playlist(
 
 def era_top_tracks(history: pd.DataFrame, eras: list[Era], limit: int | None = 100) -> dict[str, pd.DataFrame]:
     """Top tracks per era, keyed by era name: the preview of what `create_era_playlists` would add."""
-    return {era.name: top_tracks(filter_by_date(history, era.start, era.end), limit) for era in eras}
+    return {era.name: top_tracks(filter_by_date(history, era.start, era.end), limit=limit) for era in eras}
 
 
 def create_era_playlists(
@@ -106,6 +75,6 @@ def create_era_playlists(
     for era in eras:
         streams = filter_by_date(history, era.start, era.end)
         description = f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
-        uris = top_tracks(streams, limit)["spotify_track_uri"].tolist()
+        uris = top_tracks(streams, limit=limit)["spotify_track_uri"].tolist()
         urls[era.name] = create_playlist(sp, uris, era.name, description, public=public, dry_run=dry_run)
     return urls
