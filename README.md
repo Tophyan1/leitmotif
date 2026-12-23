@@ -50,6 +50,8 @@ Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
+- `sweep`: screen many detection settings automatically (proxy metrics, finalists)
+- `abtest`: blind A/B judging of two variants in a notebook, answers in `data/ab/`
 
 ## Development
 
