@@ -17,7 +17,7 @@ ITEM_COLUMNS = {"artist": "master_metadata_album_artist_name", "track": "spotify
 
 
 def weekly_profiles(
-    history: pd.DataFrame, weights: pd.Series | None = None, by: Literal["artist", "track"] = "artist"
+    history: pd.DataFrame, weights: pd.Series | None = None, by: Literal["artist", "track"] = "track"
 ) -> pd.DataFrame:
     """Weeks × artists (or tracks): weighted plays per week, with empty weeks included as zero rows.
 
@@ -36,7 +36,7 @@ def weekly_profiles(
 
 
 def similarity_matrix(
-    profiles: pd.DataFrame, smooth_weeks: int = 4, min_plays: float = 40.0
+    profiles: pd.DataFrame, smooth_weeks: int = 8, min_plays: float = 20.0
 ) -> tuple[np.ndarray, np.ndarray]:
     """Week × week cosine similarity of profiles summed over `smooth_weeks` (centred), and which weeks are usable.
 
@@ -51,13 +51,16 @@ def similarity_matrix(
 
 def coherent_eras(
     profiles: pd.DataFrame,
-    bar: float = 0.65,
-    min_weeks: int = 8,
-    smooth_weeks: int = 4,
-    min_plays: float = 40.0,
+    bar: float = 0.5,
+    min_weeks: int = 12,
+    smooth_weeks: int = 8,
+    min_plays: float = 20.0,
     include_gaps: bool = False,
 ) -> list[Era]:
     """Eras found on their own: stretches of at least `min_weeks` weeks whose weeks resemble each other.
+
+    The defaults suit track profiles (`weekly_profiles(..., by="track")`, the default); artist profiles are more
+    alike week to week and need a higher `bar` (around 0.65).
 
     A stretch scores the sum over its pairs of weeks of (similarity - `bar`); unusable weeks count -1 against it.
     The best-scoring stretch becomes an era, its weeks are taken, and the search repeats until no stretch scores

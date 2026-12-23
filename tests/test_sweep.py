@@ -21,7 +21,14 @@ def test_run_metrics_on_two_clean_tastes(tmp_path):
 
 def test_sweep_saves_one_run_per_combination(tmp_path):
     history = taste_history(tmp_path)
-    grid = {"bar": [0.4, 0.5], "min_weeks": [4], "smooth_weeks": [1], "min_plays": [1], "weighted": [False]}
+    grid = {
+        "bar": [0.4, 0.5],
+        "min_weeks": [4],
+        "smooth_weeks": [1],
+        "min_plays": [1],
+        "by": ["artist"],
+        "weighted": [False],
+    }
     table = sweep(history, None, grid, runs_dir=tmp_path / "runs")
     assert len(table) == 2
     assert set(list_runs(tmp_path / "runs")["run"]) == set(table["run"])
