@@ -41,6 +41,9 @@ def test_finalists_keep_pareto_front_and_filters():
         }
     )
     assert finalists(table)["run"].tolist() == ["good", "other"]
+    assert finalists(table, eras_range=(1, 10))["run"].tolist() == ["good"]
+    duplicate = pd.concat([table, table.iloc[[0]].assign(run="same-as-good")])
+    assert finalists(duplicate)["run"].tolist() == ["good", "other"]
 
 
 def test_visibly_different():
