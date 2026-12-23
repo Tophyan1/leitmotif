@@ -34,9 +34,10 @@ The owner is the main user; friends may later clone it and run it with their own
 - `scoring.py`: `play_weights` (completion × start-reason intent, ×0.7 on shuffle), `listening_weights(sp, history)`
   (same, durations from the API), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst.
-- `playlists.py`: `Era`, `load_eras` (`data/eras.toml`), `era_ranking` / `era_top_tracks` (`ranking="score"` by
-  default, or `"streams"`), `create_playlist`, `create_era_playlists` (`dry_run=True` by default; computes weights
-  when ranking by score).
+- `playlists.py`: `Era` (optional `description` for its playlist), `load_eras` (`data/eras.toml`), `era_ranking` /
+  `era_top_tracks` (`ranking="score"` by default, or `"streams"`), `create_playlist`, `create_era_playlists`
+  (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
+  create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
