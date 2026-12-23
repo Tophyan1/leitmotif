@@ -5,6 +5,7 @@
 .env
 .cache
 .cache-*
+.spotify_token_cache
 
 # Python / uv
 __pycache__/
