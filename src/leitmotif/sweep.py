@@ -77,15 +77,25 @@ def sweep(
     return pd.DataFrame(rows)
 
 
-def finalists(table: pd.DataFrame, n: int = 4, min_coverage: float = 0.7, min_stability: float = 0.8) -> pd.DataFrame:
+def finalists(
+    table: pd.DataFrame,
+    n: int = 4,
+    min_coverage: float = 0.7,
+    min_stability: float = 0.8,
+    eras_range: tuple[int, int] | None = None,
+) -> pd.DataFrame:
     """A few good, different runs for a person to judge.
 
-    Keeps runs covering at least `min_coverage` of listened weeks and with stability at least `min_stability`,
-    then those not beaten on every one of coherence, distinctness and specificity by another run (Pareto front),
-    then up to `n` of them spread over the number of eras (few long eras to many short ones).
+    Keeps runs covering at least `min_coverage` of listened weeks, with stability at least `min_stability` and,
+    if given, a number of eras within `eras_range` (inclusive); then those not beaten on every one of coherence,
+    distinctness and specificity by another run (Pareto front); then up to `n` of them spread over the number of
+    eras. Runs with identical metrics (settings that made no difference) count once.
     """
     metrics = ["coherence", "distinctness", "specificity"]
     pool = table[(table["coverage"] >= min_coverage) & (table["stability"] >= min_stability)]
+    if eras_range is not None:
+        pool = pool[pool["eras"].between(*eras_range)]
+    pool = pool.drop_duplicates(subset=["eras", "coverage", *metrics])
     values = pool[metrics].to_numpy()
     dominated = [bool(((values >= row).all(axis=1) & (values > row).any(axis=1)).any()) for row in values]
     front = pool[~np.array(dominated, dtype=bool)].sort_values(["eras", "specificity"], ascending=[True, False])
