@@ -17,3 +17,6 @@ __pycache__/
 
 # IDE
 .idea/
+
+# Notebooks: untracked until cleaned up
+/notebooks/*.ipynb

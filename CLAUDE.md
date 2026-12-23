@@ -26,12 +26,12 @@ Extended Streaming History data, enriched via the Spotify Web API. Setup and pla
   - `get_every_track(sp, streaming_data)` / `get_every_artist(sp, tracks)`: batch-fetch metadata from the
     Spotify API (batch size 50, the API max). Both have a TODO to cache results to disk.
 
-**Notebooks (`notebooks/`)**: import from `leitmotif.pipeline`.
+**Notebooks (`notebooks/`)**: import from `leitmotif.pipeline`. Git-ignored (`/notebooks/*.ipynb`) until
+they are cleaned up; they exist only locally.
 - `better_wrapped.ipynb`: main analysis
 - `playlist_from_period.ipynb`: creates Spotify playlists from the top tracks of a time period (OAuth; its
   token cache `.cache` is git-ignored)
 - `extra_data_collection.ipynb`: inspects cached track data
-- `sample.ipynb`: exploratory scratch
 
 ## Data (git-ignored, personal)
 

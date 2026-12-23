@@ -29,8 +29,7 @@ enriched with metadata from the Spotify Web API.
 ## Layout
 
 - `src/leitmotif/pipeline.py`: loading the streaming history and fetching track/artist metadata
-- `notebooks/`: analysis (`better_wrapped.ipynb`), era playlists (`playlist_from_period.ipynb`),
-  exploration (`sample.ipynb`, `extra_data_collection.ipynb`)
+- `notebooks/`: analysis notebooks; untracked for now until they are cleaned up
 
 Notebook outputs are stripped on commit by the `nbstripout` pre-commit hook.
 
