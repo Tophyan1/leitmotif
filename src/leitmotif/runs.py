@@ -146,15 +146,15 @@ def compare_runs(a: Run, b: Run) -> pd.DataFrame:
     b_eras = music_eras_only(b.eras)
     rows = []
     for era in music_eras_only(a.eras):
-        best = max(b_eras, key=lambda other: _overlap(era, other), default=None)
-        match = best if best is not None and _overlap(era, best) > 0 else None
+        best = max(b_eras, key=lambda other: era_overlap(era, other), default=None)
+        match = best if best is not None and era_overlap(era, best) > 0 else None
         rows.append(
             {
                 "a_start": era.start,
                 "a_end": era.end,
                 "b_start": match.start if match else None,
                 "b_end": match.end if match else None,
-                "overlap": round(_overlap(era, match), 2) if match else 0.0,
+                "overlap": round(era_overlap(era, match), 2) if match else 0.0,
                 "start_shift_weeks": _shift(era.start, match.start) if match else None,
                 "end_shift_weeks": _shift(era.end, match.end) if match else None,
             }
@@ -166,7 +166,8 @@ def _weeks(era: Era) -> int:
     return (dt.date.fromisoformat(era.end) - dt.date.fromisoformat(era.start)).days // 7
 
 
-def _overlap(a: Era, b: Era) -> float:
+def era_overlap(a: Era, b: Era) -> float:
+    """Shared days of two periods divided by the days covered by either (0 to 1)."""
     a0, a1 = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
     b0, b1 = dt.date.fromisoformat(b.start), dt.date.fromisoformat(b.end)
     shared = (min(a1, b1) - max(a0, b0)).days
