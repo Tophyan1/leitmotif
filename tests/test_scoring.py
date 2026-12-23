@@ -1,7 +1,6 @@
 import pandas as pd
 import pytest
 
-from leitmotif.playlists import Era
 from leitmotif.scoring import FULL_LISTEN_MS, era_scores, play_weights
 
 from .conftest import play, write_export
@@ -40,9 +39,7 @@ def test_era_scores_demote_evergreens(tmp_path):
         records += [play(f"2024-{month:02d}-01T10:00:00Z", "ever") for _ in range(4)]
     records += [play("2024-03-02T10:00:00Z", "era") for _ in range(3)]
     history = history_from(tmp_path, records)
-    march = Era("March", "2024-03-01", "2024-04-01")
-
-    scores = era_scores(history, march, pseudocount=1.0)
+    scores = era_scores(history, "2024-03-01", "2024-04-01", pseudocount=1.0)
     assert scores["spotify_track_uri"].tolist() == ["spotify:track:era", "spotify:track:ever"]
     assert scores.set_index("spotify_track_uri").loc["spotify:track:ever", "streams"] == 4
     assert scores["lift"].between(1.0, 10.0).all()

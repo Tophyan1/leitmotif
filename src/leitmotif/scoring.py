@@ -10,9 +10,10 @@ The combined score (see `era_scores`) multiplies a volume term by how specific t
 
 import numpy as np
 import pandas as pd
+import spotipy
 
 from leitmotif.export import filter_by_date, tracks_only
-from leitmotif.playlists import Era
+from leitmotif.metadata import get_tracks, tracks_frame
 
 FULL_LISTEN_MS = 30_000  # used as completion when a track's duration is unknown: Spotify's stream threshold
 
@@ -59,14 +60,21 @@ def play_weights(
     return (completion * intent).rename("weight")
 
 
+def listening_weights(sp: spotipy.Spotify, history: pd.DataFrame) -> pd.Series:
+    """`play_weights` with track durations from the Spotify API (cached, see `metadata`)."""
+    durations = tracks_frame(get_tracks(sp, tracks_only(history)["spotify_track_uri"]))
+    return play_weights(history, durations.set_index("spotify_track_uri")["duration_ms"])
+
+
 def era_scores(
     history: pd.DataFrame,
-    era: Era,
+    start: str | None,
+    end: str | None,
     weights: pd.Series | None = None,
     pseudocount: float = 5.0,
     max_lift: float = 10.0,
 ) -> pd.DataFrame:
-    """Every track played in `era`, ranked by the combined score, with the parts of the score.
+    """Every track played from `start` (included) to `end` (excluded), ranked by the combined score, with the parts of the score.
 
     `weights` is a per-play weight aligned with `history` (default: 1 per play, i.e. raw counts).
     Lift is smoothed as (observed + pseudocount) / (expected + pseudocount), where expected is the
@@ -75,7 +83,7 @@ def era_scores(
     music = tracks_only(history)
     weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
     music = music.assign(weight=weight)
-    in_era = filter_by_date(music, era.start, era.end)
+    in_era = filter_by_date(music, start, end)
 
     keys = ["spotify_track_uri"]
     overall = music.groupby(keys, observed=True)["weight"].sum()
