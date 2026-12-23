@@ -55,6 +55,7 @@ def coherent_eras(
     min_weeks: int = 8,
     smooth_weeks: int = 4,
     min_plays: float = 40.0,
+    include_gaps: bool = False,
 ) -> list[Era]:
     """Eras found on their own: stretches of at least `min_weeks` weeks whose weeks resemble each other.
 
@@ -62,6 +63,9 @@ def coherent_eras(
     The best-scoring stretch becomes an era, its weeks are taken, and the search repeats until no stretch scores
     above 0. A higher `bar` gives shorter, tighter eras and leaves more weeks out. Returned in date order, named by
     their months.
+
+    With `include_gaps`, the periods between (and around) eras are returned too: kind "quiet" when most of their
+    weeks have too little listening, "transition" otherwise.
     """
     similarity, usable = similarity_matrix(profiles, smooth_weeks, min_plays)
     gain = similarity - bar
@@ -89,10 +93,28 @@ def coherent_eras(
         taken[best[0] : best[1]] = True
         stretches.append(best)
     weeks = profiles.index
-    eras = []
+    week_end = weeks[-1] + pd.Timedelta(days=7)
+    eras: list[Era] = []
+    cursor = 0
     for i, j in sorted(stretches):
-        start, end = weeks[i], weeks[j - 1] + pd.Timedelta(days=7)
-        eras.append(
-            Era(name=f"{start:%Y-%m} to {weeks[j - 1]:%Y-%m}", start=f"{start:%Y-%m-%d}", end=f"{end:%Y-%m-%d}")
-        )
+        if include_gaps and i > cursor:
+            eras.append(_gap(weeks, usable, cursor, i, week_end))
+        eras.append(_period(weeks, i, j, week_end, "era"))
+        cursor = j
+    if include_gaps and cursor < n:
+        eras.append(_gap(weeks, usable, cursor, n, week_end))
     return eras
+
+
+def _period(weeks: pd.DatetimeIndex, i: int, j: int, week_end: pd.Timestamp, kind: str) -> Era:
+    start = weeks[i]
+    end = weeks[j] if j < len(weeks) else week_end
+    label = f"{start:%Y-%m} to {weeks[j - 1]:%Y-%m}"
+    return Era(
+        name=label if kind == "era" else f"{kind} {label}", start=f"{start:%Y-%m-%d}", end=f"{end:%Y-%m-%d}", kind=kind
+    )
+
+
+def _gap(weeks: pd.DatetimeIndex, usable: np.ndarray, i: int, j: int, week_end: pd.Timestamp) -> Era:
+    kind = "quiet" if (~usable[i:j]).mean() > 0.5 else "transition"
+    return _period(weeks, i, j, week_end, kind)

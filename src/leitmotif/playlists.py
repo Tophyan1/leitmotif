@@ -1,5 +1,6 @@
 """Playlists built from listening history, e.g. one playlist per era of your life."""
 
+import datetime as dt
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Literal
 import pandas as pd
 import spotipy
 
+from leitmotif import tomlio
 from leitmotif.export import filter_by_date
 from leitmotif.paths import DATA_DIR
 from leitmotif.scoring import era_scores, listening_weights
@@ -18,23 +20,51 @@ ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private"
 
 
+ERA_KINDS = ("era", "transition", "quiet")
+
+
 @dataclass(frozen=True)
 class Era:
-    """A named period. `start` is included, `end` is excluded, so consecutive eras share a boundary date."""
+    """A named period. `start` is included, `end` is excluded, so consecutive eras share a boundary date.
+
+    `kind` is "era", or for periods between detected eras "transition" (listening that fits no era) or "quiet"
+    (too little listening to tell).
+    """
 
     name: str
     start: str
     end: str
+    kind: str = "era"
+
+    def __post_init__(self) -> None:
+        if self.kind not in ERA_KINDS:
+            raise ValueError(f"Era kind must be one of {ERA_KINDS}, not {self.kind!r}")
 
 
 def load_eras(path: Path = ERAS_FILE) -> list[Era]:
-    """Eras from a TOML file of `[[era]]` tables with `name`, `start` and `end` (see eras.example.toml).
-
-    Dates can be TOML dates (`start = 2024-01-01`) or strings.
+    """Eras from a TOML file of `[[era]]` tables with `name`, `start`, `end` and optional `kind` (see
+    eras.example.toml). Dates can be TOML dates (`start = 2024-01-01`) or strings.
     """
     with open(path, "rb") as f:
         eras = tomllib.load(f)["era"]
-    return [Era(name=era["name"], start=str(era["start"]), end=str(era["end"])) for era in eras]
+    return [
+        Era(name=era["name"], start=str(era["start"]), end=str(era["end"]), kind=era.get("kind", "era")) for era in eras
+    ]
+
+
+def save_eras(eras: list[Era], path: Path, header: str = "") -> None:
+    """Write eras in the format `load_eras` reads (no comments are kept; use `header` for a note on top)."""
+    rows = [
+        {"name": era.name, "start": dt.date.fromisoformat(era.start), "end": dt.date.fromisoformat(era.end)}
+        | ({"kind": era.kind} if era.kind != "era" else {})
+        for era in eras
+    ]
+    tomlio.write(path, {"era": rows}, header=header)
+
+
+def music_eras_only(eras: list[Era]) -> list[Era]:
+    """Only the eras proper, without transitions and quiet periods."""
+    return [era for era in eras if era.kind == "era"]
 
 
 def create_playlist(
