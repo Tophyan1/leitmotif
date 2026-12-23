@@ -1,6 +1,6 @@
 # 0002. Rank era playlists by era score instead of raw stream count
 
-- **Status:** Accepted
+- **Status:** Accepted; volume term amended by [0003](0003-score-era-tracks-by-their-best-week.md)
 - **Date:** 2026-12-23
 - **Deciders:** repo owner
 
