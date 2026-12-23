@@ -3,10 +3,13 @@
 The combined score (see `era_scores`) multiplies a volume term by how specific the track is to the era:
 
 - each play is weighted by how much of the track was heard and how deliberately it was started;
-- volume is log(1 + weighted plays in the era), so a binge can't drown everything else;
+- volume is log(1 + the most weighted plays in any 7 days of the era) by default ("burst": the songs you couldn't
+  stop playing), or log(1 + all weighted plays in the era) ("total"); the log keeps a binge from drowning the rest;
 - specificity is the smoothed lift of the track's share of listening in the era over its share overall,
   so songs played steadily for years ("evergreens") stop topping every era.
 """
+
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -73,13 +76,20 @@ def era_scores(
     weights: pd.Series | None = None,
     pseudocount: float = 5.0,
     max_lift: float = 10.0,
+    volume: Literal["burst", "total"] = "burst",
+    burst_days: int = 7,
 ) -> pd.DataFrame:
-    """Every track played from `start` (included) to `end` (excluded), ranked by the combined score, with the parts of the score.
+    """Every track played from `start` (included) to `end` (excluded), ranked by the combined score, with the parts
+    of the score.
 
     `weights` is a per-play weight aligned with `history` (default: 1 per play, i.e. raw counts).
     Lift is smoothed as (observed + pseudocount) / (expected + pseudocount), where expected is the
     track's overall share of weighted listening times the era's total, then clipped to [1, max_lift].
+    Volume is log(1 + `burst`), the most weighted plays in any `burst_days` consecutive calendar days (UTC) of the
+    era, or with `volume="total"` log(1 + all weighted plays in the era).
     """
+    if volume not in ("burst", "total"):
+        raise ValueError(f"volume must be 'burst' or 'total', not {volume!r}")
     music = tracks_only(history)
     weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
     music = music.assign(weight=weight)
@@ -95,14 +105,43 @@ def era_scores(
     )
     expected = overall.reindex(era_tracks.index) / overall.sum() * in_era["weight"].sum()
     lift = ((era_tracks["weighted"] + pseudocount) / (expected + pseudocount)).clip(1.0, max_lift)
+    burst = best_window(in_era, burst_days).reindex(era_tracks.index).fillna(0.0)
     return (
         era_tracks.assign(
+            burst=burst,
             expected=expected,
             lift=lift,
-            volume=np.log1p(era_tracks["weighted"]),
+            volume=np.log1p(burst if volume == "burst" else era_tracks["weighted"]),
             score=lambda x: x["volume"] * x["lift"],
             era_share_of_track=era_tracks["weighted"] / overall.reindex(era_tracks.index),
         )
         .sort_values(["score", "weighted"], ascending=False)
         .reset_index()
     )
+
+
+def best_window(plays: pd.DataFrame, days: int = 7) -> pd.Series:
+    """Per track: the most `weight` in any `days` consecutive calendar days (UTC), from columns
+    spotify_track_uri, ts and weight.
+
+    A best window always starts on the day of a play, so for each play the window [its day, its day + `days`) is
+    summed with a cumulative sum over the plays sorted by track and time.
+    """
+    if plays.empty:
+        return pd.Series(dtype="float", name="burst")
+    data = pd.DataFrame(
+        {
+            "track": plays["spotify_track_uri"].astype("object").to_numpy(),
+            "day": plays["ts"].dt.tz_convert("UTC").dt.floor("D").dt.tz_localize(None).to_numpy(),
+            "weight": plays["weight"].to_numpy(dtype="float"),
+        }
+    ).sort_values(["track", "day"], ignore_index=True)
+    codes, tracks = pd.factorize(data["track"])
+    day_number = (data["day"] - pd.Timestamp("1970-01-01")).dt.days.to_numpy()
+    span = int(day_number.max() - day_number.min()) + days + 1
+    keys = codes.astype("int64") * span + (day_number - day_number.min())
+    window_end = np.searchsorted(keys, keys + days, side="left")
+    cumulative = np.concatenate([[0.0], np.cumsum(data["weight"].to_numpy())])
+    window = cumulative[window_end] - cumulative[np.arange(len(data))]
+    best = pd.Series(window).groupby(codes).max()
+    return pd.Series(best.to_numpy(), index=pd.Index(tracks, name="spotify_track_uri"), name="burst")

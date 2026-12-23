@@ -46,7 +46,7 @@ Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 - `client`: Spotify API client from `.env`, app-only or logged in (`spotify_client(scope)`)
 - `metadata`: track and artist data from the API, cached in `data/cache/` so each item is fetched once
 - `stats`: rankings, skip rates, end reasons, listening over time, genres
-- `scoring`: how much a track defines a period (weighted plays × lift over its usual share)
+- `scoring`: how much a track defines a period (its best 7 days of weighted plays × lift over its usual share)
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings

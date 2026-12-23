@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.scoring import FULL_LISTEN_MS, era_scores, play_weights
+from leitmotif.scoring import FULL_LISTEN_MS, best_window, era_scores, play_weights
 
 from .conftest import play, write_export
 
@@ -43,3 +43,40 @@ def test_era_scores_demote_evergreens(tmp_path):
     assert scores["spotify_track_uri"].tolist() == ["spotify:track:era", "spotify:track:ever"]
     assert scores.set_index("spotify_track_uri").loc["spotify:track:ever", "streams"] == 4
     assert scores["lift"].between(1.0, 10.0).all()
+
+
+def test_burst_favours_concentrated_listening(tmp_path):
+    # "binge": 6 plays in one week; "steady": 9 plays, one a week; both only ever played in this period
+    records = [play(f"2024-03-0{d}T10:00:00Z", "binge") for d in range(1, 7)]
+    records += [play(f"2024-{1 + w // 4:02d}-{1 + 7 * (w % 4):02d}T10:00:00Z", "steady") for w in range(9)]
+    history = history_from(tmp_path, records)
+
+    burst = era_scores(history, "2024-01-01", "2024-06-01", pseudocount=1.0)
+    total = era_scores(history, "2024-01-01", "2024-06-01", pseudocount=1.0, volume="total")
+    assert burst["spotify_track_uri"].tolist() == ["spotify:track:binge", "spotify:track:steady"]
+    assert total["spotify_track_uri"].tolist() == ["spotify:track:steady", "spotify:track:binge"]
+    assert burst.set_index("spotify_track_uri")["burst"].to_dict() == {
+        "spotify:track:binge": 6,
+        "spotify:track:steady": 1,
+    }
+
+
+def test_best_window_counts_calendar_days(tmp_path):
+    records = [
+        play("2024-01-01T23:00:00Z", "a"),
+        play("2024-01-07T01:00:00Z", "a"),  # day 7 of a window starting Jan 1: inside
+        play("2024-01-08T00:30:00Z", "a"),  # day 8: outside that window, inside one starting Jan 7
+        play("2024-01-08T02:00:00Z", "b"),
+    ]
+    history = history_from(tmp_path, records)
+    music = history.assign(weight=1.0)
+    best = best_window(music, days=7)
+    assert best.to_dict() == {"spotify:track:a": 2.0, "spotify:track:b": 1.0}
+    assert best_window(music, days=8)["spotify:track:a"] == 3.0
+    assert best_window(music.iloc[0:0]).empty
+
+
+def test_unknown_volume_raises(tmp_path):
+    history = history_from(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
+    with pytest.raises(ValueError):
+        era_scores(history, None, None, volume="peak")
