@@ -26,7 +26,7 @@ def taste_history(tmp_path, silent_weeks=6):
     return load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
 
 
-SMALL = DetectionParams(bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, weighted=False)
+SMALL = DetectionParams(bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, by="artist", weighted=False)
 
 
 def test_toml_roundtrip():
@@ -51,7 +51,7 @@ def test_save_and_load_eras_keep_kind(tmp_path):
 
 
 def test_coherent_eras_with_gaps_marks_quiet_and_transition(tmp_path):
-    profiles = weekly_profiles(taste_history(tmp_path))
+    profiles = weekly_profiles(taste_history(tmp_path), by="artist")
     eras = coherent_eras(profiles, bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, include_gaps=True)
     assert [(e.kind, e.start, e.end) for e in eras] == [
         ("era", "2024-01-01", "2024-02-26"),

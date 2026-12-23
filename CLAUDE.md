@@ -39,7 +39,8 @@ The owner is the main user; friends may later clone it and run it with their own
   when ranking by score).
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
-  mutually similar weeks, bar 0.65, min 8 weeks; with `include_gaps`, the periods between are returned as `Era`s of
+  mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
+  A/B choice; with `include_gaps`, the periods between are returned as `Era`s of
   kind "transition" or "quiet").
 - `runs.py`: `DetectionParams`, `run_detection` saves each run to `data/runs/era-detection/<id>/` (`params.toml`,
   `eras.toml`, `summary.toml`; id = hash of settings, data, commit); `load_run`, `list_runs`, `compare_runs`.

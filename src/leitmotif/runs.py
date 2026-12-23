@@ -31,13 +31,17 @@ RUNS_DIR = DATA_DIR / "runs" / "era-detection"
 
 @dataclass(frozen=True)
 class DetectionParams:
-    """Settings of one era detection run (see `eras.coherent_eras` and `eras.weekly_profiles`)."""
+    """Settings of one era detection run (see `eras.coherent_eras` and `eras.weekly_profiles`).
 
-    bar: float = 0.65
-    min_weeks: int = 8
-    smooth_weeks: int = 4
-    min_plays: float = 40.0
-    by: Literal["artist", "track"] = "artist"
+    The defaults are the preferred run: blind A/B wins against the previous default and against
+    the best artist-based finer split, after a 378-setting sweep.
+    """
+
+    bar: float = 0.5
+    min_weeks: int = 12
+    smooth_weeks: int = 8
+    min_plays: float = 20.0
+    by: Literal["artist", "track"] = "track"
     weighted: bool = True
 
 
