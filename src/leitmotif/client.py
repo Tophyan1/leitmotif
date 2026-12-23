@@ -4,7 +4,7 @@ import os
 
 import spotipy
 from dotenv import load_dotenv
-from spotipy.cache_handler import CacheFileHandler
+from spotipy.cache_handler import CacheFileHandler, MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
 
 from leitmotif.paths import REPO_ROOT
@@ -28,7 +28,10 @@ def spotify_client(scope: str | None = None) -> spotipy.Spotify:
     """
     client_id, client_secret = spotify_credentials()
     if scope is None:
-        auth = SpotifyClientCredentials(client_id=client_id, client_secret=client_secret)
+        # App tokens are short-lived; keep them in memory instead of a .cache file in the working directory
+        auth = SpotifyClientCredentials(
+            client_id=client_id, client_secret=client_secret, cache_handler=MemoryCacheHandler()
+        )
     else:
         auth = SpotifyOAuth(
             client_id=client_id,
