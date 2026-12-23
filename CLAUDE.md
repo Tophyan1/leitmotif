@@ -38,7 +38,11 @@ The owner is the main user; friends may later clone it and run it with their own
   when ranking by score).
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
-  mutually similar weeks, bar 0.65, min 8 weeks; weeks that fit no stretch belong to no era).
+  mutually similar weeks, bar 0.65, min 8 weeks; with `include_gaps`, the periods between are returned as `Era`s of
+  kind "transition" or "quiet").
+- `runs.py`: `DetectionParams`, `run_detection` saves each run to `data/runs/era-detection/<id>/` (`params.toml`,
+  `eras.toml`, `summary.toml`; id = hash of settings, data, commit); `load_run`, `list_runs`, `compare_runs`.
+- `tomlio.py`: minimal TOML writer (`tomllib` only reads). `playlists.save_eras` writes `Era`s with their `kind`.
 
 Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.

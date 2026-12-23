@@ -49,6 +49,7 @@ Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 - `scoring`: how much a track defines a period (weighted plays × lift over its usual share)
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
+- `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 
 ## Development
 
