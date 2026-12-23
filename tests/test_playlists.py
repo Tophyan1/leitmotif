@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from leitmotif.playlists import Era, create_era_playlists, create_playlist, era_top_tracks, load_eras
@@ -37,10 +38,16 @@ def test_example_eras_file_is_valid():
     assert load_eras(REPO_ROOT / "eras.example.toml")
 
 
-def test_boundary_day_belongs_to_one_era_only(history):
-    previews = era_top_tracks(history, ERAS)
-    assert previews["January"]["spotify_track_uri"].tolist() == ["spotify:track:a", "spotify:track:b"]
+@pytest.mark.parametrize("ranking", ["streams", "score"])
+def test_boundary_day_belongs_to_one_era_only(history, ranking):
+    previews = era_top_tracks(history, ERAS, ranking=ranking)
+    assert set(previews["January"]["spotify_track_uri"]) == {"spotify:track:a", "spotify:track:b"}
     assert previews["February"]["spotify_track_uri"].tolist() == ["spotify:track:c"]
+
+
+def test_unknown_ranking_raises(history):
+    with pytest.raises(ValueError):
+        era_top_tracks(history, ERAS, ranking="popularity")
 
 
 def test_dry_run_creates_nothing():
@@ -65,6 +72,14 @@ def test_create_playlist_without_tracks_raises():
 
 def test_create_era_playlists(history):
     sp = FakeSpotify()
-    urls = create_era_playlists(sp, history, ERAS, dry_run=False)
+    urls = create_era_playlists(sp, history, ERAS, dry_run=False, ranking="streams")
     assert list(urls) == ["January", "February"]
     assert sp.added == [["spotify:track:a", "spotify:track:b"], ["spotify:track:c"]]
+
+
+def test_create_era_playlists_by_score_uses_given_weights(history):
+    sp = FakeSpotify()
+    weights = pd.Series(1.0, index=history.index)
+    weights[history["spotify_track_uri"] == "spotify:track:b"] = 10.0  # b listened far more deliberately
+    create_era_playlists(sp, history, ERAS, dry_run=False, weights=weights)
+    assert sp.added[0][0] == "spotify:track:b"

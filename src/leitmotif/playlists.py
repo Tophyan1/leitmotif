@@ -3,12 +3,14 @@
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 import spotipy
 
 from leitmotif.export import filter_by_date
 from leitmotif.paths import DATA_DIR
+from leitmotif.scoring import era_scores, listening_weights
 from leitmotif.stats import top_tracks
 
 ERAS_FILE = DATA_DIR / "eras.toml"
@@ -60,9 +62,39 @@ def create_playlist(
     return url
 
 
-def era_top_tracks(history: pd.DataFrame, eras: list[Era], limit: int | None = 100) -> dict[str, pd.DataFrame]:
+Ranking = Literal["score", "streams"]
+
+
+def era_ranking(
+    history: pd.DataFrame,
+    era: Era,
+    limit: int | None = 100,
+    ranking: Ranking = "score",
+    weights: pd.Series | None = None,
+) -> pd.DataFrame:
+    """An era's top tracks, best first.
+
+    `ranking="score"` (default) uses `scoring.era_scores`: tracks that define the era rather than evergreens;
+    pass `weights` from `scoring.listening_weights` to count full, deliberate listens more. `"streams"` ranks by
+    raw stream count.
+    """
+    if ranking == "streams":
+        return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)
+    if ranking == "score":
+        scores = era_scores(history, era.start, era.end, weights)
+        return scores if limit is None else scores.head(limit)
+    raise ValueError(f"ranking must be 'score' or 'streams', not {ranking!r}")
+
+
+def era_top_tracks(
+    history: pd.DataFrame,
+    eras: list[Era],
+    limit: int | None = 100,
+    ranking: Ranking = "score",
+    weights: pd.Series | None = None,
+) -> dict[str, pd.DataFrame]:
     """Top tracks per era, keyed by era name: the preview of what `create_era_playlists` would add."""
-    return {era.name: top_tracks(filter_by_date(history, era.start, era.end), limit=limit) for era in eras}
+    return {era.name: era_ranking(history, era, limit, ranking, weights) for era in eras}
 
 
 def create_era_playlists(
@@ -72,12 +104,20 @@ def create_era_playlists(
     limit: int = 100,
     public: bool = False,
     dry_run: bool = True,
+    ranking: Ranking = "score",
+    weights: pd.Series | None = None,
 ) -> dict[str, str | None]:
-    """One playlist per era with its top tracks, described by dates and stream count. Returns name -> URL."""
+    """One playlist per era with its top tracks (see `era_ranking`), described by dates and stream count.
+
+    With `ranking="score"` and no `weights`, plays are weighted by `scoring.listening_weights`.
+    Returns era name -> playlist URL.
+    """
+    if ranking == "score" and weights is None:
+        weights = listening_weights(sp, history)
     urls = {}
     for era in eras:
         streams = filter_by_date(history, era.start, era.end)
         description = f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
-        uris = top_tracks(streams, limit=limit)["spotify_track_uri"].tolist()
+        uris = era_ranking(history, era, limit, ranking, weights)["spotify_track_uri"].tolist()
         urls[era.name] = create_playlist(sp, uris, era.name, description, public=public, dry_run=dry_run)
     return urls
