@@ -15,3 +15,4 @@ end = 2018-07-01
 name = "First job"
 start = 2018-07-01
 end = 2022-01-01
+description = "Jul 2018 – Jan 2022 · optional: the playlist description (otherwise dates and stream count)"

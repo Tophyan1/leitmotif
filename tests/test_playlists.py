@@ -1,15 +1,29 @@
 import pandas as pd
 import pytest
 
-from leitmotif.playlists import Era, create_era_playlists, create_playlist, era_top_tracks, load_eras
+from leitmotif.playlists import Era, create_era_playlists, create_playlist, era_top_tracks, load_eras, save_eras
 
 
 class FakeSpotify:
-    def __init__(self):
+    """Like Spotify, creates every playlist public whatever is asked."""
+
+    def __init__(self, ignore_private=False):
         self.added = []
+        self.created = []
+        self.public = {}
+        self.ignore_private = ignore_private
 
     def current_user_playlist_create(self, name, public, description):
+        self.created.append((name, description))
+        self.public[name] = True
         return {"id": name, "external_urls": {"spotify": f"https://open.spotify.com/playlist/{name}"}}
+
+    def playlist_change_details(self, playlist_id, public=None):
+        if public is not None and not self.ignore_private:
+            self.public[playlist_id] = public
+
+    def playlist(self, playlist_id, fields=None):
+        return {"public": self.public[playlist_id]}
 
     def playlist_add_items(self, playlist_id, uris):
         self.added.append(list(uris))
@@ -83,3 +97,30 @@ def test_create_era_playlists_by_score_uses_given_weights(history):
     weights[history["spotify_track_uri"] == "spotify:track:b"] = 10.0  # b listened far more deliberately
     create_era_playlists(sp, history, ERAS, dry_run=False, weights=weights)
     assert sp.added[0][0] == "spotify:track:b"
+
+
+def test_private_playlist_is_made_private_after_creation():
+    sp = FakeSpotify()
+    create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
+    assert sp.public == {"x": False}
+    create_playlist(sp, ["spotify:track:a"], "shared", public=True, dry_run=False)
+    assert sp.public["shared"] is True
+
+
+def test_playlist_that_stays_public_raises_before_adding_tracks():
+    sp = FakeSpotify(ignore_private=True)
+    with pytest.raises(RuntimeError):
+        create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
+    assert sp.added == []
+    create_playlist(sp, ["spotify:track:a"], "y", dry_run=False, require_private=False)
+    assert sp.added == [["spotify:track:a"]]
+
+
+def test_era_description_is_used_and_saved(history, tmp_path):
+    eras = [Era("Era 01 · January", "2024-01-01", "2024-02-01", description="Jan 2024 · a and b")]
+    sp = FakeSpotify()
+    create_era_playlists(sp, history, eras + ERAS[1:], dry_run=False, ranking="streams")
+    assert sp.created[0] == ("Era 01 · January", "Jan 2024 · a and b")
+    assert sp.created[1][1].startswith("Start date: 2024-02-01")
+    save_eras(eras, tmp_path / "eras.toml")
+    assert load_eras(tmp_path / "eras.toml") == eras
