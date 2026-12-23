@@ -1,0 +1,29 @@
+[project]
+name = "leitmotif"
+version = "0.1.0"
+description = "Better Wrapped: Spotify listening statistics from an Extended Streaming History export"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pandas>=3.1.2",
+    "python-dotenv>=1.2.4",
+    "spotipy>=2.26.0",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.7,<0.11"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+extend-select = ["I"]
