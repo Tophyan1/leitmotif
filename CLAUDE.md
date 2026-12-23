@@ -42,6 +42,11 @@ The owner is the main user; friends may later clone it and run it with their own
   kind "transition" or "quiet").
 - `runs.py`: `DetectionParams`, `run_detection` saves each run to `data/runs/era-detection/<id>/` (`params.toml`,
   `eras.toml`, `summary.toml`; id = hash of settings, data, commit); `load_run`, `list_runs`, `compare_runs`.
+- `sweep.py`: `run_metrics` (coherence, distinctness, specificity, stability), `sweep(grid)`, `finalists`,
+  `visibly_different`.
+- `abtest.py`: `ABTest(experiment)`: `add_pair(context, {variant: lines})` with random sides, `judge()` widget,
+  `results()` hidden until all trials are answered; `describe_ranking`, `describe_eras` make the lines.
+  Judging notebook: `notebooks/personal/ab_judging.ipynb`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `playlists.save_eras` writes `Era`s with their `kind`.
 
 Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
