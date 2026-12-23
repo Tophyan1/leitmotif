@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 from leitmotif.playlists import Era, create_era_playlists, create_playlist, era_top_tracks, load_eras
@@ -19,16 +17,24 @@ class FakeSpotify:
 ERAS = [Era("January", "2024-01-01", "2024-02-01"), Era("February", "2024-02-01", "2024-03-01")]
 
 
-def test_load_eras(tmp_path):
-    path = tmp_path / "eras.json"
-    path.write_text(json.dumps([{"name": "x", "start": "2024-01-01", "end": "2024-02-01", "note": "n"}]))
-    assert load_eras(path) == [Era("x", "2024-01-01", "2024-02-01", "n")]
+def test_load_eras_accepts_dates_strings_and_comments(tmp_path):
+    path = tmp_path / "eras.toml"
+    path.write_text(
+        """
+[[era]]
+name = "x"  # a comment on the name
+start = 2024-01-01
+end = "2024-02-01"  # a comment on the end date
+""",
+        encoding="utf-8",
+    )
+    assert load_eras(path) == [Era("x", "2024-01-01", "2024-02-01")]
 
 
 def test_example_eras_file_is_valid():
     from leitmotif.paths import REPO_ROOT
 
-    assert load_eras(REPO_ROOT / "eras.example.json")
+    assert load_eras(REPO_ROOT / "eras.example.toml")
 
 
 def test_boundary_day_belongs_to_one_era_only(history):

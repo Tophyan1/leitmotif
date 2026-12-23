@@ -26,7 +26,7 @@ Everything runs locally, with your own export and your own Spotify app.
    to `.env` and fill in its client ID and secret. For playlists, also add the `SPOTIFY_REDIRECT_URI`
    from `.env` (default `http://127.0.0.1:8888/callback`) to the app's Redirect URIs.
 
-4. **For era playlists**, copy `eras.example.json` to `data/eras.json` and fill in your own eras.
+4. **For era playlists**, copy `eras.example.toml` to `data/eras.toml` and fill in your own eras.
 
 5. Open the notebooks with `uv run jupyter lab`, or point your IDE at `.venv`.
 
