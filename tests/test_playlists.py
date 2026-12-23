@@ -112,6 +112,8 @@ def test_playlist_that_stays_public_raises_before_adding_tracks():
     with pytest.raises(RuntimeError):
         create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
     assert sp.added == []
+    create_playlist(sp, ["spotify:track:a"], "y", dry_run=False, require_private=False)
+    assert sp.added == [["spotify:track:a"]]
 
 
 def test_era_description_is_used_and_saved(history, tmp_path):

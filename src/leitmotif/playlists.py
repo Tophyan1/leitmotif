@@ -83,12 +83,14 @@ def create_playlist(
     description: str = "",
     public: bool = False,
     dry_run: bool = True,
+    require_private: bool = True,
 ) -> str | None:
     """Create a playlist in the logged-in user's account with the tracks in the given order.
 
     With `dry_run` (the default) nothing is created; returns the playlist URL otherwise. Spotify may create a
-    playlist public even when asked for a private one, so a private playlist is set private again after creation,
-    and an error is raised if it still isn't.
+    playlist public even when asked for a private one, so a private playlist is set private again after creation;
+    if it still isn't, an error is raised before any track is added, or with `require_private=False` a warning is
+    printed and the playlist is filled anyway (make it private in the Spotify app).
     """
     if not track_uris:
         raise ValueError(f"No tracks for playlist {name!r}")
@@ -99,7 +101,10 @@ def create_playlist(
     if not public:
         sp.playlist_change_details(playlist["id"], public=False)
         if sp.playlist(playlist["id"], fields="public")["public"]:
-            raise RuntimeError(f"Playlist {name!r} is still public: {playlist['external_urls']['spotify']}")
+            message = f"Playlist {name!r} is still public: {playlist['external_urls']['spotify']}"
+            if require_private:
+                raise RuntimeError(message)
+            print(f"Warning: {message} (make it private in the Spotify app)")
     for i in range(0, len(track_uris), ADD_BATCH_SIZE):
         sp.playlist_add_items(playlist["id"], track_uris[i : i + ADD_BATCH_SIZE])
     url = playlist["external_urls"]["spotify"]
@@ -151,12 +156,13 @@ def create_era_playlists(
     dry_run: bool = True,
     ranking: Ranking = "score",
     weights: pd.Series | None = None,
+    require_private: bool = True,
 ) -> dict[str, str | None]:
     """One playlist per era with its top tracks (see `era_ranking`), created in the order of `eras`. The
     description is the era's own, or its dates and stream count.
 
     With `ranking="score"` and no `weights`, plays are weighted by `scoring.listening_weights`.
-    Returns era name -> playlist URL.
+    `require_private` is passed to `create_playlist`. Returns era name -> playlist URL.
     """
     if ranking == "score" and weights is None:
         weights = listening_weights(sp, history)
@@ -165,5 +171,7 @@ def create_era_playlists(
         streams = filter_by_date(history, era.start, era.end)
         description = era.description or f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
         uris = era_ranking(history, era, limit, ranking, weights)["spotify_track_uri"].tolist()
-        urls[era.name] = create_playlist(sp, uris, era.name, description, public=public, dry_run=dry_run)
+        urls[era.name] = create_playlist(
+            sp, uris, era.name, description, public=public, dry_run=dry_run, require_private=require_private
+        )
     return urls
