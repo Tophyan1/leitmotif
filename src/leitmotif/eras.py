@@ -1,8 +1,11 @@
-"""Finding eras in the listening history itself: points where what you listen to changes.
+"""Finding eras in the listening history itself.
 
-Method: build a weekly listening profile (weighted plays per artist or per track), and for every week compare the
-`window` weeks before it with the `window` weeks after it (cosine similarity of the summed profiles). Where the two
-sides are least alike (novelty = 1 - similarity peaks), the taste changed: that is an era boundary.
+Both methods start from a weekly listening profile (weighted plays per artist or per track):
+
+- `coherent_eras` (main): stretches of weeks that all sound alike, found on their own; weeks that fit no such
+  stretch (transitions, thin listening) belong to no era.
+- `novelty` / `detect_boundaries`: split the whole history where the weeks before a point stop resembling the weeks
+  after it (every week ends up in some era).
 """
 
 from itertools import pairwise
@@ -34,6 +37,69 @@ def weekly_profiles(
     )
     all_weeks = pd.date_range(profiles.index.min(), profiles.index.max(), freq="7D")
     return profiles.reindex(all_weeks, fill_value=0.0).rename_axis("week")
+
+
+def similarity_matrix(
+    profiles: pd.DataFrame, smooth_weeks: int = 4, min_plays: float = 40.0
+) -> tuple[np.ndarray, np.ndarray]:
+    """Week × week cosine similarity of profiles summed over `smooth_weeks` (centred), and which weeks are usable.
+
+    A week is usable when its smoothed profile has at least `min_plays` (weighted) plays.
+    """
+    smooth = profiles.rolling(smooth_weeks, center=True, min_periods=1).sum()
+    values = smooth.to_numpy()
+    norms = np.linalg.norm(values, axis=1, keepdims=True)
+    unit = np.divide(values, norms, out=np.zeros_like(values), where=norms > 0)
+    return unit @ unit.T, smooth.sum(axis=1).to_numpy() >= min_plays
+
+
+def coherent_eras(
+    profiles: pd.DataFrame,
+    bar: float = 0.65,
+    min_weeks: int = 8,
+    smooth_weeks: int = 4,
+    min_plays: float = 40.0,
+) -> list[Era]:
+    """Eras found on their own: stretches of at least `min_weeks` weeks whose weeks resemble each other.
+
+    A stretch scores the sum over its pairs of weeks of (similarity - `bar`); unusable weeks count -1 against it.
+    The best-scoring stretch becomes an era, its weeks are taken, and the search repeats until no stretch scores
+    above 0. A higher `bar` gives shorter, tighter eras and leaves more weeks out. Returned in date order, named by
+    their months.
+    """
+    similarity, usable = similarity_matrix(profiles, smooth_weeks, min_plays)
+    gain = similarity - bar
+    np.fill_diagonal(gain, 0.0)
+    gain[~usable, :] = -1.0
+    gain[:, ~usable] = -1.0
+    n = len(gain)
+    taken = np.zeros(n, dtype=bool)
+    stretches: list[tuple[int, int]] = []
+    while True:
+        blocked = gain.copy()
+        blocked[taken, :] = -1e6
+        blocked[:, taken] = -1e6
+        prefix = np.zeros((n + 1, n + 1))
+        prefix[1:, 1:] = blocked.cumsum(axis=0).cumsum(axis=1)
+        best_score, best = 0.0, None
+        for i in range(n - min_weeks + 1):
+            j = np.arange(i + min_weeks, n + 1)
+            scores = prefix[j, j] - prefix[i, j] - prefix[j, i] + prefix[i, i]
+            k = int(scores.argmax())
+            if scores[k] > best_score:
+                best_score, best = scores[k], (i, int(j[k]))
+        if best is None:
+            break
+        taken[best[0] : best[1]] = True
+        stretches.append(best)
+    weeks = profiles.index
+    eras = []
+    for i, j in sorted(stretches):
+        start, end = weeks[i], weeks[j - 1] + pd.Timedelta(days=7)
+        eras.append(
+            Era(name=f"{start:%Y-%m} to {weeks[j - 1]:%Y-%m}", start=f"{start:%Y-%m-%d}", end=f"{end:%Y-%m-%d}")
+        )
+    return eras
 
 
 def novelty(profiles: pd.DataFrame, window: int = 8, min_plays: float = 0.0) -> pd.Series:

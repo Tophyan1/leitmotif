@@ -3,6 +3,7 @@ import pytest
 
 from leitmotif.eras import (
     boundary_distances,
+    coherent_eras,
     detect_boundaries,
     eras_from_boundaries,
     novelty,
@@ -63,3 +64,25 @@ def test_eras_from_boundaries_and_distances():
     ]
     distances = boundary_distances([pd.Timestamp("2024-03-01")], [pd.Timestamp("2024-03-15")])
     assert distances.tolist() == [2.0]
+
+
+def test_coherent_eras_finds_each_taste_and_skips_silence(tmp_path):
+    from leitmotif.export import load_history
+
+    # 8 weeks of A, 6 silent weeks, 8 weeks of B
+    weeks = list(pd.date_range("2024-01-01", periods=8, freq="7D")) + list(
+        pd.date_range("2024-03-25", periods=8, freq="7D")
+    )
+    records = [
+        play(f"{week:%Y-%m-%d}T10:00:00Z", f"t{i}", artist="A" if i < 8 else "B")
+        for i, week in enumerate(weeks)
+        for _ in range(3)
+    ]
+    history = load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
+    eras = coherent_eras(weekly_profiles(history), bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1)
+    assert [(era.start, era.end) for era in eras] == [("2024-01-01", "2024-02-26"), ("2024-03-25", "2024-05-20")]
+
+
+def test_coherent_eras_need_min_weeks(tmp_path):
+    profiles = weekly_profiles(two_taste_history(tmp_path))
+    assert coherent_eras(profiles, bar=0.5, min_weeks=21, smooth_weeks=1, min_plays=1) == []  # only 20 weeks exist
