@@ -4,39 +4,43 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A personal "Better Wrapped" project: custom Spotify listening statistics generated from a user's exported
-Extended Streaming History data, enriched via the Spotify Web API. Setup and planned statistics are in `README.md`.
+A private, local toolkit for Spotify data (see `docs/adr/0001-build-a-private-spotify-toolkit.md`): listening stats
+from a user's Extended Streaming History export, and playlists built from those stats. More features will follow.
+The owner is the main user; friends may later clone it and run it with their own export and Spotify app. So:
+
+- Logic lives in the `leitmotif` package; notebooks stay thin and call it.
+- Nothing personal in tracked files: data, credentials and personal config (e.g. eras) are git-ignored.
+- Don't assume one person's export: discover files by pattern, handle missing columns and non-music rows.
 
 ## Environment
 
-- Managed with **uv** (`pyproject.toml`, `uv.lock`, Python 3.13). Use `uv run …` / `uv add …`; there is no conda
-  env or `requirements.txt`.
-- Pre-commit hooks: nbstripout, gitleaks, ruff (lint + format), large-file and whitespace checks.
-- Credentials come from `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`), loaded by
-  `spotify_credentials()`. Never hardcode them in notebooks.
+- **uv** (`pyproject.toml`, `uv.lock`, Python 3.13): `uv run …`, `uv add …`. Tests: `uv run pytest`.
+- Pre-commit: ruff (lint + format, line length 120), nbstripout, gitleaks, file checks. If a hook modifies files,
+  re-stage and commit again.
+- `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 
-## Architecture
+## Architecture (`src/leitmotif/`)
 
-**Package `src/leitmotif/` (installed editable by uv)**
-- `pipeline.py`:
-  - `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`: absolute paths, so notebooks work from any cwd
-  - `audio_history_files()`: the export's `Streaming_History_Audio_*.json` files
-  - `spotify_credentials()`: reads credentials from the environment / `.env`
-  - `read_all_streaming_data(filenames)`: loads the history into a typed pandas DataFrame 
-  - `get_every_track(sp, streaming_data)` / `get_every_artist(sp, tracks)`: batch-fetch metadata from the
-    Spotify API (batch size 50, the API max). Both have a TODO to cache results to disk.
+- `paths.py`: `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`, `CACHE_DIR`; absolute, so code works from any cwd.
+- `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC), with a `content_type` column
+  (track / episode / audiobook / unknown); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
+  end excluded).
+- `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
+  `.spotify_token_cache`.
+- `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
+  (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
+- `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
+  `skip_rates`, `end_reasons`, `listening_over_time`.
+- `playlists.py`: `Era`, `load_eras` (`data/eras.json`), `era_top_tracks` (preview), `create_playlist` and
+  `create_era_playlists` (`dry_run=True` by default).
 
-**Notebooks (`notebooks/`)**: import from `leitmotif.pipeline`. Git-ignored (`/notebooks/*.ipynb`) until
-they are cleaned up; they exist only locally.
-- `better_wrapped.ipynb`: main analysis
-- `playlist_from_period.ipynb`: creates Spotify playlists from the top tracks of a time period (OAuth; its
-  token cache `.cache` is git-ignored)
-- `extra_data_collection.ipynb`: inspects cached track data
+Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
+`notebooks/personal/`.
 
 ## Data (git-ignored, personal)
 
-- Streaming history: `data/Spotify Extended Streaming History/Streaming_History_Audio_*.json` (yearly files);
-  an older export with a different file split is in `data/Spotify Extended Streaming History - Old/`
-- Cached API responses: `data/tracks/all.json`, `data/artists/all.json`
-- Key DataFrame columns: `ts` (tz-aware datetime), `ms_played`, `master_metadata_track_name`,
-  `master_metadata_album_artist_name`, `spotify_track_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`
+- Export: `data/Spotify Extended Streaming History/Streaming_History_{Audio,Video}_*.json`
+- API cache: `data/cache/`; eras: `data/eras.json` (template: `eras.example.json`)
+- Key columns: `ts`, `ms_played`, `master_metadata_track_name`, `master_metadata_album_artist_name`,
+  `spotify_track_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`, `content_type`
+- `skipped` undercounts skips; `reason_end == "fwdbtn"` is far more common.

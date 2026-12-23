@@ -1,41 +1,57 @@
-# Better Wrapped
+# Leitmotif
 
-Custom Spotify listening statistics from your own Extended Streaming History export,
-enriched with metadata from the Spotify Web API.
+A private toolkit for your own Spotify data: listening stats ("Better Wrapped") from your Extended
+Streaming History export, and playlists built from them, such as one playlist per era of your life.
+Everything runs locally, with your own export and your own Spotify app.
 
 ## Setup
 
-1. Install [uv](https://docs.astral.sh/uv/), then from the repo root:
+1. **Install** [uv](https://docs.astral.sh/uv/), then from the repo root:
 
    ```sh
    uv sync
    uv run pre-commit install
    ```
 
-2. Create a Spotify app at <https://developer.spotify.com/dashboard>, copy `.env.example`
-   to `.env` and fill in `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`.
-
-3. Request your **Extended streaming history** from Spotify (Account → Privacy settings) and
-   extract it so the files sit in:
+2. **Get your export.** In Spotify, request your **Extended streaming history** (Account → Privacy
+   settings; it takes a few days). Extract it so the files sit in:
 
    ```
    data/Spotify Extended Streaming History/Streaming_History_Audio_*.json
    ```
 
-   `data/` is git-ignored: it holds personal data and never leaves your machine.
+   `data/` is git-ignored: your listening data never leaves your machine.
 
-4. Open the notebooks with `uv run jupyter lab`, or point your IDE at `.venv`.
+3. **Create a Spotify app** at <https://developer.spotify.com/dashboard> (Web API). Copy `.env.example`
+   to `.env` and fill in its client ID and secret. For playlists, also add the `SPOTIFY_REDIRECT_URI`
+   from `.env` (default `http://127.0.0.1:8888/callback`) to the app's Redirect URIs.
 
-## Layout
+4. **For era playlists**, copy `eras.example.json` to `data/eras.json` and fill in your own eras.
 
-- `src/leitmotif/pipeline.py`: loading the streaming history and fetching track/artist metadata
-- `notebooks/`: analysis notebooks; untracked for now until they are cleaned up
+5. Open the notebooks with `uv run jupyter lab`, or point your IDE at `.venv`.
 
-Notebook outputs are stripped on commit by the `nbstripout` pre-commit hook.
+## Notebooks
 
-## Planned statistics
+- `notebooks/stats.ipynb`: top tracks, artists and genres, skips, listening over time
+- `notebooks/era_playlists.ipynb`: preview and create one playlist per era (dry run by default)
 
-- Most listened songs by listening time and by number of plays (optionally filtering skips)
-- Most skipped songs, above a minimum play count
-- Most listened artists and genres
-- Listening habits over time: artist/song streams with weekly aggregation
+Put your own notebooks in `notebooks/personal/`, which is git-ignored.
+
+## Package
+
+`src/leitmotif/`, usable from notebooks or scripts:
+
+- `export`: load the export (`load_history`), filter by date, music plays only
+- `client`: Spotify API client from `.env`, app-only or logged in (`spotify_client(scope)`)
+- `metadata`: track and artist data from the API, cached in `data/cache/` so each item is fetched once
+- `stats`: rankings, skip rates, end reasons, listening over time, genres
+- `playlists`: eras, era previews, playlist creation
+
+## Development
+
+```sh
+uv run pytest
+```
+
+Pre-commit runs ruff, nbstripout (notebook outputs are never committed), gitleaks and basic file checks.
+Design decisions are recorded in `docs/adr/`.
