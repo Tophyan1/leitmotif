@@ -111,3 +111,44 @@ def register_era_playlists(
     if not dry_run:
         save_registry(entries, path)
     return outcome
+
+
+def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None, limit: int = 100) -> list[str]:
+    """The tracks a registered playlist should have now, built the way its `kind` says."""
+    from leitmotif.playlists import era_ranking, load_eras
+
+    if entry.kind == "era":
+        file, _, era_name = entry.source.partition("#")
+        path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
+        eras = {era.name: era for era in load_eras(path)}
+        if era_name not in eras:
+            raise KeyError(f"Era {era_name!r} is no longer in {path} (playlist {entry.name!r})")
+        return era_ranking(history, eras[era_name], limit, "score", weights)["spotify_track_uri"].tolist()
+    raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
+
+
+def refresh_playlists(
+    sp: spotipy.Spotify,
+    history,
+    names: list[str] | None = None,
+    weights=None,
+    path: Path = REGISTRY_FILE,
+    dry_run: bool = True,
+) -> dict:
+    """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
+
+    Returns playlist name -> `playlists.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify.
+    Without `weights`, plays are weighted by `scoring.listening_weights`.
+    """
+    from leitmotif.playlists import update_playlist
+    from leitmotif.scoring import listening_weights
+
+    entries = [e for e in load_registry(path) if names is None or e.name in names]
+    if names is not None and len(entries) < len(set(names)):
+        missing = set(names) - {e.name for e in entries}
+        raise KeyError(f"Not in the registry: {sorted(missing)}")
+    if weights is None and entries:
+        weights = listening_weights(sp, history)
+    return {
+        e.name: update_playlist(sp, e.id, playlist_tracks_for(e, history, weights), dry_run=dry_run) for e in entries
+    }
