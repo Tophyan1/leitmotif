@@ -55,6 +55,9 @@ The owner is the main user; friends may later clone it and run it with their own
 Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
 
+Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);
+`check_export_completeness.py` compares the export in use with older Extended / Account Data exports.
+
 ## Data (git-ignored, personal)
 
 - Export: `data/Spotify Extended Streaming History/Streaming_History_{Audio,Video}_*.json`

@@ -38,6 +38,13 @@ Everything runs locally, with your own export and your own Spotify app.
 
 Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 
+## Scripts
+
+One-off checks that aren't part of the package:
+
+- `scripts/check_export_completeness.py`: does the export in use have every play other exports have? Run it before
+  deleting older exports or when a new one arrives (see the script's docstring for usage). Read-only.
+
 ## Package
 
 `src/leitmotif/`, usable from notebooks or scripts:
