@@ -38,6 +38,9 @@ The owner is the main user; friends may later clone it and run it with their own
   `era_top_tracks` (`ranking="score"` by default, or `"streams"`), `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
+  `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
+- `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
+  are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's

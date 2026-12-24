@@ -1,7 +1,16 @@
 import pandas as pd
 import pytest
 
-from leitmotif.playlists import Era, create_era_playlists, create_playlist, era_top_tracks, load_eras, save_eras
+from leitmotif.playlists import (
+    Era,
+    create_era_playlists,
+    create_playlist,
+    era_top_tracks,
+    load_eras,
+    playlist_diff,
+    save_eras,
+    update_playlist,
+)
 
 
 class FakeSpotify:
@@ -124,3 +133,51 @@ def test_era_description_is_used_and_saved(history, tmp_path):
     assert sp.created[1][1].startswith("Start date: 2024-02-01")
     save_eras(eras, tmp_path / "eras.toml")
     assert load_eras(tmp_path / "eras.toml") == eras
+
+
+class FakePlaylistItems:
+    """A Spotify playlist with tracks, served in pages of 2 like the API's paging."""
+
+    def __init__(self, uris):
+        self.uris = list(uris)
+        self.calls = []
+
+    def playlist_items(self, playlist_id, fields=None, additional_types=None, offset=0):
+        items = [{"track": {"uri": uri, "type": "track"}} for uri in self.uris[offset : offset + 2]]
+        more = offset + 2 < len(self.uris)
+        return {"items": items, "next": offset + 2 if more else None}
+
+    def next(self, page):
+        return self.playlist_items(None, offset=page["next"])
+
+    def playlist_replace_items(self, playlist_id, uris):
+        self.calls.append(("replace", len(uris)))
+        self.uris = list(uris)
+
+    def playlist_add_items(self, playlist_id, uris):
+        self.calls.append(("add", len(uris)))
+        self.uris += list(uris)
+
+
+def test_playlist_diff():
+    diff = playlist_diff(["a", "b", "c"], ["c", "b", "d"])
+    assert (diff.added, diff.removed, diff.reordered) == (["d"], ["a"], True)
+    assert playlist_diff(["a", "b"], ["a", "b"]).unchanged
+    assert not playlist_diff(["a", "b"], ["a", "x", "b"]).reordered
+
+
+def test_update_playlist_dry_run_changes_nothing():
+    sp = FakePlaylistItems(["a", "b", "c"])
+    diff = update_playlist(sp, "p", ["b", "d"])
+    assert (diff.added, diff.removed) == (["d"], ["a", "c"])
+    assert sp.uris == ["a", "b", "c"] and sp.calls == []
+
+
+def test_update_playlist_replaces_in_batches():
+    sp = FakePlaylistItems(["a"])
+    new = [f"t{i}" for i in range(250)]
+    update_playlist(sp, "p", new, dry_run=False)
+    assert sp.uris == new
+    assert sp.calls == [("replace", 100), ("add", 100), ("add", 50)]
+    sp.calls.clear()
+    assert update_playlist(sp, "p", new, dry_run=False).unchanged and sp.calls == []
