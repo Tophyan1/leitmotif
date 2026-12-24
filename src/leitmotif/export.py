@@ -75,6 +75,23 @@ def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     return history[history["content_type"] == "track"]
 
 
+def merge_releases(history: pd.DataFrame) -> pd.DataFrame:
+    """Music plays with one `spotify_track_uri` per song (same title and artist, ignoring case): its most played one.
+
+    Spotify gives the single, the album version and re-uploads different URIs; without this, a song still played
+    from another release would look forgotten and its
+    plays would be split.
+    """
+    music = tracks_only(history)
+    uris = music["spotify_track_uri"].astype("object")
+    keys = [  # a play without a title or artist is matched by its URI only
+        music[column].str.casefold().astype("object").fillna(uris)
+        for column in ("master_metadata_track_name", "master_metadata_album_artist_name")
+    ]
+    main = uris.groupby(keys).transform(lambda song: song.value_counts().index[0])
+    return music.assign(spotify_track_uri=main.astype("string"))
+
+
 def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz: str = "UTC") -> pd.DataFrame:
     """Rows with `start <= ts < end`, dates read in time zone `tz`. A missing bound means unbounded."""
     ts = history["ts"].dt.tz_convert(tz)

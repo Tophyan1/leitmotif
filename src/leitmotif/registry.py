@@ -6,7 +6,7 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `id`: the Spotify playlist id;
 - `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
-  for "rediscover", the eras file.
+  for "rediscover" and "evergreens", the eras file.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `playlists.create_playlist`).
@@ -116,6 +116,7 @@ def register_era_playlists(
 
 def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> list[str]:
     """The tracks a registered playlist should have now, built the way its `kind` says."""
+    from leitmotif.evergreens import evergreen_ranking
     from leitmotif.playlists import era_ranking, load_eras
     from leitmotif.rediscover import rediscover_ranking
 
@@ -123,6 +124,8 @@ def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> lis
     path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
     if entry.kind == "rediscover":
         return rediscover_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
+    if entry.kind == "evergreens":
+        return evergreen_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
     if entry.kind == "era":
         eras = {era.name: era for era in load_eras(path)}
         if era_name not in eras:

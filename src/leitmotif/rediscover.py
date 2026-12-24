@@ -6,7 +6,7 @@ in its best era (the one where it scores highest, see `scoring.era_scores`). A f
 
 import pandas as pd
 
-from leitmotif.export import tracks_only
+from leitmotif.export import merge_releases
 from leitmotif.playlists import Era, music_eras_only
 from leitmotif.scoring import era_scores
 
@@ -14,22 +14,6 @@ RECENT_MONTHS = 6
 MAX_RECENT_SHARE = 0.1
 MAX_PER_ARTIST = 2
 PLAYLIST_LENGTH = 50
-
-
-def merge_releases(history: pd.DataFrame) -> pd.DataFrame:
-    """Music plays with one `spotify_track_uri` per song (same title and artist, ignoring case): its most played one.
-
-    Spotify gives the single, the album version and re-uploads different URIs; without this, a song still played
-    from another release would look forgotten.
-    """
-    music = tracks_only(history)
-    uris = music["spotify_track_uri"].astype("object")
-    keys = [  # a play without a title or artist is matched by its URI only
-        music[column].str.casefold().astype("object").fillna(uris)
-        for column in ("master_metadata_track_name", "master_metadata_album_artist_name")
-    ]
-    main = uris.groupby(keys).transform(lambda song: song.value_counts().index[0])
-    return music.assign(spotify_track_uri=main.astype("string"))
 
 
 def rediscover_ranking(
