@@ -55,6 +55,7 @@ One-off checks that aren't part of the package:
 - `stats`: rankings, skip rates, end reasons, listening over time, genres
 - `scoring`: how much a track defines a period (its best 7 days of weighted plays × lift over its usual share)
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
+- `rediscover`: songs that once defined an era and have mostly faded since
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)

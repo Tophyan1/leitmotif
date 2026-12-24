@@ -5,7 +5,8 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `name`: the playlist's name when registered (Spotify's copy may be renamed in the app; `id` is what counts);
 - `id`: the Spotify playlist id;
 - `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
-- `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …".
+- `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
+  for "rediscover", the eras file.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `playlists.create_playlist`).
@@ -113,18 +114,56 @@ def register_era_playlists(
     return outcome
 
 
-def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None, limit: int = 100) -> list[str]:
+def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> list[str]:
     """The tracks a registered playlist should have now, built the way its `kind` says."""
     from leitmotif.playlists import era_ranking, load_eras
+    from leitmotif.rediscover import rediscover_ranking
 
+    file, _, era_name = entry.source.partition("#")
+    path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
+    if entry.kind == "rediscover":
+        return rediscover_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
     if entry.kind == "era":
-        file, _, era_name = entry.source.partition("#")
-        path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
         eras = {era.name: era for era in load_eras(path)}
         if era_name not in eras:
             raise KeyError(f"Era {era_name!r} is no longer in {path} (playlist {entry.name!r})")
-        return era_ranking(history, eras[era_name], limit, "score", weights)["spotify_track_uri"].tolist()
+        return era_ranking(history, eras[era_name], 100, "score", weights)["spotify_track_uri"].tolist()
     raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
+
+
+def create_registered_playlist(
+    sp: spotipy.Spotify,
+    history,
+    name: str,
+    kind: str,
+    source: str,
+    description: str = "",
+    weights=None,
+    path: Path = REGISTRY_FILE,
+    dry_run: bool = True,
+    require_private: bool = True,
+) -> str | None:
+    """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
+
+    Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
+    (the default) nothing is created or registered. `require_private` is passed to `playlists.create_playlist`.
+    Returns the playlist URL.
+    """
+    from leitmotif.playlists import create_playlist
+    from leitmotif.scoring import listening_weights
+
+    entries = load_registry(path)
+    for e in entries:
+        if (e.kind, e.source) == (kind, source):
+            raise ValueError(f"Already registered as {e.name!r} ({e.id}); use refresh_playlists")
+    if weights is None:
+        weights = listening_weights(sp, history)
+    uris = playlist_tracks_for(RegisteredPlaylist(name, "", kind, source), history, weights)
+    url = create_playlist(sp, uris, name, description, dry_run=dry_run, require_private=require_private)
+    if url is not None:
+        playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
+        save_registry(register(entries, RegisteredPlaylist(name, playlist_id, kind, source)), path)
+    return url
 
 
 def refresh_playlists(

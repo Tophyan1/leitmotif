@@ -41,7 +41,11 @@ The owner is the main user; friends may later clone it and run it with their own
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
-  `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs.
+  `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs;
+  `create_registered_playlist` creates one of a kind ("era", "rediscover") and registers it (dry run by default).
+- `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
+  months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs;
+  `merge_releases` gives a song's releases (same title and artist) one URI.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
