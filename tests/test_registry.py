@@ -1,0 +1,67 @@
+from leitmotif.paths import DATA_DIR
+from leitmotif.registry import RegisteredPlaylist, era_source, load_registry, own_playlists, register, save_registry
+
+
+def test_registry_roundtrip(tmp_path):
+    path = tmp_path / "playlists.toml"
+    assert load_registry(path) == []
+    entries = [
+        RegisteredPlaylist("Era 01 · Cannons", "id1", "era", "detected-eras.toml#Era 01 · Cannons"),
+        RegisteredPlaylist("Rediscover", "id2", "rediscover"),
+    ]
+    save_registry(entries, path)
+    assert load_registry(path) == entries
+
+
+def test_register_replaces_by_id_or_source():
+    a = RegisteredPlaylist("A", "id1", "era", "eras.toml#A")
+    entries = register([], a)
+    renamed = RegisteredPlaylist("A (renamed)", "id1", "era", "eras.toml#A")
+    assert register(entries, renamed) == [renamed]
+    rebuilt = RegisteredPlaylist("A", "id9", "era", "eras.toml#A")  # same era, new playlist
+    assert register(entries, rebuilt) == [rebuilt]
+    other = RegisteredPlaylist("B", "id2", "rediscover")
+    assert register(entries, other) == [a, other]
+
+
+def test_era_source():
+    assert era_source(DATA_DIR / "eras.toml", "High school") == "eras.toml#High school"
+    assert era_source(DATA_DIR / "sub" / "x.toml", "E").endswith("sub/x.toml#E")
+
+
+class FakeLister:
+    def current_user(self):
+        return {"id": "me"}
+
+    def current_user_playlists(self, limit=50, offset=0):
+        pages = [
+            [{"name": "Mine", "id": "1", "owner": {"id": "me"}}, {"name": "Followed", "id": "2", "owner": {"id": "x"}}],
+            [{"name": "Mine", "id": "3", "owner": {"id": "me"}}, None],
+        ]
+        return {"items": pages[offset], "next": offset + 1 if offset + 1 < len(pages) else None}
+
+    def next(self, page):
+        return self.current_user_playlists(offset=page["next"])
+
+
+def test_own_playlists_pages_and_skips_others():
+    assert own_playlists(FakeLister()) == {"Mine": ["1", "3"]}
+
+
+def test_register_era_playlists(tmp_path):
+    from leitmotif.playlists import Era, save_eras
+    from leitmotif.registry import register_era_playlists
+
+    eras_file = tmp_path / "eras.toml"
+    save_eras([Era("Mine", "2024-01-01", "2024-02-01"), Era("Missing", "2024-02-01", "2024-03-01")], eras_file)
+    registry = tmp_path / "playlists.toml"
+    sp = FakeLister()
+    sp.current_user_playlists = lambda limit=50, offset=0: {
+        "items": [{"name": "Mine", "id": "1", "owner": {"id": "me"}}],
+        "next": None,
+    }
+    assert register_era_playlists(sp, eras_file, registry) == {"Mine": "registered 1", "Missing": "not found"}
+    assert load_registry(registry) == []  # dry run
+    register_era_playlists(sp, eras_file, registry, dry_run=False)
+    assert load_registry(registry)[0].source.endswith("eras.toml#Mine")
+    assert register_era_playlists(sp, eras_file, registry)["Mine"] == "already registered"

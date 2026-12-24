@@ -1,0 +1,113 @@
+"""Which Spotify playlist was made for what, so playlists are rebuilt in place instead of created again.
+
+The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` table per playlist:
+
+- `name`: the playlist's name when registered (Spotify's copy may be renamed in the app; `id` is what counts);
+- `id`: the Spotify playlist id;
+- `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
+- `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …".
+
+Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
+private (the API can't set that, see `playlists.create_playlist`).
+"""
+
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+import spotipy
+
+from leitmotif import tomlio
+from leitmotif.paths import DATA_DIR
+
+REGISTRY_FILE = DATA_DIR / "playlists.toml"
+
+
+@dataclass(frozen=True)
+class RegisteredPlaylist:
+    name: str
+    id: str
+    kind: str
+    source: str = ""
+
+
+def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
+    """The registered playlists, or none if the file doesn't exist yet."""
+    if not path.exists():
+        return []
+    with open(path, "rb") as f:
+        rows = tomllib.load(f).get("playlist", [])
+    return [RegisteredPlaylist(r["name"], r["id"], r["kind"], r.get("source", "")) for r in rows]
+
+
+def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE) -> None:
+    rows = [{"name": e.name, "id": e.id, "kind": e.kind} | ({"source": e.source} if e.source else {}) for e in entries]
+    tomlio.write(path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/registry.py).")
+
+
+def register(entries: list[RegisteredPlaylist], entry: RegisteredPlaylist) -> list[RegisteredPlaylist]:
+    """`entries` with `entry` added, replacing an entry with the same id or the same kind and source."""
+    same = [
+        i
+        for i, e in enumerate(entries)
+        if e.id == entry.id or (entry.source and (e.kind, e.source) == (entry.kind, entry.source))
+    ]
+    if not same:
+        return [*entries, entry]
+    entries = list(entries)
+    entries[same[0]] = entry
+    return [e for i, e in enumerate(entries) if i not in same[1:]]
+
+
+def era_source(eras_file: Path, era_name: str) -> str:
+    """The `source` of an era playlist: the eras file relative to `data/` (or as given) and the era's name."""
+    try:
+        file = eras_file.relative_to(DATA_DIR).as_posix()
+    except ValueError:
+        file = eras_file.as_posix()
+    return f"{file}#{era_name}"
+
+
+def own_playlists(sp: spotipy.Spotify) -> dict[str, list[str]]:
+    """The logged-in user's own playlists: name -> ids (names can repeat). Private ones need the
+    `playlist-read-private` scope (in `playlists.PLAYLIST_SCOPE`)."""
+    me = sp.current_user()["id"]
+    found: dict[str, list[str]] = {}
+    page = sp.current_user_playlists(limit=50)
+    while page:
+        for playlist in page["items"]:
+            if playlist and playlist["owner"]["id"] == me:
+                found.setdefault(playlist["name"], []).append(playlist["id"])
+        page = sp.next(page) if page.get("next") else None
+    return found
+
+
+def register_era_playlists(
+    sp: spotipy.Spotify, eras_file: Path, path: Path = REGISTRY_FILE, dry_run: bool = True
+) -> dict[str, str]:
+    """Find the playlists already made for the eras in `eras_file` (by exact name) and register them.
+
+    Returns era name -> what happened: "registered <id>", "already registered", "not found" or
+    "several playlists with this name: <ids>" (those are left for you to register by id). With `dry_run` (the
+    default) the registry isn't written.
+    """
+    from leitmotif.playlists import load_eras, music_eras_only
+
+    entries = load_registry(path)
+    known = {e.id for e in entries}
+    playlists = own_playlists(sp)
+    outcome = {}
+    for era in music_eras_only(load_eras(eras_file)):
+        ids = playlists.get(era.name, [])
+        if len(ids) == 1 and ids[0] in known:
+            outcome[era.name] = "already registered"
+        elif len(ids) == 1:
+            entries = register(entries, RegisteredPlaylist(era.name, ids[0], "era", era_source(eras_file, era.name)))
+            outcome[era.name] = f"registered {ids[0]}"
+        elif ids:
+            outcome[era.name] = f"several playlists with this name: {', '.join(ids)}"
+        else:
+            outcome[era.name] = "not found"
+    if not dry_run:
+        save_registry(entries, path)
+    return outcome

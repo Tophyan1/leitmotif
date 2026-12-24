@@ -17,7 +17,8 @@ from leitmotif.stats import top_tracks
 
 ERAS_FILE = DATA_DIR / "eras.toml"
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
-PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private"
+# Modify to create and update playlists; read-private to find your own private playlists by name.
+PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private playlist-read-private"
 
 
 ERA_KINDS = ("era", "transition", "quiet")
@@ -110,6 +111,56 @@ def create_playlist(
     url = playlist["external_urls"]["spotify"]
     print(f"Created {name!r} with {len(track_uris)} tracks: {url}")
     return url
+
+
+def playlist_track_uris(sp: spotipy.Spotify, playlist_id: str) -> list[str]:
+    """The track URIs of a playlist, in order (episodes and removed tracks left out)."""
+    uris = []
+    page = sp.playlist_items(playlist_id, fields="items(track(uri,type)),next", additional_types=("track",))
+    while page:
+        uris += [item["track"]["uri"] for item in page["items"] if item.get("track") and item["track"].get("uri")]
+        page = sp.next(page) if page.get("next") else None
+    return uris
+
+
+@dataclass(frozen=True)
+class PlaylistDiff:
+    """How a playlist's tracks would change: tracks `added` and `removed`, and whether the order of the tracks kept
+    changes (`reordered`)."""
+
+    added: list[str]
+    removed: list[str]
+    reordered: bool
+
+    @property
+    def unchanged(self) -> bool:
+        return not self.added and not self.removed and not self.reordered
+
+
+def playlist_diff(old: list[str], new: list[str]) -> PlaylistDiff:
+    """What changes when a playlist with tracks `old` gets tracks `new`."""
+    old_set, new_set = set(old), set(new)
+    return PlaylistDiff(
+        added=[uri for uri in new if uri not in old_set],
+        removed=[uri for uri in old if uri not in new_set],
+        reordered=[uri for uri in old if uri in new_set] != [uri for uri in new if uri in old_set],
+    )
+
+
+def update_playlist(sp: spotipy.Spotify, playlist_id: str, track_uris: list[str], dry_run: bool = True) -> PlaylistDiff:
+    """Replace the tracks of an existing playlist, keeping its id, URL, name and visibility.
+
+    With `dry_run` (the default) nothing changes; the returned diff says what would.
+    """
+    if not track_uris:
+        raise ValueError(f"No tracks for playlist {playlist_id!r}")
+    diff = playlist_diff(playlist_track_uris(sp, playlist_id), track_uris)
+    if dry_run or diff.unchanged:
+        return diff
+    sp.playlist_replace_items(playlist_id, track_uris[:ADD_BATCH_SIZE])
+    for i in range(ADD_BATCH_SIZE, len(track_uris), ADD_BATCH_SIZE):
+        sp.playlist_add_items(playlist_id, track_uris[i : i + ADD_BATCH_SIZE])
+    return diff
 
 
 Ranking = Literal["score", "streams"]
