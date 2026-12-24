@@ -24,7 +24,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `paths.py`: `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`, `CACHE_DIR`; absolute, so code works from any cwd.
 - `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC), with a `content_type` column
   (track / episode / audiobook / unknown); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
-  end excluded).
+  end excluded), `merge_releases()` (one URI for a song's releases: same title and artist).
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
@@ -42,10 +42,12 @@ The owner is the main user; friends may later clone it and run it with their own
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
   `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs;
-  `create_registered_playlist` creates one of a kind ("era", "rediscover") and registers it (dry run by default).
+  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens") and registers it (dry run by default).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
-  months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs;
-  `merge_releases` gives a song's releases (same title and artist) one URI.
+  months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
+  (ADR 0005).
+- `evergreens.py`: `evergreen_ranking(history, eras, weights)`: share of eras with ≥ 3 weighted plays × log(1 + all
+  weighted plays); played in the export's last 12 months, ≤ 2 per artist, 50 songs.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's

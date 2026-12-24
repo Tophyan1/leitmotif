@@ -1,8 +1,8 @@
 import pytest
 
-from leitmotif.export import read_history_files
+from leitmotif.export import merge_releases, read_history_files
 from leitmotif.playlists import Era, save_eras
-from leitmotif.rediscover import merge_releases, rediscover_ranking
+from leitmotif.rediscover import rediscover_ranking
 from leitmotif.registry import (
     RegisteredPlaylist,
     create_registered_playlist,
