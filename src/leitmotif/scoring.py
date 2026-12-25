@@ -122,13 +122,22 @@ def era_scores(
 
 def best_window(plays: pd.DataFrame, days: int = 7) -> pd.Series:
     """Per track: the most `weight` in any `days` consecutive calendar days (UTC), from columns
-    spotify_track_uri, ts and weight.
+    spotify_track_uri, ts and weight. See `best_windows` for when that was."""
+    return best_windows(plays, days)["burst"]
+
+
+def best_windows(plays: pd.DataFrame, days: int = 7) -> pd.DataFrame:
+    """Per track: `burst`, the most `weight` in any `days` consecutive calendar days (UTC), and `start`, the first
+    day of that window (the earliest one if several are equal), from columns spotify_track_uri, ts and weight.
 
     A best window always starts on the day of a play, so for each play the window [its day, its day + `days`) is
     summed with a cumulative sum over the plays sorted by track and time.
     """
     if plays.empty:
-        return pd.Series(dtype="float", name="burst")
+        return pd.DataFrame(
+            {"burst": pd.Series(dtype="float"), "start": pd.Series(dtype="datetime64[ns, UTC]")},
+            index=pd.Index([], name="spotify_track_uri"),
+        )
     data = pd.DataFrame(
         {
             "track": plays["spotify_track_uri"].astype("object").to_numpy(),
@@ -143,5 +152,8 @@ def best_window(plays: pd.DataFrame, days: int = 7) -> pd.Series:
     window_end = np.searchsorted(keys, keys + days, side="left")
     cumulative = np.concatenate([[0.0], np.cumsum(data["weight"].to_numpy())])
     window = cumulative[window_end] - cumulative[np.arange(len(data))]
-    best = pd.Series(window).groupby(codes).max()
-    return pd.Series(best.to_numpy(), index=pd.Index(tracks, name="spotify_track_uri"), name="burst")
+    best = pd.Series(window.round(9)).groupby(codes).idxmax().to_numpy()  # rounded: cumulative sums carry tiny errors
+    return pd.DataFrame(
+        {"burst": window[best], "start": data["day"].dt.tz_localize("UTC").to_numpy()[best]},
+        index=pd.Index(tracks, name="spotify_track_uri"),
+    ).assign(start=lambda x: pd.to_datetime(x["start"], utc=True))

@@ -24,7 +24,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `paths.py`: `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`, `CACHE_DIR`; absolute, so code works from any cwd.
 - `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC), with a `content_type` column
   (track / episode / audiobook / unknown); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
-  end excluded), `merge_releases()` (one URI for a song's releases: same title and artist).
+  end excluded), `merge_releases()` (one URI for a song's releases: same title and
+  artist; `versions=True` also merges the artist's remixes and edits).
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
@@ -33,7 +34,7 @@ The owner is the main user; friends may later clone it and run it with their own
   `skip_rates`, `end_reasons`, `listening_over_time`.
 - `scoring.py`: `play_weights` (completion × start-reason intent, ×0.7 on shuffle), `listening_weights(sp, history)`
   (same, durations from the API), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
-  any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst.
+  any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
 - `playlists.py`: `Era` (optional `description` for its playlist), `load_eras` (`data/eras.toml`), `era_ranking` /
   `era_top_tracks` (`ranking="score"` by default, or `"streams"`), `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
@@ -50,6 +51,11 @@ The owner is the main user; friends may later clone it and run it with their own
   weighted plays); played in the export's last 12 months, ≤ 2 per artist, 50 songs.
 - `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
   yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
+- `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
+  plays, share of that week's listening); `biggest_per_period(found, "M" | "Y", n)`.
+  `days=90, versions=True, min_burst=30` finds songs played steadily for months.
+- `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
+  dependency.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's

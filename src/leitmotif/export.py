@@ -75,21 +75,43 @@ def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     return history[history["content_type"] == "track"]
 
 
-def merge_releases(history: pd.DataFrame) -> pd.DataFrame:
+# Words that mark "Title - Something" or "Title (Something)" as a version of Title rather than another song.
+_VERSION = (
+    r"(?:re-?)?(?:mix|master)(?:e[ds])?|edit|version|extended|radio|sped[ -]?up|speed[ -]?up|slowed|nightcore|live|"
+    r"acoustic|instrumental|karaoke|bootleg|rework|vip|feat\.?|ft\.?|featuring"
+)
+_VERSION_SUFFIX = rf"\s*(?:\s[-–]\s.*\b(?:{_VERSION})(?!\w).*|[(\[][^)\]]*\b(?:{_VERSION})(?!\w)[^)\]]*[)\]]\s*)$"
+
+
+def song_titles(titles: pd.Series) -> pd.Series:
+    """Titles in lower case without version suffixes: "Song (feat. X) - Y Remix" becomes "song"."""
+    short = titles.str.casefold()
+    for _ in range(3):  # suffixes can be stacked
+        short = short.str.replace(_VERSION_SUFFIX, "", regex=True)
+    return short.where(short.str.strip() != "", titles.str.casefold())
+
+
+def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFrame:
     """Music plays with one `spotify_track_uri` per song (same title and artist, ignoring case): its most played one.
 
     Spotify gives the single, the album version and re-uploads different URIs; without this, a song still played
-    from another release would look forgotten and its
-    plays would be split.
+    from another release would look forgotten and its plays would be split. With `versions`, an artist's remixes,
+    edits and live versions of a song count as that song too (see `song_titles`), under the title of the most
+    played one.
     """
     music = tracks_only(history)
     uris = music["spotify_track_uri"].astype("object")
+    title = music["master_metadata_track_name"]
     keys = [  # a play without a title or artist is matched by its URI only
-        music[column].str.casefold().astype("object").fillna(uris)
-        for column in ("master_metadata_track_name", "master_metadata_album_artist_name")
+        (song_titles(title) if versions else title.str.casefold()).astype("object").fillna(uris),
+        music["master_metadata_album_artist_name"].str.casefold().astype("object").fillna(uris),
     ]
     main = uris.groupby(keys).transform(lambda song: song.value_counts().index[0])
-    return music.assign(spotify_track_uri=main.astype("string"))
+    merged = music.assign(spotify_track_uri=main.astype("string"))
+    if versions:
+        names = title.groupby(uris).first()
+        merged["master_metadata_track_name"] = main.map(names).astype("string")
+    return merged
 
 
 def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz: str = "UTC") -> pd.DataFrame:
