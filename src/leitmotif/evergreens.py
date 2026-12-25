@@ -1,7 +1,10 @@
 """Evergreens: songs that keep coming back era after era, the opposite of the era score's lift.
 
-A song's score is the share of eras in which it had real listening × log(1 + all its weighted plays), so it takes
-both staying power and volume. By default a song must also still be alive: played in the export's last year.
+A song's score is its staying power × log(1 + all its weighted plays). Staying power is the geometric mean of two
+shares of eras with real listening: of all eras, and of the eras since the first one the song counted in. The first
+alone would hold a newer song's release date against it; the second alone would push out songs that have come and gone
+for a decade. By default a song must also count in a quarter of all eras, and still be alive: played in the export's
+last year.
 """
 
 import numpy as np
@@ -11,9 +14,10 @@ from leitmotif.export import filter_by_date, merge_releases
 from leitmotif.playlists import Era, music_eras_only
 
 MIN_ERA_PLAYS = 3.0
+MIN_ERA_SHARE = 0.25
 ALIVE_MONTHS = 12
 MAX_PER_ARTIST = 2
-PLAYLIST_LENGTH = 50
+PLAYLIST_LENGTH = 75
 
 
 def evergreen_ranking(
@@ -21,17 +25,19 @@ def evergreen_ranking(
     eras: list[Era],
     weights: pd.Series | None = None,
     min_era_plays: float = MIN_ERA_PLAYS,
+    min_era_share: float = MIN_ERA_SHARE,
     alive_months: int | None = ALIVE_MONTHS,
     max_per_artist: int | None = MAX_PER_ARTIST,
     limit: int | None = PLAYLIST_LENGTH,
 ) -> pd.DataFrame:
     """Songs played across many eras, best first; transitions and quiet periods don't count as eras.
 
-    An era counts for a song from `min_era_plays` weighted plays in it. Songs without a play in the last
+    An era counts for a song from `min_era_plays` weighted plays in it: `eras` is how many do, `possible` how many
+    there are from the first of them on. Songs that count in less than `min_era_share` of all eras are left out. Songs without a play in the last
     `alive_months` months up to the last play in `history` are left out (None keeps them). `weights` are per-play
     weights aligned with `history` (default: 1 per play).
     """
-    eras = music_eras_only(eras)
+    eras = sorted(music_eras_only(eras), key=lambda era: era.start)
     if not eras:
         raise ValueError("No eras to find evergreens in")
     music = merge_releases(history)
@@ -44,15 +50,18 @@ def evergreen_ranking(
         weighted=("weight", "sum"),
         last_played=("ts", "max"),
     )
-    per_era = [
+    real = [
         filter_by_date(music, era.start, era.end).groupby("spotify_track_uri")["weight"].sum() >= min_era_plays
         for era in eras
     ]
-    songs["eras"] = sum(real.reindex(songs.index, fill_value=False).astype(int) for real in per_era)
+    counts = np.column_stack([era.reindex(songs.index, fill_value=False).to_numpy(dtype=bool) for era in real])
+    songs["eras"] = counts.sum(axis=1)
+    songs["possible"] = len(eras) - counts.argmax(axis=1)
     songs["era_share"] = songs["eras"] / len(eras)
-    songs["score"] = songs["era_share"] * np.log1p(songs["weighted"])
+    songs["share_since_first"] = songs["eras"] / songs["possible"]
+    songs["score"] = np.sqrt(songs["era_share"] * songs["share_since_first"]) * np.log1p(songs["weighted"])
 
-    ranking = songs[songs["eras"] > 0]
+    ranking = songs[(songs["eras"] > 0) & (songs["era_share"] >= min_era_share)]
     if alive_months is not None:
         ranking = ranking[ranking["last_played"] > history["ts"].max() - pd.DateOffset(months=alive_months)]
     ranking = ranking.sort_values(["score", "weighted"], ascending=False, kind="stable").reset_index()

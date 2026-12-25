@@ -27,7 +27,22 @@ def test_prefers_songs_played_in_many_eras(history):
     ranking = evergreen_ranking(history, ERAS)
     assert names(ranking) == ["evergreen", "binge"]
     assert ranking["eras"].tolist() == [3, 1]
+    assert ranking["possible"].tolist() == [3, 3]
     assert ranking["score"].tolist() == pytest.approx([np.log1p(9), np.log1p(27) / 3])
+
+
+def test_a_newer_song_is_not_punished_for_its_release_date(tmp_path):
+    records = [
+        *[r for month in (3, 10) for r in plays("newer", month, 5)],  # every era since it came out
+        *[r for month in (1, 10) for r in plays("on-and-off", month, 5)],  # missed one
+        *plays("brand-new", 10, 9),
+    ]
+    history = history_from(tmp_path, records)
+    ranking = evergreen_ranking(history, ERAS, min_era_share=0.5)
+    assert names(ranking) == ["newer", "on-and-off"]  # one era of three is too few for "brand-new"
+    assert ranking["possible"].tolist() == [2, 3]
+    assert ranking["score"].tolist() == pytest.approx([np.sqrt(2 / 3) * np.log1p(10), 2 / 3 * np.log1p(10)])
+    assert names(evergreen_ranking(history, ERAS[::-1], min_era_share=0.5)) == ["newer", "on-and-off"]
 
 
 def test_min_era_plays_uses_weights(history):

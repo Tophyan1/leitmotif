@@ -47,8 +47,9 @@ The owner is the main user; friends may later clone it and run it with their own
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
   (ADR 0005).
-- `evergreens.py`: `evergreen_ranking(history, eras, weights)`: share of eras with ≥ 3 weighted plays × log(1 + all
-  weighted plays); played in the export's last 12 months, ≤ 2 per artist, 50 songs.
+- `evergreens.py`: `evergreen_ranking(history, eras, weights)`: staying power × log(1 + all weighted plays), staying
+  power = √(share of all eras × share of eras since its first), an era counting from 3 weighted plays; in ≥ 25 % of all
+  eras, played in the export's last 12 months, ≤ 2 per artist, 75 songs (ADR 0006).
 - `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
   yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
 - `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
