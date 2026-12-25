@@ -6,7 +6,7 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `id`: the Spotify playlist id;
 - `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
-  for "rediscover" and "evergreens", the eras file.
+  for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `playlists.create_playlist`).
@@ -119,7 +119,12 @@ def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> lis
     from leitmotif.evergreens import evergreen_ranking
     from leitmotif.playlists import era_ranking, load_eras
     from leitmotif.rediscover import rediscover_ranking
+    from leitmotif.seasonal import SEASONS, seasonal_ranking
 
+    if entry.kind == "seasonal":
+        if entry.source not in SEASONS:
+            raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
+        return seasonal_ranking(history, SEASONS[entry.source], weights)["spotify_track_uri"].tolist()
     file, _, era_name = entry.source.partition("#")
     path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
     if entry.kind == "rediscover":

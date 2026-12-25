@@ -57,6 +57,7 @@ One-off checks that aren't part of the package:
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era
+- `seasonal`: songs that come back in the same season or month, e.g. every summer
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)
