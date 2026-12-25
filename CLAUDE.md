@@ -42,12 +42,14 @@ The owner is the main user; friends may later clone it and run it with their own
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
   `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs;
-  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens") and registers it (dry run by default).
+  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal") and registers it (dry run by default).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
   (ADR 0005).
 - `evergreens.py`: `evergreen_ranking(history, eras, weights)`: share of eras with ≥ 3 weighted plays × log(1 + all
   weighted plays); played in the export's last 12 months, ≤ 2 per artist, 50 songs.
+- `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
+  yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
