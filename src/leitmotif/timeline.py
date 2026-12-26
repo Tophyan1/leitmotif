@@ -4,10 +4,10 @@ from html import escape
 
 import pandas as pd
 
+from leitmotif.charts import GRID, MUTED, SERIES, SURFACE, TEXT, svg_text
 from leitmotif.playlists import Era, music_eras_only
 
-SURFACE, BAND, GRID = "#ffffff", "#f3f3f1", "#e2e2df"
-TEXT, MUTED, SERIES = "#191919", "#666666", "#257de0"
+BAND = "#f3f3f1"
 LEFT, RIGHT, TOP, BOTTOM = 44, 16, 34, 30
 CHAR_WIDTH = 6.3  # a generous average for 11px sans-serif, to tell which labels fit
 
@@ -45,14 +45,14 @@ def obsession_timeline(
             f'width="{max(x1 - x0 - 2, 1):.1f}" height="{bottom - TOP + 20}" fill="{BAND}"/>'
         )
         name = next((n for n in (era.name, era.name.split(" · ")[0]) if len(n) * CHAR_WIDTH < x1 - x0 - 6), "")
-        parts.append(_text((x0 + x1) / 2, TOP - 7, name, MUTED, "middle") + "</g>")
+        parts.append(svg_text((x0 + x1) / 2, TOP - 7, name, MUTED, "middle") + "</g>")
     for value in range(0, top + 1, step):
         parts.append(f'<line x1="{LEFT}" x2="{right}" y1="{y(value)}" y2="{y(value)}" stroke="{GRID}"/>')
-        parts.append(_text(LEFT - 8, y(value) + 4, str(value), MUTED, "end"))
+        parts.append(svg_text(LEFT - 8, y(value) + 4, str(value), MUTED, "end"))
     for year in range(first.year + 1, last.year + 1):
         at = x(pd.Timestamp(year, 1, 1, tz="UTC"))
         parts.append(f'<line x1="{at}" x2="{at}" y1="{bottom}" y2="{bottom + 5}" stroke="{MUTED}"/>')
-        parts.append(_text(at, bottom + 19, str(year), MUTED, "middle"))
+        parts.append(svg_text(at, bottom + 19, str(year), MUTED, "middle"))
 
     rows = list(found.itertuples())
     for row in reversed(rows):  # biggest last, on top
@@ -62,9 +62,9 @@ def obsession_timeline(
         parts.append(
             f"<g><title>{escape(tooltip)}, {row.streams} streams, {row.share:.0%} of listening</title>"
             f'<circle cx="{x(row.start)}" cy="{y(row.burst)}" r="12" fill="transparent"/>'
-            f'<line x1="{x(row.start)}" x2="{x(row.end)}" y1="{y(row.burst)}" y2="{y(row.burst)}" stroke="{SERIES}" '
+            f'<line x1="{x(row.start)}" x2="{x(row.end)}" y1="{y(row.burst)}" y2="{y(row.burst)}" stroke="{SERIES[0]}" '
             f'stroke-width="2" stroke-linecap="round" opacity="0.5"/>'
-            f'<circle cx="{x(row.start)}" cy="{y(row.burst)}" r="5" fill="{SERIES}" stroke="{SURFACE}" '
+            f'<circle cx="{x(row.start)}" cy="{y(row.burst)}" r="5" fill="{SERIES[0]}" stroke="{SURFACE}" '
             f'stroke-width="2"/></g>'
         )
     taken = [(x(r.start) - 6, y(r.burst) - 6, max(x(r.start) + 6, x(r.end)), y(r.burst) + 6) for r in rows]
@@ -74,7 +74,7 @@ def obsession_timeline(
         for x0, anchor in ((max(x(row.start) + 9, x(row.end) + 5), "start"), (x(row.start) - 9 - size, "end")):
             box = (x0, cy - 7, x0 + size, cy + 7)
             if box[0] >= LEFT and box[2] <= right and not any(_overlap(box, other) for other in taken):
-                parts.append(_text(x0 if anchor == "start" else x0 + size, cy + 4, text, TEXT, anchor))
+                parts.append(svg_text(x0 if anchor == "start" else x0 + size, cy + 4, text, TEXT, anchor))
                 taken.append(box)
                 break
     return (
@@ -86,10 +86,6 @@ def obsession_timeline(
 
 def _tick_step(highest: float) -> int:
     return next((step for step in (1, 2, 5, 10, 20, 50, 100) if highest / step <= 6), 200)
-
-
-def _text(x: float, y: float, text: str, color: str, anchor: str) -> str:
-    return f'<text x="{x:.1f}" y="{y:.1f}" fill="{color}" text-anchor="{anchor}">{escape(text)}</text>' if text else ""
 
 
 def _overlap(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
