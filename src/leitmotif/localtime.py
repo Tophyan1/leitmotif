@@ -5,8 +5,9 @@ from importlib import resources
 
 import pandas as pd
 
+from leitmotif.export import offline_starts
+
 UNKNOWN_COUNTRY = "ZZ"
-MAX_OFFLINE = pd.Timedelta(days=31)  # Spotify wants to go online at least every 30 days
 # Where the time zone database doesn't list the zone most people live in first.
 MAIN_ZONES = {
     "AU": "Australia/Sydney",
@@ -34,19 +35,9 @@ def country_zones() -> dict[str, tuple[str, bool]]:
 
 
 def play_starts(history: pd.DataFrame) -> pd.Series:
-    """When each play started (UTC).
-
-    `ts` is when a play was logged: normally its end, but for offline plays it can be when the device came back
-    online, up to weeks later. `offline_timestamp` holds the start (in seconds, or milliseconds), also for online
-    plays in newer exports. Without a plausible one, the start is `ts` minus the time played.
-    """
-    seconds = history["offline_timestamp"].astype("Float64").astype("float")
-    seconds = seconds.where(seconds < 1e11, seconds / 1000)
-    logged = pd.to_datetime(seconds.round(), unit="s", utc=True)
-    delay = history["ts"] - logged
-    plausible = delay.between(-pd.Timedelta(hours=1), MAX_OFFLINE)
+    """When each play started (UTC): by the device's clock if known, otherwise its end minus the time played."""
     estimate = history["ts"] - pd.to_timedelta(history["ms_played"], unit="ms")
-    return logged.where(plausible, estimate).rename("started")
+    return offline_starts(history, history["logged_at"]).fillna(estimate).rename("started")
 
 
 def local_times(history: pd.DataFrame) -> pd.DataFrame:
