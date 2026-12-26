@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Music history</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #ffffff; --band: #ececea; --band-hover: #dcdcd8; --rule: #e2e2df; --bars: #b9c4d2;
+  --text: #191919; --muted: #666666; --accent: #257de0; --accent-wash: #dbeafc;
+  --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #191919; --band: #2e2e2d; --band-hover: #42423f; --rule: #343433; --bars: #55606e;
+    --text: #efefef; --muted: #a3a3a3; --accent: #519ced; --accent-wash: #1d3a5a;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+main, header { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px); }
+h1, h2 { font-family: var(--display); font-stretch: 85%; font-weight: 600; line-height: 1.05; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(36px, 6vw, 64px); padding-top: 40px; }
+h2 { font-size: clamp(26px, 3vw, 36px); }
+h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.lede { margin-top: 12px; max-width: 65ch; font-size: 17px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 32px 0 12px; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; }
+legend { float: left; margin-right: 8px; color: var(--muted); }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: 5px 12px; border-radius: 6px; }
+fieldset span:hover { background: var(--band); }
+fieldset input:checked + span { background: var(--accent-wash); font-weight: 600; }
+fieldset input:focus-visible + span { outline: 2px solid var(--accent); }
+.scroll { overflow-x: auto; }
+#timeline { display: block; font: 12px system-ui, sans-serif; }
+#timeline .period { cursor: pointer; }
+#timeline .period rect { fill: var(--band); }
+#timeline .period:hover rect, #timeline .period:focus-visible rect { fill: var(--band-hover); }
+#timeline .period.current rect { fill: var(--accent-wash); }
+#timeline .dot { cursor: default; }
+#timeline .dot:hover .mark { r: 7px; }
+.chapter { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr); gap: 24px 56px; padding: 44px 0; border-top: 1px solid var(--rule); scroll-margin-top: 0; }
+.chapter .about { position: sticky; top: 28px; align-self: start; display: grid; gap: 10px; }
+.chapter .lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; align-items: start; }
+.chapter .side { display: grid; gap: 28px; }
+.between { padding: 24px 0; }
+.between h2 { font-size: 20px; color: var(--muted); }
+ol { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 5px 0; }
+li .value { font-variant-numeric: tabular-nums; color: var(--muted); }
+li .by { color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
+li .bar { grid-column: 1 / -1; height: 4px; margin-top: 3px; border-radius: 0 2px 2px 0; background: var(--accent); min-width: 2px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+details { border-top: 1px solid var(--rule); padding: 20px 0; }
+summary { cursor: pointer; font-weight: 600; }
+details > :not(summary) { margin-top: 12px; }
+#tip { position: fixed; z-index: 9; pointer-events: none; max-width: 300px; padding: 8px 12px; border-radius: 6px; background: var(--text); color: var(--page); font-size: 13px; line-height: 1.4; }
+#tip b { display: block; }
+footer { padding: 8px 0 64px; max-width: 70ch; font-size: 14px; }
+@media (max-width: 860px) {
+  .chapter { grid-template-columns: minmax(0, 1fr); padding: 32px 0; }
+  .chapter .about { position: static; }
+}
+@media (max-width: 560px) { .chapter .lists { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Music history</h1>
+  <p class="lede" id="lede"></p>
+</header>
+<main>
+  <div class="controls">
+    <fieldset id="era-choice"><legend>Chapters</legend></fieldset>
+    <fieldset id="obsession-choice"><legend>Obsessions</legend></fieldset>
+  </div>
+  <div class="scroll"><svg id="timeline" role="group" aria-label="Timeline of listening, obsessions and eras"></svg></div>
+  <p class="muted" id="hint" style="margin: 8px 0 40px"></p>
+  <div id="chapters"></div>
+  <details><summary id="all-title"></summary><div class="scroll"><table id="all"></table></div></details>
+  <details><summary>Listening per month</summary><div class="scroll"><table id="months"></table></div></details>
+  <footer class="muted">
+    <p>“Defining songs” are played a lot in one week of the period and more than at other times, so all-time favourites
+    don't top every list. An obsession's size is its weighted plays: full plays you started yourself count more than
+    skipped or shuffled ones. All days are in UTC. This page loads nothing from the internet; song titles link to Spotify.</p>
+  </footer>
+</main>
+<div id="tip" hidden></div>
+<script id="data" type="application/json">__HISTORY_DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const DAY = 86400000;
+const time = (iso) => Date.parse(iso + "T00:00:00Z");
+const lastDay = time(data.last) + DAY;
+const state = { set: 0, obsessions: "short", current: null };
+const kinds = {
+  short: { label: "Best week", about: "best 7 days", title: "All songs with an obsessive week" },
+  long: { label: "Best three months", about: "best 90 days", title: "All songs with obsessive months" },
+};
+const number = (n) => Math.round(n).toLocaleString("en");
+const count = (n, unit) => `${number(n)} ${unit}${Math.round(n) === 1 ? "" : "s"}`;
+const percent = (share) => `${Math.round(share * 100)}%`;
+const format = (ms, options) => new Date(ms).toLocaleDateString("en-GB", { timeZone: "UTC", ...options }).replace("Sept", "Sep");
+const day = (iso) => format(time(iso), { day: "numeric", month: "short", year: "numeric" });
+const month = (ms) => format(ms, { month: "short", year: "numeric" });
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+function svg(tag, attributes = {}, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const song = (s) => el("a", { href: `https://open.spotify.com/track/${encodeURIComponent(s.uri.split(":").pop())}`, target: "_blank", rel: "noopener noreferrer" }, s.name);
+
+function dates(p) {
+  const start = Math.max(time(p.start), time(data.chart_start));
+  if (time(p.end) >= lastDay) return `Since ${month(start)}`;
+  const from = month(start), to = month(time(p.end) - DAY);
+  return from === to ? from : `${from} – ${to}`;
+}
+// "Era 04 · Long Walks" → "Long Walks"; the chapters are numbered anyway
+const shortName = (p) => p.name.replace(/^Era \d+ · /, "");
+// Descriptions made for playlists start with the dates, which are already shown
+const about = (p) => p.description.replace(/^[^·]*\d{4} · /, "");
+
+function numbered(set) {
+  let n = 0;
+  return set.periods.map((p, i) => ({ ...p, number: p.kind === "era" ? ++n : null, id: `period-${i}` }));
+}
+
+function tip(node, lines) {
+  const show = (x, y) => {
+    const box = $("tip");
+    box.replaceChildren(el("b", {}, lines[0]), ...lines.slice(1).map((line) => el("div", {}, line)));
+    box.hidden = false;
+    const { width, height } = box.getBoundingClientRect();
+    box.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - width - 8))}px`;
+    box.style.top = `${y + 18 + height > innerHeight ? y - height - 12 : y + 18}px`;
+  };
+  node.addEventListener("pointermove", (e) => show(e.clientX, e.clientY));
+  node.addEventListener("pointerleave", () => ($("tip").hidden = true));
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); if (node.matches(":focus-visible")) show(r.left, r.bottom - 14); });
+  node.addEventListener("blur", () => ($("tip").hidden = true));
+}
+
+function drawTimeline() {
+  const root = $("timeline");
+  const width = Math.max(root.parentElement.clientWidth, 760);
+  const left = 96, right = width - 8, start = time(data.chart_start), end = lastDay;
+  const x = (ms) => left + ((Math.min(Math.max(ms, start), end) - start) / (end - start)) * (right - left);
+  const dots = { top: 14, bottom: 224 }, bars = { top: 244, bottom: 304 }, bandHeight = 30;
+  const axis = 324, bands = 338, height = bands + data.era_sets.length * (bandHeight + 6);
+  const nodes = [];
+  const row = (y, text) => nodes.push(svg("text", { x: 0, y, fill: "var(--muted)" }, text));
+
+  for (let year = new Date(start).getUTCFullYear(); year <= new Date(end).getUTCFullYear(); year++) {
+    const from = Math.max(Date.UTC(year, 0, 1), start), to = Math.min(Date.UTC(year + 1, 0, 1), end);
+    if (from > start) nodes.push(svg("line", { x1: x(from), x2: x(from), y1: dots.top, y2: bars.bottom, stroke: "var(--rule)" }));
+    if (x(to) - x(from) > 34) nodes.push(svg("text", { x: x(from) + 4, y: axis, fill: "var(--muted)" }, String(year)));
+  }
+
+  const found = data.obsessions[state.obsessions];
+  const biggest = Math.max(...found.map((o) => o.burst), 1);
+  const step = [2, 5, 10, 20, 50, 100, 200, 500].find((s) => biggest / s <= 5) ?? 1000;
+  const y = (burst) => dots.bottom - (burst / (Math.ceil(biggest / step) * step)) * (dots.bottom - dots.top);
+  row(dots.top + 4, "Obsessions");
+  row(dots.top + 20, "weighted");
+  row(dots.top + 34, "plays");
+  for (let v = 0; v <= Math.ceil(biggest / step) * step; v += step) {
+    nodes.push(svg("line", { x1: left, x2: right, y1: y(v), y2: y(v), stroke: "var(--rule)" }));
+    nodes.push(svg("text", { x: left - 8, y: y(v) + 4, fill: "var(--muted)", "text-anchor": "end" }, String(v)));
+  }
+  const boxes = found.map((o) => [x(time(o.start)) - 6, y(o.burst) - 6, x(state.obsessions === "long" ? time(o.end) : time(o.start)) + 6, y(o.burst) + 6]);
+  for (const o of [...found].reverse()) {
+    const cx = x(time(o.start)), cy = y(o.burst);
+    const g = svg("g", { class: "dot" });
+    if (state.obsessions === "long") g.append(svg("line", { x1: cx, x2: x(time(o.end)), y1: cy, y2: cy, stroke: "var(--accent)", "stroke-width": 2, opacity: 0.45 }));
+    g.append(svg("circle", { cx, cy, r: 12, fill: "transparent" }));
+    g.append(svg("circle", { class: "mark", cx, cy, r: 5, fill: "var(--accent)", stroke: "var(--page)", "stroke-width": 2 }));
+    tip(g, [o.name, o.artist, `${day(o.start)} – ${day(o.end)}`, `${number(o.burst)} weighted plays, ${count(o.plays, "play")}`, `${percent(o.share)} of your listening then`]);
+    nodes.push(g);
+  }
+  const measure = document.createElement("canvas").getContext("2d");
+  measure.font = "12px system-ui, sans-serif";
+  const textWidth = (text) => measure.measureText(text).width;
+  for (const o of found.slice(0, 14)) {
+    const i = found.indexOf(o), w = textWidth(o.name) + 2, cy = y(o.burst);
+    for (const [x0, anchor] of [[boxes[i][2] + 3, "start"], [boxes[i][0] - 3 - w, "end"]]) {
+      const box = [x0, cy - 7, x0 + w, cy + 7];
+      if (x0 < left || box[2] > right || boxes.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) continue;
+      boxes.push(box);
+      nodes.push(svg("text", { x: anchor === "start" ? x0 : x0 + w, y: cy + 4, fill: "var(--text)", "text-anchor": anchor, "pointer-events": "none" }, o.name));
+      break;
+    }
+  }
+
+  const most = Math.max(...data.months.map((m) => m.hours), 1);
+  row(bars.top + 12, "Hours");
+  row(bars.top + 28, "per month");
+  for (const m of data.months) {
+    const from = time(m.month + "-01"), next = new Date(from);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    if (from < start) continue;
+    const tall = (m.hours / most) * (bars.bottom - bars.top), g = svg("g");
+    const x0 = x(from), w = Math.max(x(next.getTime()) - x0, 2);
+    g.append(svg("rect", { x: x0, y: bars.top, width: w, height: bars.bottom - bars.top, fill: "transparent" }));
+    g.append(svg("rect", { x: x0 + 1, y: bars.bottom - tall, width: Math.max(w - 2, 1), height: tall, rx: Math.min(2, tall / 2), fill: "var(--bars)" }));
+    tip(g, [count(m.hours, "hour"), month(from), count(m.plays, "play")]);
+    nodes.push(g);
+  }
+
+  data.era_sets.forEach((set, s) => {
+    const top = bands + s * (bandHeight + 6);
+    row(top + 19, set.label);
+    for (const p of numbered(set)) {
+      if (p.kind !== "era" || time(p.end) <= start) continue;
+      const x0 = x(time(p.start)), w = x(time(p.end)) - x0 - 2;
+      const g = svg("g", { class: "period", tabindex: 0, role: "link", "aria-label": `${shortName(p)}, ${dates(p)}`, "data-set": s, "data-id": p.id });
+      g.append(svg("rect", { x: x0, y: top, width: Math.max(w, 2), height: bandHeight, rx: 4 }));
+      const fits = [`${p.number} ${shortName(p)}`, String(p.number)].find((t) => textWidth(t) < w - 10);
+      if (fits) g.append(svg("text", { x: x0 + 6, y: top + 19, fill: "var(--text)" }, fits));
+      tip(g, [shortName(p), dates(p), `${count(p.hours, "hour")}, ${count(p.plays, "play")}`]);
+      const open = () => {
+        if (state.set !== s) { state.set = s; document.querySelector(`#era-choice input[value="${s}"]`).checked = true; drawChapters(); }
+        $(p.id).scrollIntoView();
+        $(p.id).focus({ preventScroll: true });
+      };
+      g.addEventListener("click", open);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      nodes.push(g);
+    }
+  });
+  root.setAttribute("width", width);
+  root.setAttribute("height", height);
+  root.replaceChildren(...nodes);
+  mark();
+}
+
+function mark() {
+  for (const g of document.querySelectorAll("#timeline .period"))
+    g.classList.toggle("current", Number(g.dataset.set) === state.set && g.dataset.id === state.current);
+}
+
+function list(title, items) {
+  return el("section", {}, el("h3", {}, title), el("ol", {}, ...items));
+}
+
+function chapter(p) {
+  const between = p.kind !== "era";
+  const heading = between ? (p.kind === "quiet" ? "A quiet stretch" : "Between eras") : shortName(p);
+  const info = el("div", { class: "about" }, el("h2", {}, heading), el("p", { class: "muted" }, between ? "" : `Era ${p.number}, `, dates(p).replace(/^S(?=ince)/, between ? "S" : "s"), el("br"), `${count(p.hours, "hour")}, ${count(p.plays, "play")}`));
+  if (about(p)) info.append(el("p", {}, about(p)));
+  const top = Math.max(...p.artists.map((a) => a.hours), 0.1);
+  const lists = el("div", { class: "lists" });
+  lists.append(list("Defining songs", p.songs.slice(0, between ? 4 : undefined).map((s) =>
+    el("li", {}, song(s), el("span", { class: "value" }, count(s.plays, "play")), el("span", { class: "by" }, s.artist)))));
+  const side = el("div", { class: "side" });
+  lists.append(side);
+  side.append(list("Most time with", p.artists.slice(0, between ? 4 : undefined).map((a) =>
+    el("li", {}, el("span", {}, a.name), el("span", { class: "value" }, `${a.hours < 1 ? "under 1 hour" : count(a.hours, "hour")}, ${percent(a.share)}`),
+      between ? "" : el("span", { class: "bar", style: `width:${(a.hours / top) * 100}%` })))));
+  const found = data.obsessions[state.obsessions].filter((o) => o.start >= p.start && o.start < p.end);
+  if (found.length) {
+    const section = list(`Obsessions that began here (${kinds[state.obsessions].about})`, found.slice(0, 6).map((o) =>
+      el("li", {}, song(o), el("span", { class: "value" }, count(o.plays, "play")), el("span", { class: "by" }, `${o.artist}, from ${format(time(o.start), { day: "numeric", month: "short" })}`))));
+    if (found.length > 6) section.append(el("p", { class: "muted" }, `And ${found.length - 6} more in the full list below.`));
+    side.append(section);
+  }
+  return el("article", { class: between ? "chapter between" : "chapter", id: p.id, tabindex: -1 }, info, lists);
+}
+
+let watcher;
+function drawChapters() {
+  $("chapters").replaceChildren(...numbered(data.era_sets[state.set]).map(chapter));
+  watcher?.disconnect();
+  watcher = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) state.current = e.target.id;
+    mark();
+  }, { rootMargin: "-30% 0px -65% 0px" });
+  document.querySelectorAll(".chapter").forEach((c) => watcher.observe(c));
+  state.current = null;
+  mark();
+}
+
+function table(target, head, rows) {
+  const cell = (tag, value, i) => el(tag, head[i][1] ? { class: "number" } : {}, value);
+  target.replaceChildren(el("thead", {}, el("tr", {}, ...head.map(([name], i) => cell("th", name, i)))),
+    el("tbody", {}, ...rows.map((r) => el("tr", {}, ...r.map((value, i) => cell("td", value, i))))));
+}
+
+function drawObsessions() {
+  const found = data.obsessions[state.obsessions];
+  $("all-title").textContent = `${kinds[state.obsessions].title} (${found.length})`;
+  $("hint").textContent = `Each dot is a song in its ${kinds[state.obsessions].about}. Select an era to jump to its chapter.`;
+  table($("all"), [["Song"], ["Artist"], ["From"], ["Weighted plays", true], ["Plays", true], ["Share of listening", true]],
+    found.map((o) => [song(o), o.artist, day(o.start), number(o.burst), number(o.plays), percent(o.share)]));
+}
+
+function choice(id, options, selected, change) {
+  if (options.length < 2) { $(id).hidden = true; return; }
+  for (const [value, label] of options) {
+    const input = el("input", { type: "radio", name: id, value });
+    input.checked = value === selected;
+    input.addEventListener("change", () => change(value));
+    $(id).append(el("label", {}, input, el("span", {}, label)));
+  }
+}
+
+addEventListener("scroll", () => ($("tip").hidden = true), { passive: true });
+const t = data.totals;
+$("lede").textContent = `${count(t.hours, "hour")} of music since ${month(time(data.chart_start))}: ${count(t.plays, "play")} of ${count(t.songs, "song")} by ${count(t.artists, "artist")}, up to ${day(data.last)}.`;
+choice("era-choice", data.era_sets.map((s, i) => [String(i), s.label]), "0", (v) => { state.set = Number(v); drawChapters(); });
+choice("obsession-choice", Object.entries(kinds).map(([k, v]) => [k, v.label]), "short", (v) => { state.obsessions = v; drawObsessions(); drawTimeline(); drawChapters(); });
+table($("months"), [["Month"], ["Hours", true], ["Plays", true]], data.months.filter((m) => m.plays).map((m) => [month(time(m.month + "-01")), number(m.hours), number(m.plays)]));
+drawObsessions();
+drawChapters();
+new ResizeObserver(drawTimeline).observe($("timeline").parentElement);
+</script>
+</body>
+</html>
