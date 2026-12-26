@@ -63,6 +63,9 @@ The owner is the main user; friends may later clone it and run it with their own
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
+- `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
+  `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
+  `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of

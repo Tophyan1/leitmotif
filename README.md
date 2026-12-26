@@ -39,6 +39,16 @@ Everything runs locally, with your own export and your own Spotify app.
 
 Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 
+## Music history page
+
+```sh
+uv run python -m leitmotif.history_page
+```
+
+writes `data/reports/music-history.html`: a timeline of your listening, eras and obsessions, and a chapter per era with
+its songs and artists. It uses `data/eras.toml` and, if present, `data/detected-eras.toml`. The page is one file that loads
+nothing from the internet, but it does contain your listening data, so share it only if you mean to.
+
 ## Scripts
 
 One-off checks that aren't part of the package:
@@ -64,6 +74,7 @@ One-off checks that aren't part of the package:
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
+- `history_page`: your music history as one local web page
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)
