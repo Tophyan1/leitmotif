@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 
-from leitmotif.export import filter_by_date, history_files, load_history, tracks_only
+from leitmotif.export import filter_by_date, history_files, load_history, read_history_files, tracks_only
+
+from .conftest import play, write_export
 
 
 def test_history_files_audio_only_unless_video_asked(export_dir):
@@ -43,3 +45,29 @@ def test_filter_by_date_open_bounds_and_time_zone(history):
     # 2024-02-01 00:00 UTC is 01:00 in Vienna, so it is still before 2024-02-01 01:30 local time
     before = filter_by_date(history, None, "2024-02-01 01:30", tz="Europe/Vienna")
     assert pd.Timestamp("2024-02-01T00:00:00Z") in set(before["ts"])
+
+
+def test_late_offline_plays_get_their_real_date(tmp_path):
+    start = int(pd.Timestamp("2024-01-01T08:00:00Z").timestamp())
+    logged = "2024-01-10T10:00:00Z"
+    records = [
+        play(logged, "late", ms=60_000) | {"offline": True, "offline_timestamp": start},
+        play(logged, "millis", ms=60_000) | {"offline": True, "offline_timestamp": start * 1000},
+        play(logged, "online", ms=60_000) | {"offline_timestamp": start},  # may have been paused
+        play(logged, "missing") | {"offline": True},
+        play(logged, "implausible") | {"offline": True, "offline_timestamp": 0},
+        play("2024-01-05T10:00:00Z", "between"),
+    ]
+    write_export(tmp_path, {"h.json": records})
+    history = read_history_files([tmp_path / "h.json"])
+    assert history["ts"].is_monotonic_increasing
+    ends = history.set_index("master_metadata_track_name")["ts"].dt.strftime("%m-%d %H:%M").to_dict()
+    assert ends == {
+        "Song late": "01-01 08:01",
+        "Song millis": "01-01 08:01",
+        "Song between": "01-05 10:00",
+        "Song online": "01-10 10:00",
+        "Song missing": "01-10 10:00",
+        "Song implausible": "01-10 10:00",
+    }
+    assert (history["logged_at"] == pd.Timestamp(logged)).sum() == 5

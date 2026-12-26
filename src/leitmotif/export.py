@@ -33,6 +33,9 @@ COLUMN_TYPES = {
     "incognito_mode": "boolean",
 }
 
+MAX_OFFLINE = pd.Timedelta(days=31)  # Spotify wants to go online at least every 30 days
+LATE = pd.Timedelta(hours=1)
+
 
 def history_files(history_dir: Path = HISTORY_DIR, include_video: bool = False) -> list[Path]:
     """The export's history files, in name order: audio, plus video if asked.
@@ -46,6 +49,8 @@ def history_files(history_dir: Path = HISTORY_DIR, include_video: bool = False) 
 def read_history_files(files: list[str | Path]) -> pd.DataFrame:
     """Read history files into one typed DataFrame, with a `content_type` column.
 
+    `ts` is when each play ended. The export's own time is kept as `logged_at`: it is the same, except for offline
+    plays that were logged when the device came back online, up to weeks later (see `_play_ends`).
     Columns missing from older exports (e.g. audiobooks) are added as empty; unknown new columns are kept.
     """
     records = []
@@ -57,7 +62,8 @@ def read_history_files(files: list[str | Path]) -> pd.DataFrame:
         if column not in df:
             df[column] = None
     df = df.astype(COLUMN_TYPES)
-    df["ts"] = pd.to_datetime(df["ts"], utc=True)
+    df["logged_at"] = pd.to_datetime(df["ts"], utc=True)
+    df["ts"] = _play_ends(df)
     df["content_type"] = _content_type(df)
     return df.sort_values("ts", ignore_index=True)
 
@@ -123,6 +129,28 @@ def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz
     if end is not None:
         mask &= ts < pd.Timestamp(end, tz=tz)
     return history.loc[mask]
+
+
+def offline_starts(history: pd.DataFrame, logged_at: pd.Series) -> pd.Series:
+    """When plays started by the device's clock (`offline_timestamp`, in seconds or milliseconds), in UTC.
+
+    Empty if missing or implausible: over an hour after the play was logged, or longer before it than Spotify
+    allows a device to stay offline. Newer exports also have it for online plays.
+    """
+    seconds = history["offline_timestamp"].astype("Float64").astype("float")
+    seconds = seconds.where(seconds < 1e11, seconds / 1000)
+    started = pd.to_datetime(seconds.round(), unit="s", utc=True)
+    return started.where((logged_at - started).between(-LATE, MAX_OFFLINE))
+
+
+def _play_ends(df: pd.DataFrame) -> pd.Series:
+    """`logged_at`, corrected for offline plays logged over an hour after they ended: their start plus the time played.
+
+    Online plays are left alone: there, a gap can simply be a pause.
+    """
+    ended = offline_starts(df, df["logged_at"]) + pd.to_timedelta(df["ms_played"], unit="ms")
+    late = df["offline"].fillna(False).astype(bool) & (df["logged_at"] - ended > LATE)
+    return df["logged_at"].mask(late, ended)
 
 
 def _content_type(df: pd.DataFrame) -> pd.Series:

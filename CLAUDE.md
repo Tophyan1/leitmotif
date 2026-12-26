@@ -22,8 +22,9 @@ The owner is the main user; friends may later clone it and run it with their own
 ## Architecture (`src/leitmotif/`)
 
 - `paths.py`: `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`, `CACHE_DIR`; absolute, so code works from any cwd.
-- `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC), with a `content_type` column
-  (track / episode / audiobook / unknown); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
+- `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC, when the play ended), with a `content_type`
+  column (track / episode / audiobook / unknown); offline plays logged when the phone came back online get their real
+  end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
   end excluded), `merge_releases()` (one URI for a song's releases: same title and
   artist; `versions=True` also merges the artist's remixes and edits).
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
@@ -57,9 +58,9 @@ The owner is the main user; friends may later clone it and run it with their own
   `days=90, versions=True, min_burst=30` finds songs played steadily for months.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
   dependency.
-- `localtime.py`: `play_starts(history)`: when plays really started; `ts` is when they were logged, for offline plays up
-  to 30 days late, `offline_timestamp` has the start. `local_times` adds country, zone and local wall time (from
-  `conn_country`; the nearest play's when unknown); `zones_used` reports them. The rankings still use `ts`.
+- `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
+  known. `local_times` adds country, zone and local wall time (from
+  `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
