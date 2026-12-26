@@ -66,6 +66,9 @@ The owner is the main user; friends may later clone it and run it with their own
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
   `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
+- `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward
+  button before half of the track, compared with your usual share in those months), duplicates, other versions and songs
+  unavailable in your country. Read-only; `generated` marks playlists from the registry, where removals don't last.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
@@ -81,7 +84,7 @@ The owner is the main user; friends may later clone it and run it with their own
   Judging notebook: `notebooks/personal/ab_judging.ipynb`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `playlists.save_eras` writes `Era`s with their `kind`.
 
-Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`; personal ones in git-ignored
+Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
 
 Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);

@@ -36,6 +36,8 @@ Everything runs locally, with your own export and your own Spotify app.
   shuffle, skipping)
 - `notebooks/era_playlists.ipynb`: preview and create one playlist per era, hand-entered or found in the data (dry
   run by default)
+- `notebooks/playlist_cleanup.ipynb`: songs you keep skipping, duplicates and unavailable songs in your playlists
+  (report only)
 
 Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 
@@ -74,6 +76,7 @@ One-off checks that aren't part of the package:
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
+- `cleanup`: what could be cleaned up in your playlists (read-only)
 - `history_page`: your music history as one local web page
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
