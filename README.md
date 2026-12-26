@@ -32,7 +32,8 @@ Everything runs locally, with your own export and your own Spotify app.
 
 ## Notebooks
 
-- `notebooks/stats.ipynb`: top tracks, artists and genres, skips, listening over time
+- `notebooks/stats.ipynb`: top tracks, artists and genres, skips, listening over time, listening patterns (hours, devices,
+  shuffle, skipping)
 - `notebooks/era_playlists.ipynb`: preview and create one playlist per era, hand-entered or found in the data (dry
   run by default)
 
@@ -60,6 +61,9 @@ One-off checks that aren't part of the package:
 - `seasonal`: songs that come back in the same season or month, e.g. every summer
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
 - `timeline`: a chart of the obsessions over your eras
+- `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
+- `localtime`: when plays really started, in the time zone of the country you were in
+- `charts`: small SVG charts for the patterns
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)

@@ -1,0 +1,99 @@
+"""How you listen: when in the week, on what device, on shuffle or by choice, and how much you skip."""
+
+from typing import Literal
+
+import pandas as pd
+
+from leitmotif.export import tracks_only
+from leitmotif.localtime import local_times, play_starts
+
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+PICKED = ["clickrow", "playbtn", "backbtn"]  # start reasons: chose the song, pressed play, went back to it
+# First match wins, on the `platform` column in lower case. Web players count as computers.
+DEVICES = {
+    "Speaker, TV or car": r"cast|sonos|speaker|_tv|\btv\b|alexa|amazon|echo|playstation|ps[345]\b|xbox|roku|car\b",
+    "Computer": r"web_?player|windows|os ?x|macos|linux",
+    "Phone or tablet": r"android|ios|iphone|ipad",
+}
+By = Literal["streams", "time"]
+
+
+def plays_by_hour(history: pd.DataFrame, rows: Literal["weekday", "year"] = "weekday", by: By = "streams"):
+    """Table of music plays (or hours played) per weekday or year × hour of the day, in local time."""
+    music = tracks_only(history)
+    local = local_times(music)["local"]
+    if rows == "weekday":
+        row, index = local.dt.day_of_week.map(dict(enumerate(WEEKDAYS))), WEEKDAYS
+    elif rows == "year":
+        row = local.dt.year
+        index = range(row.min(), row.max() + 1)
+    else:
+        raise ValueError(f"rows must be 'weekday' or 'year', not {rows!r}")
+    table = _amounts(music, by).groupby([row, local.dt.hour]).sum().unstack(fill_value=0)
+    return table.reindex(index=index, columns=range(24), fill_value=0).rename_axis(index=rows, columns="hour")
+
+
+def device_shares(history: pd.DataFrame, freq: str = "QS", by: By = "streams", min_plays: int = 50) -> pd.DataFrame:
+    """Share of listening per device type and period; periods with fewer than `min_plays` plays are empty."""
+    music = tracks_only(history)
+    platform = music["platform"].fillna("").str.lower()
+    device = pd.Series("Other", index=music.index)
+    for name, pattern in reversed(DEVICES.items()):
+        device[platform.str.contains(pattern, regex=True)] = name
+    return _shares(music, device, [*reversed(DEVICES), "Other"], freq, by, min_plays)
+
+
+def start_shares(history: pd.DataFrame, freq: str = "QS", by: By = "streams", min_plays: int = 50) -> pd.DataFrame:
+    """Share of listening per period that you picked, that came up on shuffle, or that simply came next.
+
+    A song picked while shuffle was on counts as picked.
+    """
+    music = tracks_only(history)
+    how = pd.Series("Next in order", index=music.index)
+    how[music["shuffle"].fillna(False).astype(bool)] = "Shuffle"
+    how[music["reason_start"].isin(PICKED)] = "Picked"
+    return _shares(music, how, ["Shuffle", "Next in order", "Picked"], freq, by, min_plays)
+
+
+def skip_shares(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
+    """Share of plays ended with the forward button per period: of all plays, and with shuffle on and off.
+
+    `skipped` isn't used: older plays don't have it, and it misses most skips in newer ones.
+    """
+    music = tracks_only(history)
+    skipped = music["reason_end"] == "fwdbtn"
+    shuffle = music["shuffle"].fillna(False).astype(bool)
+    period = _period(music, freq)
+    rates = {}
+    for name, part in {"All plays": shuffle | True, "Shuffle on": shuffle, "Shuffle off": ~shuffle}.items():
+        grouped = skipped[part].groupby(period[part])
+        rates[name] = grouped.mean().where(grouped.size() >= min_plays)
+    return _every_period(pd.DataFrame(rates), freq)
+
+
+def _shares(music: pd.DataFrame, label: pd.Series, order: list[str], freq: str, by: By, min_plays: int) -> pd.DataFrame:
+    period = _period(music, freq)
+    amounts = _amounts(music, by).groupby([period, label]).sum().unstack(fill_value=0)
+    shares = amounts.div(amounts.sum(axis=1), axis=0)[period.value_counts().reindex(amounts.index) >= min_plays]
+    return _every_period(shares[[name for name in order if name in shares]], freq)
+
+
+def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
+    if by not in ("streams", "time"):
+        raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
+    return music["ms_played"] / 3_600_000 if by == "time" else pd.Series(1, index=music.index)
+
+
+def _period(music: pd.DataFrame, freq: str) -> pd.Series:
+    """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
+    started = play_starts(music).dt.tz_localize(None)
+    offset = pd.tseries.frequencies.to_offset(freq)
+    return started.dt.normalize().map(offset.rollback).rename("period")
+
+
+def _every_period(table: pd.DataFrame, freq: str) -> pd.DataFrame:
+    """From the first to the last period with data, with the ones between without data as empty rows."""
+    table = table.dropna(how="all")
+    if table.empty:
+        return table
+    return table.reindex(pd.date_range(table.index.min(), table.index.max(), freq=freq, name="period"))

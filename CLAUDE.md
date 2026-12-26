@@ -57,6 +57,12 @@ The owner is the main user; friends may later clone it and run it with their own
   `days=90, versions=True, min_burst=30` finds songs played steadily for months.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
   dependency.
+- `localtime.py`: `play_starts(history)`: when plays really started; `ts` is when they were logged, for offline plays up
+  to 30 days late, `offline_timestamp` has the start. `local_times` adds country, zone and local wall time (from
+  `conn_country`; the nearest play's when unknown); `zones_used` reports them. The rankings still use `ts`.
+- `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
+  order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
+- `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
