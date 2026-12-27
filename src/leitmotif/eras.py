@@ -1,4 +1,4 @@
-"""Eras: named periods of your life, written by hand or found in the listening (see `era_detection`), and the files they are in."""
+"""Eras: named periods of your life, written by hand or found in the listening (see `detection`), and the files they are in."""
 
 import datetime as dt
 import tomllib
@@ -9,7 +9,7 @@ from leitmotif import tomlio
 from leitmotif.paths import DATA_DIR
 
 ERAS_FILE = DATA_DIR / "eras.toml"  # your own
-DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"  # found by `era_detection.coherent_eras`
+DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"  # found by `coherent_eras.coherent_eras`
 ERA_KINDS = ("era", "transition", "quiet")
 
 

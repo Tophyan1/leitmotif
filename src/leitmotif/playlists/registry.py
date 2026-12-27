@@ -9,7 +9,7 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
   for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
-private (the API can't set that, see `playlists.create_playlist`).
+private (the API can't set that, see `writing.create_playlist`).
 """
 
 import tomllib
@@ -43,7 +43,9 @@ def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
 
 def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE) -> None:
     rows = [{"name": e.name, "id": e.id, "kind": e.kind} | ({"source": e.source} if e.source else {}) for e in entries]
-    tomlio.write(path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/registry.py).")
+    tomlio.write(
+        path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py)."
+    )
 
 
 def register(entries: list[RegisteredPlaylist], entry: RegisteredPlaylist) -> list[RegisteredPlaylist]:
@@ -71,7 +73,7 @@ def era_source(eras_file: Path, era_name: str) -> str:
 
 def own_playlists(sp: spotipy.Spotify) -> dict[str, list[str]]:
     """The logged-in user's own playlists: name -> ids (names can repeat). Private ones need the
-    `playlist-read-private` scope (in `playlists.PLAYLIST_SCOPE`)."""
+    `playlist-read-private` scope (in `writing.PLAYLIST_SCOPE`)."""
     me = sp.current_user()["id"]
     found: dict[str, list[str]] = {}
     page = sp.current_user_playlists(limit=50)
@@ -118,9 +120,9 @@ def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> lis
     """The tracks a registered playlist should have now, built the way its `kind` says."""
     from leitmotif.era_ranking import era_ranking
     from leitmotif.eras import load_eras
-    from leitmotif.evergreens import evergreen_ranking
-    from leitmotif.rediscover import rediscover_ranking
-    from leitmotif.seasonal import SEASONS, seasonal_ranking
+    from leitmotif.playlists.evergreens import evergreen_ranking
+    from leitmotif.playlists.rediscover import rediscover_ranking
+    from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 
     if entry.kind == "seasonal":
         if entry.source not in SEASONS:
@@ -155,10 +157,10 @@ def create_registered_playlist(
     """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
 
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
-    (the default) nothing is created or registered. `require_private` is passed to `playlists.create_playlist`.
+    (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     Returns the playlist URL.
     """
-    from leitmotif.playlists import create_playlist
+    from leitmotif.playlists.writing import create_playlist
     from leitmotif.scoring import listening_weights
     from leitmotif.songs import playable_releases
 
@@ -187,11 +189,11 @@ def refresh_playlists(
 ) -> dict:
     """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
 
-    Returns playlist name -> `playlists.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify. All
+    Returns playlist name -> `writing.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify. All
     track lists are built before the first playlist is changed, so one that can't be built leaves every playlist alone.
     Without `weights`, plays are weighted by `scoring.listening_weights`.
     """
-    from leitmotif.playlists import update_playlist
+    from leitmotif.playlists.writing import update_playlist
     from leitmotif.scoring import listening_weights
     from leitmotif.songs import playable_releases
 

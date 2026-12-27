@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from leitmotif.eras import Era, save_eras
-from leitmotif.evergreens import evergreen_ranking
-from leitmotif.registry import RegisteredPlaylist, playlist_tracks_for
+from leitmotif.playlists.evergreens import evergreen_ranking
+from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
 
 from .conftest import play
 from .test_rediscover import ERAS as WINTER_SPRING_GAP

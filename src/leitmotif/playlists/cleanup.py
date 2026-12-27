@@ -7,7 +7,7 @@ import pandas as pd
 import spotipy
 
 from leitmotif.metadata import get_tracks, tracks_frame
-from leitmotif.registry import load_registry, own_playlists
+from leitmotif.playlists.registry import load_registry, own_playlists
 from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases, same_songs, song_titles
 
@@ -118,7 +118,7 @@ def cleanup_report(
     sp: spotipy.Spotify, history: pd.DataFrame, names: list[str] | None = None, **limits
 ) -> pd.DataFrame:
     """The `playlist_issues` of your own playlists (or only those in `names`), one row per issue. `sp` must be logged
-    in with `playlists.PLAYLIST_SCOPE`; `limits` go to `playlist_issues`.
+    in with `writing.PLAYLIST_SCOPE`; `limits` go to `playlist_issues`.
 
     `generated` marks playlists this toolkit builds: songs removed from those come back at the next refresh.
     """

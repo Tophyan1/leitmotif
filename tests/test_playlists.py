@@ -4,7 +4,7 @@ import pytest
 from leitmotif.client import RateLimited
 from leitmotif.era_ranking import era_top_tracks
 from leitmotif.eras import Era, load_eras, save_eras
-from leitmotif.playlists import create_era_playlists, create_playlist, playlist_diff, update_playlist
+from leitmotif.playlists.writing import create_era_playlists, create_playlist, playlist_diff, update_playlist
 
 
 class FakeCatalogue:

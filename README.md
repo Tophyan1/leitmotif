@@ -83,21 +83,28 @@ One-off checks that aren't part of the package:
 - `scoring`: how much a track defines a period (its best 7 days of weighted plays × lift over its usual share)
 - `eras`: eras as named periods, and the files they are saved in
 - `era_ranking`: the top songs of an era (ranked by `scoring` by default)
-- `playlists`: create and update playlists, e.g. one per era
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
-- `rediscover`: songs that once defined an era and have mostly faded since
-- `evergreens`: songs that keep coming back era after era
-- `seasonal`: songs that come back in the same season or month, e.g. every summer
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
 - `timeline`: a chart of the obsessions over your eras
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
-- `cleanup`: what could be cleaned up in your playlists (read-only)
 - `history_page`: your music history as one local web page
 - `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
-- `era_detection`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
+
+`playlists/`: what goes in a playlist, and creating and updating it on Spotify
+
+- `writing`: create and update playlists, e.g. one per era
+- `registry`: which playlists this toolkit made, to update them in place
+- `rediscover`: songs that once defined an era and have mostly faded since
+- `evergreens`: songs that keep coming back era after era
+- `seasonal`: songs that come back in the same season or month, e.g. every summer
+- `cleanup`: what could be cleaned up in your playlists (read-only)
+
+`detection/`: finding eras, and comparing and tuning the settings
+
+- `coherent_eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)
 - `abtest`: blind A/B judging of two variants in a notebook, answers in `data/ab/`

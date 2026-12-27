@@ -10,9 +10,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from leitmotif.era_detection import coherent_eras, similarity_matrix, weekly_profiles
+from leitmotif.detection.coherent_eras import coherent_eras, similarity_matrix, weekly_profiles
+from leitmotif.detection.runs import RUNS_DIR, DetectionParams, Run, run_detection, save_run
 from leitmotif.eras import Era, era_overlap, music_eras_only
-from leitmotif.runs import RUNS_DIR, DetectionParams, Run, run_detection, save_run
 from leitmotif.scoring import era_scores
 
 STABILITY_DROP_WEEKS = 13  # how much recent data to drop when testing stability
