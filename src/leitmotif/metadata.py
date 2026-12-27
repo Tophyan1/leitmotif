@@ -6,6 +6,7 @@ so each URI is fetched only once.
 
 import json
 from collections.abc import Callable, Iterable
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +25,23 @@ def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path = CACHE
 def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path = CACHE_DIR) -> dict[str, dict | None]:
     """Artist objects for the given URIs, fetching only those not cached yet."""
     return _cached_fetch(uris, cache_dir / "artists.json", lambda batch: sp.artists(batch)["artists"], "artists")
+
+
+def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:
+    """`duration_ms` and `isrc` (the recording's code) per URI, of the tracks in the cache; fetches nothing."""
+    cache_file = (cache_dir or CACHE_DIR) / "tracks.json"
+    return _recordings(cache_file, cache_file.stat().st_mtime_ns if cache_file.exists() else None)
+
+
+@lru_cache(maxsize=1)
+def _recordings(cache_file: Path, modified: int | None) -> pd.DataFrame:
+    rows = {
+        uri: (track["duration_ms"], (track.get("external_ids") or {}).get("isrc"))
+        for uri, track in _read_cache(cache_file).items()
+        if track
+    }
+    frame = pd.DataFrame.from_dict(rows, orient="index", columns=["duration_ms", "isrc"])
+    return frame.astype({"duration_ms": "float", "isrc": "object"})
 
 
 def artist_uris(tracks: dict[str, dict | None]) -> list[str]:

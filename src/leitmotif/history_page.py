@@ -17,6 +17,7 @@ from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists import ERAS_FILE, Era, era_ranking, load_eras, music_eras_only
 from leitmotif.scoring import listening_weights
+from leitmotif.songs import merge_releases
 
 DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"
 HISTORY_PAGE = DATA_DIR / "reports" / "music-history.html"
@@ -67,7 +68,7 @@ def history_data(
         "totals": {
             "hours": round(hours.sum()),
             "plays": len(music),
-            "songs": int(music["spotify_track_uri"].nunique()),
+            "songs": int(merge_releases(history)["spotify_track_uri"].nunique()),
             "artists": int(music[ARTIST].nunique()),
         },
         "months": [
@@ -111,7 +112,7 @@ def _period(history: pd.DataFrame, era: Era, weights: pd.Series | None, songs: i
     music = filter_by_date(tracks_only(history), era.start, era.end)
     hours = music["ms_played"].sum() / 3_600_000
     by_artist = (music.groupby(ARTIST)["ms_played"].sum() / 3_600_000).sort_values(ascending=False).head(artists)
-    ranked = era_ranking(history, era, limit=songs, weights=weights) if len(music) else pd.DataFrame()
+    ranked = era_ranking(history, era, limit=songs, weights=weights, keep_share=0) if len(music) else pd.DataFrame()
     return {
         "name": era.name,
         "kind": era.kind,

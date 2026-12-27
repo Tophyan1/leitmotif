@@ -1,6 +1,6 @@
 import pytest
 
-from leitmotif.export import merge_releases, read_history_files
+from leitmotif.export import read_history_files
 from leitmotif.playlists import Era, save_eras
 from leitmotif.rediscover import rediscover_ranking
 from leitmotif.registry import (
@@ -9,6 +9,7 @@ from leitmotif.registry import (
     load_registry,
     refresh_playlists,
 )
+from leitmotif.songs import merge_releases
 
 from .conftest import play, write_export
 from .test_playlists import FakePlaylistItems, FakeSpotify

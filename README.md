@@ -68,6 +68,7 @@ One-off checks that aren't part of the package:
 - `stats`: rankings, skip rates, end reasons, listening over time, genres
 - `scoring`: how much a track defines a period (its best 7 days of weighted plays × lift over its usual share)
 - `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
+- `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era
 - `seasonal`: songs that come back in the same season or month, e.g. every summer

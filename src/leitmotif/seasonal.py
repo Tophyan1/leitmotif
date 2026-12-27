@@ -15,7 +15,7 @@ doesn't qualify.
 import numpy as np
 import pandas as pd
 
-from leitmotif.export import merge_releases
+from leitmotif.songs import merge_releases
 
 # Months of each season, in order; a season that crosses New Year belongs to the year it starts in.
 SEASONS: dict[str, tuple[int, ...]] = {

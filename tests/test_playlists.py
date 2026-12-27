@@ -13,7 +13,17 @@ from leitmotif.playlists import (
 )
 
 
-class FakeSpotify:
+class FakeCatalogue:
+    """Spotify's track lookup: everything is playable except `unavailable`."""
+
+    unavailable = ()
+
+    def tracks(self, uris, market=None):
+        assert market == "from_token" and len(uris) <= 50
+        return {"tracks": [{"uri": uri, "is_playable": uri not in self.unavailable} for uri in uris]}
+
+
+class FakeSpotify(FakeCatalogue):
     """Like Spotify, creates every playlist public whatever is asked."""
 
     def __init__(self, ignore_private=False):
@@ -135,7 +145,7 @@ def test_era_description_is_used_and_saved(history, tmp_path):
     assert load_eras(tmp_path / "eras.toml") == eras
 
 
-class FakePlaylistItems:
+class FakePlaylistItems(FakeCatalogue):
     """A Spotify playlist with tracks, served in pages of 2 like the API's paging."""
 
     def __init__(self, uris):

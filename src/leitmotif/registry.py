@@ -159,6 +159,7 @@ def create_registered_playlist(
     """
     from leitmotif.playlists import create_playlist
     from leitmotif.scoring import listening_weights
+    from leitmotif.songs import playable_releases
 
     entries = load_registry(path)
     for e in entries:
@@ -167,6 +168,7 @@ def create_registered_playlist(
     if weights is None:
         weights = listening_weights(sp, history)
     uris = playlist_tracks_for(RegisteredPlaylist(name, "", kind, source), history, weights)
+    uris = playable_releases(sp, uris, history)
     url = create_playlist(sp, uris, name, description, dry_run=dry_run, require_private=require_private)
     if url is not None:
         playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
@@ -189,6 +191,7 @@ def refresh_playlists(
     """
     from leitmotif.playlists import update_playlist
     from leitmotif.scoring import listening_weights
+    from leitmotif.songs import playable_releases
 
     entries = [e for e in load_registry(path) if names is None or e.name in names]
     if names is not None and len(entries) < len(set(names)):
@@ -196,6 +199,8 @@ def refresh_playlists(
         raise KeyError(f"Not in the registry: {sorted(missing)}")
     if weights is None and entries:
         weights = listening_weights(sp, history)
-    return {
-        e.name: update_playlist(sp, e.id, playlist_tracks_for(e, history, weights), dry_run=dry_run) for e in entries
-    }
+    diffs = {}
+    for e in entries:
+        uris = playable_releases(sp, playlist_tracks_for(e, history, weights), history)
+        diffs[e.name] = update_playlist(sp, e.id, uris, dry_run=dry_run)
+    return diffs
