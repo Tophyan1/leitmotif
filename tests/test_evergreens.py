@@ -5,9 +5,7 @@ from leitmotif.eras import Era, save_eras
 from leitmotif.playlists.evergreens import evergreen_ranking
 from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
 
-from .conftest import play
-from .test_rediscover import ERAS as WINTER_SPRING_GAP
-from .test_rediscover import history_from, names, plays
+from .conftest import WINTER_SPRING_GAP, history_from, names, play, plays
 
 ERAS = [*WINTER_SPRING_GAP, Era("Autumn", "2024-10-01", "2024-11-01")]
 

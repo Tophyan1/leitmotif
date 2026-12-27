@@ -9,8 +9,7 @@ from leitmotif.scoring import best_windows
 from leitmotif.songs import song_titles
 from leitmotif.timeline import obsession_timeline
 
-from .conftest import play
-from .test_rediscover import history_from, names, plays
+from .conftest import history_from, names, play, plays
 
 
 @pytest.fixture

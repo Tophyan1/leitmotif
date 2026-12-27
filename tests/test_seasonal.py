@@ -3,7 +3,7 @@ import pytest
 from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 
-from .test_rediscover import history_from, names, plays
+from .conftest import history_from, names, plays
 
 
 def filler(years, count=4):
