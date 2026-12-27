@@ -21,6 +21,7 @@ def era_ranking(
     ranking: Ranking = "score",
     weights: pd.Series | None = None,
     keep_share: float = KEEP_SHARE,
+    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """An era's top tracks, best first.
 
@@ -31,11 +32,13 @@ def era_ranking(
     With a `limit`, the era's most played songs (by weighted plays, `keep_share` of the limit: 15 of 100) are always in,
     also all-time favourites that score low because they are played as much at other times. They take the places of
     the lowest scores.
+
+    When ranking several eras by score, pass `merged=merge_releases(history)`, so the songs aren't merged again for each.
     """
     if ranking == "streams":
         return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)
     if ranking == "score":
-        merged = merge_releases(history)
+        merged = merge_releases(history) if merged is None else merged
         scores = era_scores(merged, era.start, era.end, weights)
         if limit is not None:
             kept = scores["weighted"].nlargest(round(limit * keep_share)).index
@@ -75,4 +78,5 @@ def era_top_tracks(
     weights: pd.Series | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Top tracks per era, keyed by era name: the preview of what `create_era_playlists` would add."""
-    return {era.name: era_ranking(history, era, limit, ranking, weights) for era in eras}
+    merged = merge_releases(history) if ranking == "score" else None
+    return {era.name: era_ranking(history, era, limit, ranking, weights, merged=merged) for era in eras}

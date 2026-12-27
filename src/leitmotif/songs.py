@@ -153,5 +153,6 @@ def _played_tracks(music: pd.DataFrame) -> pd.DataFrame:
 
 def _groups(keys: list[pd.Series]):
     """(key, URIs) of the groups with more than one track, URIs in the order given."""
-    grouped = pd.Series(keys[0].index, index=keys[0].index, dtype="object").groupby(keys, sort=False)
-    return [(key, list(uris)) for key, uris in grouped if len(uris) > 1]
+    table = pd.concat(keys, axis=1, keys=range(len(keys))).dropna()
+    table = table[table.duplicated(keep=False)]  # most tracks are alone; looping over those is slow
+    return [(key, list(group.index)) for key, group in table.groupby(list(table.columns), sort=False)]
