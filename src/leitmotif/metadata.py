@@ -8,6 +8,7 @@ import json
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, NotRequired, TypedDict
 
 import pandas as pd
 import spotipy
@@ -17,12 +18,40 @@ from leitmotif.paths import CACHE_DIR
 BATCH_SIZE = 50  # API maximum for /tracks and /artists
 
 
-def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, dict | None]:
+# The parts of the API's objects that are used here. Fields marked `NotRequired` can be missing, or null.
+class TrackArtist(TypedDict):
+    uri: str
+    name: str
+
+
+class Album(TypedDict):
+    name: str
+    release_date: NotRequired[str | None]
+
+
+class Track(TypedDict):
+    name: str
+    duration_ms: int
+    explicit: bool
+    album: Album
+    artists: list[TrackArtist]
+    popularity: NotRequired[int | None]
+    external_ids: NotRequired[dict[str, str] | None]
+
+
+class Artist(TypedDict):
+    name: str
+    genres: NotRequired[list[str]]
+    popularity: NotRequired[int | None]
+    followers: NotRequired[dict[str, Any] | None]
+
+
+def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, Track | None]:
     """Track objects for the given URIs, fetching only those not cached yet."""
     return _cached_fetch(uris, _cache_file("tracks", cache_dir), lambda batch: sp.tracks(batch)["tracks"], "tracks")
 
 
-def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, dict | None]:
+def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, Artist | None]:
     """Artist objects for the given URIs, fetching only those not cached yet."""
     return _cached_fetch(uris, _cache_file("artists", cache_dir), lambda batch: sp.artists(batch)["artists"], "artists")
 
@@ -52,12 +81,12 @@ def _recordings(cache_file: Path, modified: int | None) -> pd.DataFrame:
     )
 
 
-def artist_uris(tracks: dict[str, dict | None]) -> list[str]:
+def artist_uris(tracks: dict[str, Track | None]) -> list[str]:
     """Unique URIs of every artist credited on the given tracks."""
     return sorted({artist["uri"] for track in tracks.values() if track for artist in track["artists"]})
 
 
-def tracks_frame(tracks: dict[str, dict | None]) -> pd.DataFrame:
+def tracks_frame(tracks: dict[str, Track | None]) -> pd.DataFrame:
     """One row per track: the fields useful for analysis."""
     rows = [
         {
@@ -76,7 +105,7 @@ def tracks_frame(tracks: dict[str, dict | None]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def artists_frame(artists: dict[str, dict | None]) -> pd.DataFrame:
+def artists_frame(artists: dict[str, Artist | None]) -> pd.DataFrame:
     """One row per artist: name, genres, popularity and followers."""
     rows = [
         {
@@ -92,11 +121,11 @@ def artists_frame(artists: dict[str, dict | None]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _cached_fetch(
-    uris: Iterable[str], cache_file: Path, fetch: Callable[[list[str]], list[dict | None]], label: str
-) -> dict[str, dict | None]:
+def _cached_fetch[T](
+    uris: Iterable[str], cache_file: Path, fetch: Callable[[list[str]], list[T | None]], label: str
+) -> dict[str, T | None]:
     wanted = list(dict.fromkeys(u for u in uris if isinstance(u, str) and u))
-    cache = _read_cache(cache_file)
+    cache: dict[str, T | None] = _read_cache(cache_file)
     missing = [u for u in wanted if u not in cache]
     batches = [missing[i : i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
     if batches:
@@ -115,14 +144,15 @@ def _cache_file(name: str, cache_dir: Path | None) -> Path:
     return (cache_dir or CACHE_DIR) / f"{name}.json"
 
 
-def _read_cache(cache_file: Path) -> dict[str, dict | None]:
+def _read_cache(cache_file: Path) -> dict[str, Any]:
     if not cache_file.exists():
         return {}
     with open(cache_file, encoding="utf-8") as f:
-        return json.load(f)
+        cache: dict[str, Any] = json.load(f)
+    return cache
 
 
-def _write_cache(cache_file: Path, cache: dict[str, dict | None]) -> None:
+def _write_cache(cache_file: Path, cache: dict[str, Any]) -> None:
     cache_file.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache_file.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8") as f:

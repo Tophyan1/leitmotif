@@ -3,6 +3,8 @@
 Read-only: nothing here changes a playlist.
 """
 
+from typing import TypedDict, Unpack
+
 import pandas as pd
 import spotipy
 
@@ -19,6 +21,14 @@ ISSUES = {
 }
 ITEM_COLUMNS = ["position", "spotify_track_uri", "name", "artist", "playable", "duration_ms", "isrc"]
 REPORT_COLUMNS = ["playlist", "generated", "issue", "position", "name", "artist", "detail", "spotify_track_uri"]
+
+
+class SkipLimits(TypedDict, total=False):
+    """From when on a song counts as skipped too often; see `playlist_issues`, which has the defaults."""
+
+    min_plays: int
+    min_skipped: float
+    min_ratio: float
 
 
 def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
@@ -114,7 +124,7 @@ def playlist_issues(
 
 
 def cleanup_report(
-    sp: spotipy.Spotify, history: pd.DataFrame, names: list[str] | None = None, **limits
+    sp: spotipy.Spotify, history: pd.DataFrame, names: list[str] | None = None, **limits: Unpack[SkipLimits]
 ) -> pd.DataFrame:
     """The `playlist_issues` of your own playlists (or only those in `names`), one row per issue. `sp` must be logged
     in with `writing.PLAYLIST_SCOPE`; `limits` go to `playlist_issues`.

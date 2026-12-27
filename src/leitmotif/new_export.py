@@ -27,6 +27,7 @@ from leitmotif.eras import Era, era_overlap, music_eras_only
 from leitmotif.export import load_history, tracks_only
 from leitmotif.paths import HISTORY_DIR
 
+Detect = Callable[[pd.DataFrame], tuple[list[Era], list[Era]]]
 HISTORY_PATTERN = "Streaming_History_*.json"
 PLAY_KEY = ["logged_at", "item", "ms_played"]
 Files = dict[str, Callable[[], IO[bytes]]]  # name -> opens the file for reading
@@ -144,7 +145,9 @@ def switch(new: Path, history_dir: Path, last_play: dt.date | None) -> Path | No
     return previous
 
 
-def import_export(source: Path, history_dir: Path = HISTORY_DIR, check_only: bool = False, detect=None) -> bool:
+def import_export(
+    source: Path, history_dir: Path = HISTORY_DIR, check_only: bool = False, detect: Detect | None = None
+) -> bool:
     """Check the export in `source` against the one in `history_dir` and switch to it if complete.
 
     `detect(history)` returns the known and the newly detected eras; they are only for the report, so reaching

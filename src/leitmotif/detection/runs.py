@@ -36,7 +36,8 @@ class DetectionParams:
     """Settings of one era detection run (see `coherent_eras.coherent_eras` and `coherent_eras.weekly_profiles`).
 
     The defaults are the preferred run: blind A/B wins against the previous default and against
-    the best artist-based finer split, after a 378-setting sweep.
+    the best artist-based finer split, after a 378-setting sweep. A setting added later needs a default that does what
+    the runs saved before it did.
     """
 
     bar: float = 0.5
@@ -52,7 +53,7 @@ class Run:
     """A saved run: where it lives, how it was made, and what it found."""
 
     path: Path
-    params: dict[str, Any]
+    params: DetectionParams
     data: dict[str, Any]
     code: dict[str, Any]
     eras: list[Era]
@@ -89,10 +90,9 @@ def run_detection(
         "music_plays": len(music),
         "weights": _weights_hash(music, weights if params.weighted else None),
     }
-    params_dict = vars(params).copy()
     code = _code_version()
-    run_id = _run_id(params_dict, data, code)
-    run = Run(runs_dir / run_id, params_dict, data, code, eras, summarize(eras))
+    run_id = _run_id(params, data, code)
+    run = Run(runs_dir / run_id, params, data, code, eras, summarize(eras))
     save_run(run)
     return run
 
@@ -115,7 +115,7 @@ def save_run(run: Run) -> None:
     """Write a run's three files into its folder."""
     tomlio.write(
         run.path / "params.toml",
-        {"params": run.params, "data": run.data, "code": run.code},
+        {"params": vars(run.params), "data": run.data, "code": run.code},
         header="Era detection run: settings, data and code version",
     )
     save_eras(run.eras, run.path / "eras.toml", header="Detected eras, transitions and quiet periods")
@@ -130,7 +130,9 @@ def load_run(path: Path) -> Run:
     if (path / "summary.toml").exists():
         with open(path / "summary.toml", "rb") as f:
             summary = tomllib.load(f).get("summary", {})
-    return Run(path, meta["params"], meta["data"], meta["code"], load_eras(path / "eras.toml"), summary)
+    return Run(
+        path, DetectionParams(**meta["params"]), meta["data"], meta["code"], load_eras(path / "eras.toml"), summary
+    )
 
 
 def list_runs(runs_dir: Path = RUNS_DIR) -> pd.DataFrame:
@@ -138,7 +140,7 @@ def list_runs(runs_dir: Path = RUNS_DIR) -> pd.DataFrame:
     rows = []
     for path in sorted(p for p in runs_dir.glob("*") if (p / "params.toml").exists()):
         run = load_run(path)
-        rows.append({"run": run.id, "created": run.code.get("created"), **run.params, **run.summary})
+        rows.append({"run": run.id, "created": run.code.get("created"), **vars(run.params), **run.summary})
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).sort_values("created", ascending=False, ignore_index=True)
@@ -181,8 +183,9 @@ def _weights_hash(music: pd.DataFrame, weights: pd.Series | None) -> str:
     return hashlib.sha256(used.to_numpy().tobytes()).hexdigest()[:10]
 
 
-def _run_id(params: dict[str, Any], data: dict[str, Any], code: dict[str, Any]) -> str:
-    key = json.dumps({"params": params, "data": data, "commit": code["commit"], "dirty": code["dirty"]}, default=str)
+def _run_id(params: DetectionParams, data: dict[str, Any], code: dict[str, Any]) -> str:
+    made = {"params": vars(params), "data": data, "commit": code["commit"], "dirty": code["dirty"]}
+    key = json.dumps(made, default=str)
     return hashlib.sha256(key.encode()).hexdigest()[:10]
 
 

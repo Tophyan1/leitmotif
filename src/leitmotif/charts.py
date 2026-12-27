@@ -1,5 +1,6 @@
 """Small SVG charts for notebooks and web pages, without a plotting dependency. Hovering shows the values."""
 
+from collections.abc import Callable
 from html import escape
 
 import pandas as pd
@@ -68,7 +69,7 @@ def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> st
     parts, x, y, step = _share_axes(shares, top, width, height)
     for name, color in _colors(shares).items():
         line, start = [], True
-        for period, share in shares[name].items():
+        for period, share in zip(shares.index, shares[name], strict=True):
             if pd.notna(share):
                 line.append(f"{'M' if start else 'L'}{x(period) + step / 2:.1f} {y(share):.1f}")
             start = pd.isna(share)
@@ -88,7 +89,9 @@ def svg_text(x: float, y: float, text: str, color: str, anchor: str) -> str:
     return f'<text x="{x:.1f}" y="{y:.1f}" fill="{color}" text-anchor="{anchor}">{escape(text)}</text>' if text else ""
 
 
-def _share_axes(shares: pd.DataFrame, top: float, width: int, height: int):
+def _share_axes(
+    shares: pd.DataFrame, top: float, width: int, height: int
+) -> tuple[list[str], Callable[[pd.Timestamp], float], Callable[[float], float], float]:
     """Background, legend and axes; and the functions placing a period (left edge) and a share, and a period's width."""
     if shares.empty:
         raise ValueError("No periods to draw")

@@ -6,7 +6,7 @@ import pandas as pd
 
 from leitmotif import tomlio
 from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
-from leitmotif.detection.runs import DetectionParams, compare_runs, list_runs, load_run, run_detection
+from leitmotif.detection.runs import compare_runs, list_runs, load_run, run_detection
 
 from .conftest import SMALL, taste_history
 
@@ -39,12 +39,12 @@ def test_run_is_saved_listed_and_reloaded(tmp_path):
 
     loaded = load_run(run.path)
     assert loaded.eras == run.eras
-    assert loaded.params == vars(SMALL)
+    assert loaded.params == SMALL
     assert loaded.data["music_plays"] == 48
 
     again = run_detection(history, None, SMALL, runs_dir=tmp_path / "runs")
     assert again.id == run.id  # same settings, data and code: same run
-    other = run_detection(history, None, DetectionParams(**(vars(SMALL) | {"min_weeks": 5})), tmp_path / "runs")
+    other = run_detection(history, None, replace(SMALL, min_weeks=5), tmp_path / "runs")
     assert list_runs(tmp_path / "runs")["run"].nunique() == 2
     assert other.id != run.id
 

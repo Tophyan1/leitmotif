@@ -5,10 +5,11 @@ from typing import Literal
 import pandas as pd
 
 from leitmotif.export import tracks_only
-from leitmotif.metadata import artists_frame, tracks_frame
+from leitmotif.metadata import Artist, Track, artists_frame, tracks_frame
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
+By = Literal["streams", "time"]
 TRACK_KEYS = ["spotify_track_uri", "master_metadata_track_name", "master_metadata_album_artist_name"]
 ARTIST_KEY = "master_metadata_album_artist_name"
 
@@ -23,16 +24,12 @@ def plays(history: pd.DataFrame, min_ms_played: int = 0, exclude_skipped: bool =
     return music[keep]
 
 
-def top_tracks(
-    history: pd.DataFrame, by: Literal["streams", "time"] = "streams", limit: int | None = 25
-) -> pd.DataFrame:
+def top_tracks(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
     """Tracks ranked by stream count or by total time played, with both columns and hours played."""
     return _ranked(merge_releases(history), TRACK_KEYS, by, limit)
 
 
-def top_artists(
-    history: pd.DataFrame, by: Literal["streams", "time"] = "streams", limit: int | None = 25
-) -> pd.DataFrame:
+def top_artists(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
     """Artists ranked by stream count or by total time played."""
     return _ranked(history, [ARTIST_KEY], by, limit)
 
@@ -72,9 +69,9 @@ def listening_over_time(history: pd.DataFrame, freq: str = "W") -> pd.DataFrame:
 
 def top_genres(
     history: pd.DataFrame,
-    tracks: dict[str, dict | None],
-    artists: dict[str, dict | None],
-    by: Literal["streams", "time"] = "streams",
+    tracks: dict[str, Track | None],
+    artists: dict[str, Artist | None],
+    by: By = "streams",
     limit: int | None = 25,
 ) -> pd.DataFrame:
     """Genres ranked by streams or time, using the genres of each track's first credited artist.
@@ -91,9 +88,7 @@ def top_genres(
     return _ranked(joined.rename(columns={"genres": "genre"}), ["genre"], by, limit, music_only=False)
 
 
-def _ranked(
-    history: pd.DataFrame, keys: list[str], by: str, limit: int | None, music_only: bool = True
-) -> pd.DataFrame:
+def _ranked(history: pd.DataFrame, keys: list[str], by: By, limit: int | None, music_only: bool = True) -> pd.DataFrame:
     if by not in ("streams", "time"):
         raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
     data = tracks_only(history) if music_only else history

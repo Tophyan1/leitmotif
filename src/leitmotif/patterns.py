@@ -7,6 +7,7 @@ import pandas as pd
 from leitmotif.export import tracks_only
 from leitmotif.localtime import local_times, play_starts
 from leitmotif.skips import early_skips
+from leitmotif.stats import By
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PICKED = ["clickrow", "playbtn", "backbtn"]  # start reasons: chose the song, pressed play, went back to it
@@ -16,10 +17,11 @@ DEVICES = {
     "Computer": r"web_?player|windows|os ?x|macos|linux",
     "Phone or tablet": r"android|ios|iphone|ipad",
 }
-By = Literal["streams", "time"]
 
 
-def plays_by_hour(history: pd.DataFrame, rows: Literal["weekday", "year"] = "weekday", by: By = "streams"):
+def plays_by_hour(
+    history: pd.DataFrame, rows: Literal["weekday", "year"] = "weekday", by: By = "streams"
+) -> pd.DataFrame:
     """Table of music plays (or hours played) per weekday or year × hour of the day, in local time."""
     music = tracks_only(history)
     local = local_times(music)["local"]
@@ -87,7 +89,8 @@ def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:
     """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
     started = play_starts(music).dt.tz_localize(None)
     offset = pd.tseries.frequencies.to_offset(freq)
-    return started.dt.normalize().map(offset.rollback).rename("period")
+    period: pd.Series = started.dt.normalize().map(offset.rollback).rename("period")
+    return period
 
 
 def every_period(table: pd.DataFrame, freq: str) -> pd.DataFrame:

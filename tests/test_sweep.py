@@ -54,7 +54,7 @@ def test_finalists_keep_pareto_front_and_filters():
 
 def test_visibly_different():
     def run(*eras):
-        return Run(path=None, params={}, data={}, code={}, eras=list(eras))
+        return Run(path=None, params=SMALL, data={}, code={}, eras=list(eras))
 
     a = run(era("a", "2024-01-01", "2024-04-01"))
     nearly = run(era("b", "2024-01-01", "2024-03-25"))
