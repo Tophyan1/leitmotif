@@ -26,10 +26,16 @@ def dumps(data: dict[str, Any]) -> str:
 
 
 def write(path: Path, data: dict[str, Any], header: str = "") -> None:
-    """Write `data` as TOML, with an optional comment header (one `# ` line per line of `header`)."""
+    """Write `data` as TOML, with an optional comment header (one `# ` line per line of `header`).
+
+    The file is replaced only once the new one is complete, so a crash can't leave half of it.
+    """
     comment = "".join(f"# {line}\n" for line in header.splitlines())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(comment + ("\n" if comment else "") + dumps(data), encoding="utf-8", newline="\n")
+    text = comment + ("\n" if comment else "") + dumps(data)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="\n")
+    tmp.replace(path)
 
 
 def _is_scalar_list(value: Any) -> bool:
