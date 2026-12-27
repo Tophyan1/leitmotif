@@ -113,7 +113,9 @@ One-off checks that aren't part of the package:
 
 ```sh
 uv run pytest
+uv run mypy   # type checks
 ```
 
-Pre-commit runs ruff, nbstripout (notebook outputs are never committed), gitleaks and basic file checks.
+Pre-commit runs ruff, mypy, nbstripout (notebook outputs are never committed), gitleaks and basic file checks.
+GitHub runs the same checks (except gitleaks) and the tests on every pull request.
 Design decisions are recorded in `docs/adr/`.

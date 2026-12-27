@@ -11,6 +11,7 @@ Remixes, club mixes and sped-up versions stay separate songs.
 
 import re
 from itertools import pairwise
+from typing import Any
 
 import pandas as pd
 import spotipy
@@ -134,7 +135,7 @@ def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFram
 
 
 def _playable(sp: spotipy.Spotify, uris: list[str]) -> dict[str, bool]:
-    found = {}
+    found: dict[str, bool] = {}
     for i in range(0, len(uris), BATCH_SIZE):
         batch = uris[i : i + BATCH_SIZE]
         tracks = sp.tracks(batch, market="from_token")["tracks"]
@@ -151,7 +152,7 @@ def _played_tracks(music: pd.DataFrame) -> pd.DataFrame:
     return tracks.join(cached_recordings())
 
 
-def _groups(keys: list[pd.Series]):
+def _groups(keys: list[pd.Series]) -> list[tuple[Any, list[str]]]:
     """(key, URIs) of the groups with more than one track, URIs in the order given."""
     table = pd.concat(keys, axis=1, keys=range(len(keys))).dropna()
     table = table[table.duplicated(keep=False)]  # most tracks are alone; looping over those is slow

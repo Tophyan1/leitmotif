@@ -96,15 +96,15 @@ def coherent_eras(
             break
         taken[best[0] : best[1]] = True
         stretches.append(best)
-    weeks = profiles.index
+    weeks = pd.DatetimeIndex(profiles.index)
     week_end = weeks[-1] + pd.Timedelta(days=7)
     eras: list[Era] = []
     cursor = 0
-    for i, j in sorted(stretches):
-        if include_gaps and i > cursor:
-            eras.append(_gap(weeks, usable, cursor, i, week_end))
-        eras.append(_period(weeks, i, j, week_end, "era"))
-        cursor = j
+    for start, stop in sorted(stretches):
+        if include_gaps and start > cursor:
+            eras.append(_gap(weeks, usable, cursor, start, week_end))
+        eras.append(_period(weeks, start, stop, week_end, "era"))
+        cursor = stop
     if include_gaps and cursor < n:
         eras.append(_gap(weeks, usable, cursor, n, week_end))
     return eras

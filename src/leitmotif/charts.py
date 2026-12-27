@@ -14,6 +14,7 @@ LEFT, RIGHT, TOP, BOTTOM = 44, 16, 34, 30
 def heatmap(table: pd.DataFrame, value: str = "{:.0f} plays", width: int = 900) -> str:
     """A cell per value of a rows × hours table, darker for more; `value` formats it for the hover text."""
     left, top, height = 84, 8, 28
+    hours = [int(hour) for hour in table.columns]
     size = (width - left - RIGHT) / len(table.columns)
     highest = table.to_numpy().max() or 1
     bottom = top + height * len(table)
@@ -21,14 +22,14 @@ def heatmap(table: pd.DataFrame, value: str = "{:.0f} plays", width: int = 900) 
     for r, (name, row) in enumerate(table.iterrows()):
         y = top + r * height
         parts.append(svg_text(left - 8, y + height / 2 + 4, str(name), MUTED, "end"))
-        for c, (hour, amount) in enumerate(row.items()):
+        for c, (hour, amount) in enumerate(zip(hours, row, strict=True)):
             shade = RAMP[min(int(amount / highest * len(RAMP)), len(RAMP) - 1)] if amount else "#f3f3f1"
             tooltip = f"{name} {hour:02d}:00–{hour + 1:02d}:00\n{value.format(amount)}"
             parts.append(
                 f'<rect x="{left + c * size + 1:.1f}" y="{y + 1}" width="{size - 2:.1f}" height="{height - 2}" rx="3" '
                 f'fill="{shade}"><title>{escape(tooltip)}</title></rect>'
             )
-    for c, hour in enumerate(table.columns):
+    for c, hour in enumerate(hours):
         if hour % 3 == 0:
             parts.append(svg_text(left + c * size + 1, bottom + 16, f"{hour:02d}:00", MUTED, "start"))
     parts.append(svg_text(left, bottom + 46, "Less", MUTED, "start"))
@@ -43,9 +44,10 @@ def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) ->
     """A column per period, split by share; empty periods stay blank. "Other" is grey."""
     parts, x, y, step = _share_axes(shares, 1.0, width, height)
     colors = _colors(shares)
-    for period, row in shares.dropna(how="all").iterrows():
+    filled = shares.dropna(how="all")
+    for period, row in zip(filled.index, filled.itertuples(index=False), strict=True):
         below = 0.0
-        for name, share in row.items():
+        for name, share in zip(shares.columns, row, strict=True):
             if share > 0:
                 tall = max(y(below) - y(below + share) - 2, 0.5)
                 parts.append(
@@ -71,7 +73,8 @@ def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> st
                 line.append(f"{'M' if start else 'L'}{x(period) + step / 2:.1f} {y(share):.1f}")
             start = pd.isna(share)
         parts.append(f'<path d="{"".join(line)}" fill="none" stroke="{color}" stroke-width="2"/>')
-        for period, share in shares[name].dropna().items():
+        known = shares[name].dropna()
+        for period, share in zip(known.index, known, strict=True):
             at = f'cx="{x(period) + step / 2:.1f}" cy="{y(share):.1f}"'
             tooltip = escape(f"{_period_name(shares, period)}\n{name}: {share:.0%}")
             parts.append(
@@ -99,7 +102,7 @@ def _share_axes(shares: pd.DataFrame, top: float, width: int, height: int):
         return bottom - (bottom - TOP) * share / top
 
     parts = [f'<rect width="{width}" height="{height}" fill="{SURFACE}"/>']
-    at = LEFT
+    at: float = LEFT
     for name, color in _colors(shares).items():
         parts.append(f'<rect x="{at}" y="8" width="11" height="11" rx="3" fill="{color}"/>')
         parts.append(svg_text(at + 16, 18, name, TEXT, "start"))
@@ -126,6 +129,7 @@ def _colors(shares: pd.DataFrame) -> dict[str, str]:
 
 
 def _period_name(shares: pd.DataFrame, period: pd.Timestamp) -> str:
+    assert isinstance(shares.index, pd.DatetimeIndex)
     freq = shares.index.freqstr or ""
     if freq.startswith("QS"):
         return f"{period.year}, {period:%b}–{period + pd.DateOffset(months=2):%b}"

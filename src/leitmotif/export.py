@@ -1,6 +1,7 @@
 """Loading the Spotify Extended Streaming History export."""
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -46,7 +47,7 @@ def history_files(history_dir: Path = HISTORY_DIR, include_video: bool = False) 
     return sorted(f for kind in kinds for f in history_dir.glob(f"Streaming_History_{kind}_*.json"))
 
 
-def read_history_files(files: list[str | Path]) -> pd.DataFrame:
+def read_history_files(files: Sequence[str | Path]) -> pd.DataFrame:
     """Read history files into one typed DataFrame, with a `content_type` column.
 
     `ts` is when each play ended. The export's own time is kept as `logged_at`: it is the same, except for offline

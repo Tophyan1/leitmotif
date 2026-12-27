@@ -1,6 +1,7 @@
 """Obsession timeline: an SVG with one dot per obsession over bands for the eras. Works in notebooks and web pages."""
 
 from html import escape
+from typing import Any
 
 import pandas as pd
 
@@ -54,7 +55,7 @@ def obsession_timeline(
         parts.append(f'<line x1="{at}" x2="{at}" y1="{bottom}" y2="{bottom + 5}" stroke="{MUTED}"/>')
         parts.append(svg_text(at, bottom + 19, str(year), MUTED, "middle"))
 
-    rows = list(found.itertuples())
+    rows: list[Any] = list(found.itertuples())
     for row in reversed(rows):  # biggest last, on top
         tooltip = (
             f"{row.name} ({row.artist})\n{row.start:%Y-%m-%d} to {row.end:%Y-%m-%d}\n{row.burst:.0f} weighted plays"
