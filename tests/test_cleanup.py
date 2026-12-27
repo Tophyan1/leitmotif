@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from leitmotif import cleanup
 from leitmotif.export import read_history_files
+from leitmotif.playlists import cleanup
 
 from .conftest import play, write_export
 

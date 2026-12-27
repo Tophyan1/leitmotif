@@ -233,8 +233,8 @@ def _print_eras(known: list[Era], found: list[Era]) -> None:
 
 def _detect(history: pd.DataFrame) -> tuple[list[Era], list[Era]]:
     from leitmotif.client import spotify_client
+    from leitmotif.detection.runs import run_detection
     from leitmotif.eras import DETECTED_ERAS_FILE, load_eras
-    from leitmotif.runs import run_detection
     from leitmotif.scoring import listening_weights
 
     run = run_detection(history, listening_weights(spotify_client(), history))

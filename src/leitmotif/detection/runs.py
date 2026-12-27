@@ -21,7 +21,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif import tomlio
-from leitmotif.era_detection import coherent_eras, weekly_profiles
+from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
 from leitmotif.eras import Era, era_overlap, load_eras, music_eras_only, save_eras
 from leitmotif.export import tracks_only
 from leitmotif.paths import DATA_DIR, REPO_ROOT
@@ -31,7 +31,7 @@ RUNS_DIR = DATA_DIR / "runs" / "era-detection"
 
 @dataclass(frozen=True)
 class DetectionParams:
-    """Settings of one era detection run (see `era_detection.coherent_eras` and `era_detection.weekly_profiles`).
+    """Settings of one era detection run (see `coherent_eras.coherent_eras` and `coherent_eras.weekly_profiles`).
 
     The defaults are the preferred run: blind A/B wins against the previous default and against
     the best artist-based finer split, after a 378-setting sweep.

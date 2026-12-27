@@ -1,7 +1,7 @@
 import pytest
 
-from leitmotif.registry import RegisteredPlaylist, playlist_tracks_for
-from leitmotif.seasonal import SEASONS, seasonal_ranking
+from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
+from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 
 from .test_rediscover import history_from, names, plays
 

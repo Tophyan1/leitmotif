@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Deciders:** repo owner
-- **Note:** the detection code has since moved from `eras.py` to `era_detection.py`; `eras.x` below is now `era_detection.x`
+- **Note:** the detection code has since moved from `eras.py` to `detection/coherent_eras.py`, and `runs.py` to `detection/runs.py`
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""The top songs of an era, for playlists and previews. Only ranks; `playlists` writes to Spotify."""
+"""The top songs of an era, for playlists and previews. Only ranks; `playlists.writing` writes to Spotify."""
 
 from typing import Literal
 

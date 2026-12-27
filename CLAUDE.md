@@ -30,7 +30,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
   the artist's remixes); `playable_releases(sp, uris, history)` swaps unavailable tracks before a playlist is written.
-  Era detection (`era_detection.weekly_profiles`) still counts tracks, not songs.
+  Era detection (`detection.coherent_eras`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute. Quota (since July 2026, unpublished)
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
@@ -46,7 +46,30 @@ The owner is the main user; friends may later clone it and run it with their own
   `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`.
 - `era_ranking.py`: `era_ranking` / `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played
   of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
-- `playlists.py`: `create_playlist`, `create_era_playlists`
+- `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
+  plays, share of that week's listening); `biggest_per_period(found, "M" | "Y", n)`.
+  `days=90, versions=True, min_burst=30` finds songs played steadily for months.
+- `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
+  dependency.
+- `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
+  known. `local_times` adds country, zone and local wall time (from
+  `conn_country`; the nearest play's when unknown); `zones_used` reports them.
+- `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
+  order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
+- `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
+  `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
+  `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
+- `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
+  `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
+  `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
+- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached when `RateLimited`), `keep_eras` (never
+  overwrites `data/detected-eras.toml`); used by the getting-started notebook.
+- `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
+- `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
+
+`playlists/`: a new playlist kind goes here, with its builder in `registry.playlist_tracks_for`.
+
+- `writing.py`: `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
@@ -62,30 +85,13 @@ The owner is the main user; friends may later clone it and run it with their own
   eras, played in the export's last 12 months, ≤ 2 per artist, 75 songs (ADR 0006).
 - `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
   yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
-- `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
-  plays, share of that week's listening); `biggest_per_period(found, "M" | "Y", n)`.
-  `days=90, versions=True, min_burst=30` finds songs played steadily for months.
-- `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
-  dependency.
-- `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
-  known. `local_times` adds country, zone and local wall time (from
-  `conn_country`; the nearest play's when unknown); `zones_used` reports them.
-- `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
-  order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
-- `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
-  `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
-  `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
 - `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward
   button before half of the track, compared with your usual share in those months), duplicates, other versions and songs
   unavailable in your country. Read-only; `generated` marks playlists from the registry, where removals don't last.
-- `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
-  `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
-  `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
-- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached when `RateLimited`), `keep_eras` (never
-  overwrites `data/detected-eras.toml`); used by the getting-started notebook.
-- `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
-- `era_detection.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
+`detection/`: finding eras, and comparing and tuning detection settings.
+
+- `coherent_eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
   A/B choice; with `include_gaps`, the periods between are returned as `Era`s of
   kind "transition" or "quiet").
@@ -96,7 +102,6 @@ The owner is the main user; friends may later clone it and run it with their own
 - `abtest.py`: `ABTest(experiment)`: `add_pair(context, {variant: lines})` with random sides, `judge()` widget,
   `results()` hidden until all trials are answered; `describe_ranking`, `describe_eras` make the lines.
   Judging notebook: `notebooks/personal/ab_judging.ipynb`.
-- `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
 Notebooks: `notebooks/getting_started.ipynb` (for a friend's first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.

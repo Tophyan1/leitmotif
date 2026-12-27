@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.abtest import ABTest, _render, describe_eras, describe_ranking
+from leitmotif.detection.abtest import ABTest, _render, describe_eras, describe_ranking
 from leitmotif.eras import Era
 
 from .conftest import play, write_export

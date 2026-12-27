@@ -5,9 +5,9 @@ import pandas as pd
 import pytest
 
 from leitmotif import tomlio
-from leitmotif.era_detection import coherent_eras, weekly_profiles
+from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
+from leitmotif.detection.runs import DetectionParams, compare_runs, list_runs, load_run, run_detection
 from leitmotif.eras import Era, load_eras, music_eras_only, save_eras
-from leitmotif.runs import DetectionParams, compare_runs, list_runs, load_run, run_detection
 
 from .conftest import play, write_export
 
