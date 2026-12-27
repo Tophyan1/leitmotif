@@ -156,11 +156,16 @@ def _day(date: str) -> pd.Timestamp:
     return pd.Timestamp(date, tz="UTC")
 
 
+def saved_era_sets() -> dict[str, list[Era]]:
+    """The detected and your own eras, as far as their files exist, for `history_data`."""
+    files = {"Detected eras": DETECTED_ERAS_FILE, "Life eras": ERAS_FILE}
+    return {label: load_eras(file) for label, file in files.items() if file.exists()}
+
+
 def main() -> None:
     from leitmotif.client import spotify_client
 
-    files = {"Detected eras": DETECTED_ERAS_FILE, "Life eras": ERAS_FILE}
-    era_sets = {label: load_eras(file) for label, file in files.items() if file.exists()}
+    era_sets = saved_era_sets()
     if not era_sets:
         raise SystemExit(f"No eras yet: add {ERAS_FILE} (see eras.example.toml) or detect them first")
     history = load_history()

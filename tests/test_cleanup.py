@@ -9,8 +9,7 @@ from .conftest import play, write_export
 
 def track(uri, name="Song", artist="Artist", **fields):
     return {
-        "track": {"type": "track", "uri": uri, "name": name, "artists": [{"name": artist}], "is_playable": True}
-        | fields
+        "item": {"type": "track", "uri": uri, "name": name, "artists": [{"name": artist}], "is_playable": True} | fields
     }
 
 
@@ -49,7 +48,7 @@ NO_SKIPS = pd.DataFrame(columns=["plays", "skipped", "usually"], dtype="float")
 
 def test_playlist_items_keeps_positions_and_original_uris():
     sp = FakeSpotify(
-        [track("u:1"), {"track": None}, track("u:local") | {"is_local": True}],
+        [track("u:1"), {"item": None}, track("u:local") | {"is_local": True}],
         [track("u:other", linked_from={"uri": "u:4"}), track("u:5", is_playable=False), track("u:6", type="episode")],
     )
     found = cleanup.playlist_items(sp, "p1")

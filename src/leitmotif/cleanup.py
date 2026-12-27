@@ -32,7 +32,7 @@ def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
     while page:
         for item in page["items"]:
             position += 1
-            track = item.get("track")
+            track = item.get("item")  # "track" is the deprecated name
             if not track or track.get("type") != "track" or item.get("is_local"):
                 continue
             rows.append(

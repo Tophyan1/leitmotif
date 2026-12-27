@@ -245,12 +245,15 @@ def main() -> None:
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="replace")  # song names the console can't show
     try:
-        switched = import_export(args.export, check_only=args.check, detect=_detect)
+        first = not HISTORY_DIR.exists()  # nothing to compare eras with, and maybe no Spotify app yet
+        switched = import_export(args.export, check_only=args.check, detect=None if first else _detect)
     except ExportError as error:
         raise SystemExit(str(error)) from None
     except PermissionError as error:
         raise SystemExit(f"Not switched, a file is in use; close what has it open and retry: {error}") from None
-    if switched:
+    if switched and first:
+        print("\nNext: notebooks/getting_started.ipynb")
+    elif switched:
         print("\nEra files and playlists are unchanged. To follow up: rebuild the history page")
         print("(uv run python -m leitmotif.history_page) and preview refresh_playlists().")
 

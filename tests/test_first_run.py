@@ -1,0 +1,85 @@
+import pytest
+import spotipy
+from urllib3 import HTTPResponse
+
+from leitmotif import first_run
+from leitmotif.client import RateLimited, _ShortRetry, spotify_credentials
+from leitmotif.first_run import check_setup, keep_eras, song_weights
+from leitmotif.playlists import Era, load_eras
+
+
+def limited(seconds):
+    return HTTPResponse(status=429, headers={"Retry-After": str(seconds)})
+
+
+def test_short_waits_are_retried_and_long_ones_raise():
+    retry = _ShortRetry(total=3, status_forcelist=[429], allowed_methods=["GET"])
+    assert retry.increment("GET", "/", limited(2)).total == 2
+    with pytest.raises(RateLimited) as error:
+        retry.increment("GET", "/", limited(7200))
+    assert error.value.seconds == 7200
+
+
+def test_song_weights_go_on_when_the_limit_is_reached(history, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(first_run, "get_tracks", lambda sp, uris: get_tracks(sp, uris, cache_dir=tmp_path / "cache"))
+    from leitmotif import metadata
+
+    get_tracks = metadata.get_tracks
+    monkeypatch.setattr(metadata, "BATCH_SIZE", 1)
+
+    class Limited:
+        def __init__(self):
+            self.asked = []
+
+        def tracks(self, uris):
+            self.asked += uris
+            if len(self.asked) > 1:
+                raise RateLimited(3600)
+            return {"tracks": [{"duration_ms": 400_000, "external_ids": {}} for _ in uris]}
+
+    sp = Limited()
+    weights = song_weights(sp, history)
+    assert sp.asked[0] == "spotify:track:a"  # the most played one
+    assert "1 of 3 songs" in capsys.readouterr().out
+    assert weights.iloc[0] == pytest.approx(0.5 * weights.iloc[3])  # half of "a"; "b" is unknown, so it counts in full
+
+
+def test_check_setup_says_what_is_missing(export_dir, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(first_run, "_app_problem", lambda: None)
+    assert check_setup(export_dir)
+    assert not check_setup(tmp_path / "nothing")
+    assert "see step 1" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("error", "hint"),
+    [
+        (KeyError("SPOTIFY_CLIENT_ID"), "SPOTIFY_CLIENT_ID is missing"),
+        (spotipy.SpotifyException(403, -1, "no"), "Premium"),
+        (RateLimited(3600), "try again after"),
+    ],
+)
+def test_app_problems_are_explained(monkeypatch, error, hint):
+    def failing():
+        raise error
+
+    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", "secret"))
+    monkeypatch.setattr(first_run, "spotify_client", failing)
+    assert hint in first_run._app_problem()
+
+
+def test_corrected_env_file_counts_without_a_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr("leitmotif.client.REPO_ROOT", tmp_path)
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "")
+    monkeypatch.setenv("SPOTIFY_CLIENT_SECRET", "")
+    (tmp_path / ".env").write_text("SPOTIFY_CLIENT_ID=a\nSPOTIFY_CLIENT_SECRET=b\n", encoding="utf-8")
+    assert spotify_credentials() == ("a", "b")
+
+
+def test_kept_eras_are_never_overwritten(tmp_path):
+    path = tmp_path / "eras.toml"
+    assert not keep_eras([Era("gap", "2024-01-01", "2024-02-01", kind="quiet")], path)
+    assert not path.exists()
+    assert keep_eras([Era("Found", "2024-01-01", "2024-06-01")], path)
+    assert not keep_eras([Era("Other", "2024-01-01", "2024-06-01")], path)
+    assert [era.name for era in load_eras(path)] == ["Found"]

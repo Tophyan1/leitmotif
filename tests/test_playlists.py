@@ -153,7 +153,7 @@ class FakePlaylistItems(FakeCatalogue):
         self.calls = []
 
     def playlist_items(self, playlist_id, fields=None, additional_types=None, offset=0):
-        items = [{"track": {"uri": uri, "type": "track"}} for uri in self.uris[offset : offset + 2]]
+        items = [{"item": {"uri": uri, "type": "track"}} for uri in self.uris[offset : offset + 2]]
         more = offset + 2 < len(self.uris)
         return {"items": items, "next": offset + 2 if more else None}
 
