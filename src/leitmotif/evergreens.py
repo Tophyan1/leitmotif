@@ -12,6 +12,7 @@ import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
 from leitmotif.export import filter_by_date
+from leitmotif.scoring import weights_for
 from leitmotif.songs import merge_releases
 
 MIN_ERA_PLAYS = 3.0
@@ -42,7 +43,7 @@ def evergreen_ranking(
     if not eras:
         raise ValueError("No eras to find evergreens in")
     music = merge_releases(history)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
+    weight = weights_for(music, weights)
     music = music.assign(weight=weight)
 
     songs = music.groupby("spotify_track_uri").agg(

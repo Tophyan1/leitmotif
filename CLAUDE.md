@@ -39,7 +39,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
   `skip_rates`, `end_reasons`, `listening_over_time`.
 - `scoring.py`: `play_weights` (completion × start-reason intent, ×0.7 on shuffle), `listening_weights(sp, history)`
-  (same, durations from the API), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
+  (same, durations from the API), `weights_for(music, weights)` (use it wherever a function takes `weights`: 1 per play
+  without them, raises if they don't cover the plays), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
 - `eras.py`: `Era` (optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
   `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`.

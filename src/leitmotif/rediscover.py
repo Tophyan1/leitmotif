@@ -7,7 +7,7 @@ in its best era (the one where it scores highest, see `scoring.era_scores`). A f
 import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
-from leitmotif.scoring import era_scores
+from leitmotif.scoring import era_scores, weights_for
 from leitmotif.songs import merge_releases
 
 RECENT_MONTHS = 6
@@ -36,7 +36,7 @@ def rediscover_ranking(
     if not eras:
         raise ValueError("No eras to rediscover songs from")
     music = merge_releases(history)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
+    weight = weights_for(music, weights)
 
     scores = pd.concat(
         [era_scores(music, era.start, era.end, weight).assign(era=era.name) for era in eras], ignore_index=True

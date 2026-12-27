@@ -6,7 +6,7 @@ A song's obsession is its best 7 days: the week with the most weighted plays (se
 import pandas as pd
 
 from leitmotif.export import filter_by_date
-from leitmotif.scoring import best_windows
+from leitmotif.scoring import best_windows, weights_for
 from leitmotif.songs import merge_releases
 
 OBSESSION_DAYS = 7
@@ -31,7 +31,7 @@ def obsessions(
     binged; raise `min_burst` with it. `versions` counts remixes and edits as the same song.
     """
     music = merge_releases(history, versions)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
+    weight = weights_for(music, weights)
     music = filter_by_date(music.assign(weight=weight), start, end)
 
     best = best_windows(music, days)
