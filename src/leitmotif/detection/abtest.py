@@ -13,7 +13,7 @@ import json
 import random
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypedDict, get_args
 
 import pandas as pd
 
@@ -25,7 +25,24 @@ from leitmotif.songs import merge_releases
 from leitmotif.stats import plays, top_artists
 
 AB_DIR = DATA_DIR / "ab"
-ANSWERS = ("A", "B", "same")
+Side = Literal["A", "B"]
+Answer = Literal["A", "B", "same"]
+ANSWERS: tuple[Answer, ...] = get_args(Answer)
+SIDES: tuple[tuple[Side, Side], ...] = (("A", "B"), ("B", "A"))  # each side with the other
+
+
+class Trial(TypedDict):
+    """One comparison: which variant is `A` and which `B`, what was shown for each, and the answer (None: pending)."""
+
+    id: str
+    context: str
+    question: str
+    A: str
+    B: str
+    items_A: list[str]
+    items_B: list[str]
+    answer: Answer | None
+    answered_at: str | None
 
 
 class ABTest:
@@ -36,7 +53,7 @@ class ABTest:
         self.path = ab_dir / f"{experiment}.jsonl"
         self._random = random.Random(seed)
 
-    def trials(self) -> list[dict[str, Any]]:
+    def trials(self) -> list[Trial]:
         """All trials, in the order they were added."""
         if not self.path.exists():
             return []
@@ -49,7 +66,7 @@ class ABTest:
             raise ValueError("A trial compares exactly two variants")
         names = list(variants)
         self._random.shuffle(names)
-        trial: dict[str, Any] = {
+        trial: Trial = {
             "id": uuid.uuid4().hex[:8],
             "context": context,
             "question": question,
@@ -63,11 +80,11 @@ class ABTest:
         self._write([*self.trials(), trial])
         return trial["id"]
 
-    def pending(self) -> list[dict[str, Any]]:
+    def pending(self) -> list[Trial]:
         """Trials not answered yet."""
         return [t for t in self.trials() if t["answer"] is None]
 
-    def answer(self, trial_id: str, choice: str) -> None:
+    def answer(self, trial_id: str, choice: Answer) -> None:
         """Record "A", "B" or "same" for a trial."""
         if choice not in ANSWERS:
             raise ValueError(f"Answer must be one of {ANSWERS}")
@@ -90,7 +107,7 @@ class ABTest:
         for t in trials:
             if t["answer"] is None:
                 continue
-            for side, other in (("A", "B"), ("B", "A")):
+            for side, other in SIDES:
                 outcome = "tie" if t["answer"] == "same" else "win" if t["answer"] == side else "loss"
                 rows.append({"variant": t[side], "opponent": t[other], "context": t["context"], "outcome": outcome})
         if not rows:
@@ -107,7 +124,8 @@ class ABTest:
 
         output = widgets.Output()
         buttons = [widgets.Button(description=label) for label in ("A is better", "Same", "B is better")]
-        choices = dict(zip(buttons, ("A", "same", "B"), strict=True))
+        answers: tuple[Answer, ...] = ("A", "same", "B")
+        choices = dict(zip(buttons, answers, strict=True))
 
         def show() -> None:
             output.clear_output()
@@ -119,7 +137,8 @@ class ABTest:
                         b.disabled = True
                     return
                 t = remaining[0]
-                display(HTML(_render(t, len(self.trials()) - len(remaining) + 1, len(self.trials()))))
+                page = _render(t, len(self.trials()) - len(remaining) + 1, len(self.trials()))
+                display(HTML(page))  # type: ignore[no-untyped-call]
 
         def click(button: Any) -> None:
             remaining = self.pending()
@@ -132,7 +151,7 @@ class ABTest:
         show()
         return widgets.VBox([output, widgets.HBox(buttons)])
 
-    def _write(self, trials: list[dict[str, Any]]) -> None:
+    def _write(self, trials: list[Trial]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
@@ -159,14 +178,14 @@ def describe_eras(
     return lines
 
 
-def _render(trial: dict[str, Any], number: int, total: int) -> str:
-    def column(side: str) -> str:
-        items = "".join(f"<li>{_escape(item)}</li>" for item in trial[f"items_{side}"])
+def _render(trial: Trial, number: int, total: int) -> str:
+    def column(side: Side, lines: list[str]) -> str:
+        items = "".join(f"<li>{_escape(line)}</li>" for line in lines)
         return f"<div style='flex:1;min-width:0'><h3>{side}</h3><ol>{items}</ol></div>"
 
     return (
         f"<p><b>Trial {number} of {total}</b>: {_escape(trial['context'])}. {_escape(trial['question'])}</p>"
-        f"<div style='display:flex;gap:2em'>{column('A')}{column('B')}</div>"
+        f"<div style='display:flex;gap:2em'>{column('A', trial['items_A'])}{column('B', trial['items_B'])}</div>"
     )
 
 

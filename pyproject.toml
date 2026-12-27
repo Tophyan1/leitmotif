@@ -36,9 +36,7 @@ extend-select = ["I", "E501"]  # the formatter leaves long docstrings and commen
 
 [tool.mypy]
 files = ["src"]
-check_untyped_defs = true
-warn_unused_ignores = true
-warn_redundant_casts = true
+strict = true
 
 [[tool.mypy.overrides]]
 module = ["spotipy.*", "ipywidgets.*"]  # no type hints published

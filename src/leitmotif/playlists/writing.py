@@ -59,7 +59,7 @@ def create_playlist(
             print(f"Warning: Playlist {name!r} is still public: {url} (make it private in the Spotify app)")
     for i in range(0, len(track_uris), ADD_BATCH_SIZE):
         sp.playlist_add_items(playlist["id"], track_uris[i : i + ADD_BATCH_SIZE])
-    url = playlist["external_urls"]["spotify"]
+    url = str(playlist["external_urls"]["spotify"])
     print(f"Created {name!r} with {len(track_uris)} tracks: {url}")
     return url
 

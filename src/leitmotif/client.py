@@ -2,6 +2,7 @@
 
 import datetime as dt
 import os
+from typing import Any
 
 import requests
 import spotipy
@@ -10,6 +11,7 @@ from requests.adapters import HTTPAdapter
 from spotipy.cache_handler import CacheFileHandler, MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
 from spotipy.util import Retry
+from urllib3 import BaseHTTPResponse
 
 from leitmotif.paths import REPO_ROOT
 
@@ -27,10 +29,17 @@ class RateLimited(RuntimeError):
         super().__init__(f"Spotify's request limit is reached; try again after {self.until:%Y-%m-%d %H:%M}")
 
 
-class _ShortRetry(Retry):
+class _ShortRetry(Retry):  # type: ignore[misc]  # spotipy has no type hints
     """Spotipy's retries, but without sleeping through a long wait, which can take hours."""
 
-    def increment(self, method=None, url=None, response=None, *args, **kwargs):
+    def increment(
+        self,
+        method: str | None = None,
+        url: str | None = None,
+        response: BaseHTTPResponse | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Retry:
         wait = response.headers.get("Retry-After", "") if response is not None else ""
         if response is not None and response.status == 429 and wait.isdigit() and int(wait) > MAX_WAIT_S:
             raise RateLimited(int(wait))

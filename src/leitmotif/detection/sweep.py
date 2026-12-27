@@ -5,6 +5,7 @@ combination of settings and returns them as one table; `finalists` picks a few d
 """
 
 import itertools
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -60,7 +61,7 @@ def sweep(
     history: pd.DataFrame,
     weights: pd.Series | None,
     grid: dict[str, list[Any]],
-    runs_dir=RUNS_DIR,
+    runs_dir: Path = RUNS_DIR,
 ) -> pd.DataFrame:
     """One saved run per combination of the settings in `grid` (DetectionParams field -> values to try).
 
@@ -73,7 +74,7 @@ def sweep(
         run = run_detection(history, weights, params, runs_dir=runs_dir)
         run.summary |= run_metrics(history, weights, params, run.eras)
         save_run(run)
-        rows.append({"run": run.id, **run.params, **run.summary})
+        rows.append({"run": run.id, **vars(run.params), **run.summary})
     return pd.DataFrame(rows)
 
 
@@ -115,7 +116,7 @@ def visibly_different(a: Run, b: Run, threshold: float = 0.9) -> bool:
 
 
 def _stability(
-    history: pd.DataFrame, weights: pd.Series | None, params: DetectionParams, eras: list[Era], last_week
+    history: pd.DataFrame, weights: pd.Series | None, params: DetectionParams, eras: list[Era], last_week: pd.Timestamp
 ) -> float:
     cutoff = last_week - pd.Timedelta(weeks=STABILITY_DROP_WEEKS)
     shorter = history[history["ts"].dt.tz_convert("UTC").dt.tz_localize(None) < cutoff]
