@@ -48,7 +48,7 @@ def local_times(history: pd.DataFrame) -> pd.DataFrame:
     """
     times = pd.DataFrame({"started": play_starts(history), "country": history["conn_country"].astype("object")})
     known = times["country"].isin(country_zones().keys())
-    if not known.any():
+    if not known.any() and len(times):
         raise ValueError("No play has a known country (conn_country)")
     if not known.all():
         missing = times.loc[~known, ["started"]].sort_values("started")
@@ -57,6 +57,8 @@ def local_times(history: pd.DataFrame) -> pd.DataFrame:
         ).set_axis(missing.index)
         times.loc[nearest.index, "country"] = nearest["country"]
     times["zone"] = times["country"].map({country: zone for country, (zone, _) in country_zones().items()})
+    if times.empty:
+        return times.assign(local=times["started"].dt.tz_localize(None))
     local = [group.dt.tz_convert(zone).dt.tz_localize(None) for zone, group in times.groupby("zone")["started"]]
     times["local"] = pd.concat(local).reindex(times.index)
     return times

@@ -57,6 +57,8 @@ def history_data(
     Dates are ISO strings; the `end` of a period is excluded, that of an obsession is its last day.
     """
     music = tracks_only(history)
+    if music.empty:
+        raise ValueError("No music in this history, so there is nothing to show on the page")
     merged = merge_releases(history)
     hours = music["ms_played"] / MS_PER_HOUR
     month = music["ts"].dt.strftime("%Y-%m")
