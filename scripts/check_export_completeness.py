@@ -112,9 +112,8 @@ def main() -> None:
     print(f"  exact duplicate rows (Spotify's own): {int(reference.duplicated().sum())}")
     total = sum(check_extended(reference, f) for f in args.extended)
     total += sum(check_account(reference, f) for f in args.account)
-    print(
-        f"\n{'Complete' if total == 0 else f'{total} plays missing'}: checked against {len(args.extended) + len(args.account)} export(s)"
-    )
+    exports = len(args.extended) + len(args.account)
+    print(f"\n{f'{total} plays missing' if total else 'Complete'}: checked against {exports} export(s)")
     sys.exit(1 if total else 0)
 
 

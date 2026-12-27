@@ -79,7 +79,8 @@ def playlist_issues(
     """The `ISSUES` of one playlist's `playlist_items`, with a `detail` to judge each by.
 
     "skipped" needs at least `min_plays` plays, `min_skipped` of them skipped, and `min_ratio` times your usual share
-    (see `song_skips`). "duplicate" (see `songs.same_songs`) and "version" (e.g. a remix) point to the first place the song appears.
+    (see `song_skips`). "duplicate" (see `songs.same_songs`) and "version" (e.g. a remix) point to the first place the
+    song appears.
     """
     found = []
 

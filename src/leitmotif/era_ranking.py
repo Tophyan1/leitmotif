@@ -27,13 +27,15 @@ def era_ranking(
 
     `ranking="score"` (default) uses `scoring.era_scores`: tracks that define the era rather than evergreens;
     pass `weights` from `scoring.listening_weights` to count full, deliberate listens more. `"streams"` ranks by
-    raw stream count. A song's releases and edits count together (see `songs`) and appear as the one played most in the era.
+    raw stream count. A song's releases and edits count together (see `songs`) and appear as the one played most in
+    the era.
 
     With a `limit`, the era's most played songs (by weighted plays, `keep_share` of the limit: 15 of 100) are always in,
     also all-time favourites that score low because they are played as much at other times. They take the places of
     the lowest scores.
 
-    When ranking several eras by score, pass `merged=merge_releases(history)`, so the songs aren't merged again for each.
+    When ranking several eras by score, pass `merged=merge_releases(history)`, so the songs aren't merged again for
+    each.
     """
     if ranking == "streams":
         return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)

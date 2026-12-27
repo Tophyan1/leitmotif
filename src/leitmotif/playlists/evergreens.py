@@ -35,9 +35,9 @@ def evergreen_ranking(
     """Songs played across many eras, best first; transitions and quiet periods don't count as eras.
 
     An era counts for a song from `min_era_plays` weighted plays in it: `eras` is how many do, `possible` how many
-    there are from the first of them on. Songs that count in less than `min_era_share` of all eras are left out. Songs without a play in the last
-    `alive_months` months up to the last play in `history` are left out (None keeps them). `weights` are per-play
-    weights aligned with `history` (default: 1 per play).
+    there are from the first of them on. Songs that count in less than `min_era_share` of all eras are left out, and
+    so are songs without a play in the last `alive_months` months up to the last play in `history` (None keeps them).
+    `weights` are per-play weights aligned with `history` (default: 1 per play).
     """
     eras = sorted(music_eras_only(eras), key=lambda era: era.start)
     if not eras:
