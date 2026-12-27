@@ -25,8 +25,12 @@ The owner is the main user; friends may later clone it and run it with their own
 - `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC, when the play ended), with a `content_type`
   column (track / episode / audiobook / unknown); offline plays logged when the phone came back online get their real
   end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
-  end excluded), `merge_releases()` (one URI for a song's releases: same title and
-  artist; `versions=True` also merges the artist's remixes and edits).
+  end excluded).
+- `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
+  (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
+  don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
+  the artist's remixes); `playable_releases(sp, uris, history)` swaps unavailable tracks before a playlist is written.
+  Era detection (`eras.weekly_profiles`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
@@ -37,7 +41,8 @@ The owner is the main user; friends may later clone it and run it with their own
   (same, durations from the API), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
 - `playlists.py`: `Era` (optional `description` for its playlist), `load_eras` (`data/eras.toml`), `era_ranking` /
-  `era_top_tracks` (`ranking="score"` by default, or `"streams"`), `create_playlist`, `create_era_playlists`
+  `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played of 100 always stay, ADR 0009; each
+  song as the version played most in that era), `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.

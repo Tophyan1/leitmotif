@@ -6,10 +6,10 @@ Read-only: nothing here changes a playlist.
 import pandas as pd
 import spotipy
 
-from leitmotif.export import merge_releases, song_titles
 from leitmotif.metadata import get_tracks, tracks_frame
 from leitmotif.registry import load_registry, own_playlists
 from leitmotif.scoring import FULL_LISTEN_MS
+from leitmotif.songs import merge_releases, same_songs, song_titles
 
 ISSUES = {
     "skipped": "You usually skip it",
@@ -17,6 +17,7 @@ ISSUES = {
     "version": "Another version of a song in the list",
     "unavailable": "Can't be played in your country",
 }
+ITEM_COLUMNS = ["position", "spotify_track_uri", "name", "artist", "playable", "duration_ms", "isrc"]
 REPORT_COLUMNS = ["playlist", "generated", "issue", "position", "name", "artist", "detail", "spotify_track_uri"]
 
 
@@ -41,10 +42,12 @@ def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
                     "name": track["name"],
                     "artist": track["artists"][0]["name"] if track["artists"] else "",
                     "playable": track.get("is_playable") is not False,
+                    "duration_ms": track.get("duration_ms"),
+                    "isrc": (track.get("external_ids") or {}).get("isrc"),
                 }
             )
         page = sp.next(page) if page.get("next") else None
-    return pd.DataFrame(rows, columns=["position", "spotify_track_uri", "name", "artist", "playable"])
+    return pd.DataFrame(rows, columns=ITEM_COLUMNS)
 
 
 def song_skips(history: pd.DataFrame, durations: pd.Series | None = None) -> pd.DataFrame:
@@ -78,7 +81,7 @@ def playlist_issues(
     """The `ISSUES` of one playlist's `playlist_items`, with a `detail` to judge each by.
 
     "skipped" needs at least `min_plays` plays, `min_skipped` of them skipped, and `min_ratio` times your usual share
-    (see `song_skips`). "duplicate" and "version" (a remix or edit) point to the first place the song appears.
+    (see `song_skips`). "duplicate" (see `songs.same_songs`) and "version" (e.g. a remix) point to the first place the song appears.
     """
     found = []
 
@@ -94,11 +97,9 @@ def playlist_issues(
     detail = [f"skipped {r.skipped:.0%} of {r.plays:.0f} plays, usually {r.usually:.0%}" for r in often.itertuples()]
     add(often, "skipped", pd.Series(detail, index=often.index, dtype="object"))
 
-    title, artist = items["name"].str.casefold(), items["artist"].str.casefold()
-    named = title != ""
-    same_uri = items.groupby("spotify_track_uri")["position"].transform("min")
-    same_song = items["position"].groupby([title, artist]).transform("min").where(named, items["position"])
-    first = pd.concat([same_uri, same_song], axis=1).min(axis=1)
+    named, artist = items["name"] != "", items["artist"].str.casefold()
+    song = items["spotify_track_uri"].map(same_songs(items.set_index("spotify_track_uri").assign(plays=0)))
+    first = items["position"].groupby(song).transform("min")
     duplicate = first < items["position"]
     add(items[duplicate], "duplicate", "also at " + first[duplicate].astype(str))
 

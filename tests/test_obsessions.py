@@ -3,10 +3,10 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
 
-from leitmotif.export import song_titles
 from leitmotif.obsessions import biggest_per_period, obsessions
 from leitmotif.playlists import Era
 from leitmotif.scoring import best_windows
+from leitmotif.songs import song_titles
 from leitmotif.timeline import obsession_timeline
 
 from .conftest import play

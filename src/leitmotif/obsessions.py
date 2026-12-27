@@ -5,8 +5,9 @@ A song's obsession is its best 7 days: the week with the most weighted plays (se
 
 import pandas as pd
 
-from leitmotif.export import filter_by_date, merge_releases
+from leitmotif.export import filter_by_date
 from leitmotif.scoring import best_windows
+from leitmotif.songs import merge_releases
 
 OBSESSION_DAYS = 7
 MIN_BURST = 7.0  # weighted plays in the best week: once a day

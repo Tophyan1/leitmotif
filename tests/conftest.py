@@ -49,6 +49,12 @@ def write_export(folder, files):
     return folder
 
 
+@pytest.fixture(autouse=True)
+def no_personal_cache(tmp_path, monkeypatch):
+    """Tests never read the real metadata cache."""
+    monkeypatch.setattr("leitmotif.metadata.CACHE_DIR", tmp_path / "cache")
+
+
 @pytest.fixture
 def export_dir(tmp_path):
     return write_export(

@@ -6,6 +6,7 @@ import pandas as pd
 
 from leitmotif.export import tracks_only
 from leitmotif.metadata import artists_frame, tracks_frame
+from leitmotif.songs import merge_releases
 
 TRACK_KEYS = ["spotify_track_uri", "master_metadata_track_name", "master_metadata_album_artist_name"]
 ARTIST_KEY = "master_metadata_album_artist_name"
@@ -24,7 +25,7 @@ def top_tracks(
     history: pd.DataFrame, by: Literal["streams", "time"] = "streams", limit: int | None = 25
 ) -> pd.DataFrame:
     """Tracks ranked by stream count or by total time played, with both columns and hours played."""
-    return _ranked(history, TRACK_KEYS, by, limit)
+    return _ranked(merge_releases(history), TRACK_KEYS, by, limit)
 
 
 def top_artists(
@@ -40,7 +41,7 @@ def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
     Sorted by number of skips, then by skip percentage.
     """
     rates = (
-        tracks_only(history)
+        merge_releases(history)
         .groupby(TRACK_KEYS, observed=True)
         .agg(streams=("skipped", "size"), skips=("skipped", "sum"))
         .assign(skip_pct=lambda x: x["skips"] / x["streams"] * 100)

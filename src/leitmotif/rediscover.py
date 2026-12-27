@@ -6,9 +6,9 @@ in its best era (the one where it scores highest, see `scoring.era_scores`). A f
 
 import pandas as pd
 
-from leitmotif.export import merge_releases
 from leitmotif.playlists import Era, music_eras_only
 from leitmotif.scoring import era_scores
+from leitmotif.songs import merge_releases
 
 RECENT_MONTHS = 6
 MAX_RECENT_SHARE = 0.1

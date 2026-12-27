@@ -10,8 +10,9 @@ last year.
 import numpy as np
 import pandas as pd
 
-from leitmotif.export import filter_by_date, merge_releases
+from leitmotif.export import filter_by_date
 from leitmotif.playlists import Era, music_eras_only
+from leitmotif.songs import merge_releases
 
 MIN_ERA_PLAYS = 3.0
 MIN_ERA_SHARE = 0.25
