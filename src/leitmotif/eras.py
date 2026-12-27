@@ -1,123 +1,75 @@
-"""Finding music eras in the listening history itself.
+"""Eras: named periods of your life, written by hand or found in the listening (see `era_detection`), and the files they are in."""
 
-`coherent_eras` looks for stretches of weeks whose listening (a weekly profile of weighted plays per artist or per
-track) all resembles each other. Eras are found on their own: weeks that fit no such stretch (transitions, thin
-listening) belong to no era.
-"""
+import datetime as dt
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
 
-from typing import Literal
+from leitmotif import tomlio
+from leitmotif.paths import DATA_DIR
 
-import numpy as np
-import pandas as pd
-
-from leitmotif.export import tracks_only
-from leitmotif.playlists import Era
-
-ITEM_COLUMNS = {"artist": "master_metadata_album_artist_name", "track": "spotify_track_uri"}
+ERAS_FILE = DATA_DIR / "eras.toml"  # your own
+DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"  # found by `era_detection.coherent_eras`
+ERA_KINDS = ("era", "transition", "quiet")
 
 
-def weekly_profiles(
-    history: pd.DataFrame, weights: pd.Series | None = None, by: Literal["artist", "track"] = "track"
-) -> pd.DataFrame:
-    """Weeks × artists (or tracks): weighted plays per week, with empty weeks included as zero rows.
+@dataclass(frozen=True)
+class Era:
+    """A named period. `start` is included, `end` is excluded, so consecutive eras share a boundary date.
 
-    Weeks start on Monday (UTC). `weights` as from `scoring.listening_weights`; default 1 per play.
+    `kind` is "era", or for periods between detected eras "transition" (listening that fits no era) or "quiet"
+    (too little listening to tell). `description`, if given, becomes the era playlist's description.
     """
-    music = tracks_only(history)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
-    week = music["ts"].dt.tz_convert("UTC").dt.tz_localize(None).dt.to_period("W-SUN").dt.start_time
-    profiles = (
-        pd.DataFrame({"week": week, "item": music[ITEM_COLUMNS[by]].astype("object"), "weight": weight})
-        .dropna(subset=["item"])
-        .pivot_table(index="week", columns="item", values="weight", aggfunc="sum", fill_value=0.0)
-    )
-    all_weeks = pd.date_range(profiles.index.min(), profiles.index.max(), freq="7D")
-    return profiles.reindex(all_weeks, fill_value=0.0).rename_axis("week")
+
+    name: str
+    start: str
+    end: str
+    kind: str = "era"
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        if self.kind not in ERA_KINDS:
+            raise ValueError(f"Era kind must be one of {ERA_KINDS}, not {self.kind!r}")
 
 
-def similarity_matrix(
-    profiles: pd.DataFrame, smooth_weeks: int = 8, min_plays: float = 20.0
-) -> tuple[np.ndarray, np.ndarray]:
-    """Week × week cosine similarity of profiles summed over `smooth_weeks` (centred), and which weeks are usable.
-
-    A week is usable when its smoothed profile has at least `min_plays` (weighted) plays.
+def load_eras(path: Path = ERAS_FILE) -> list[Era]:
+    """Eras from a TOML file of `[[era]]` tables with `name`, `start`, `end` and optional `kind` and `description`
+    (see eras.example.toml). Dates can be TOML dates (`start = 2024-01-01`) or strings.
     """
-    smooth = profiles.rolling(smooth_weeks, center=True, min_periods=1).sum()
-    values = smooth.to_numpy()
-    norms = np.linalg.norm(values, axis=1, keepdims=True)
-    unit = np.divide(values, norms, out=np.zeros_like(values), where=norms > 0)
-    return unit @ unit.T, smooth.sum(axis=1).to_numpy() >= min_plays
+    with open(path, "rb") as f:
+        eras = tomllib.load(f)["era"]
+    return [
+        Era(
+            name=era["name"],
+            start=str(era["start"]),
+            end=str(era["end"]),
+            kind=era.get("kind", "era"),
+            description=era.get("description", ""),
+        )
+        for era in eras
+    ]
 
 
-def coherent_eras(
-    profiles: pd.DataFrame,
-    bar: float = 0.5,
-    min_weeks: int = 12,
-    smooth_weeks: int = 8,
-    min_plays: float = 20.0,
-    include_gaps: bool = False,
-) -> list[Era]:
-    """Eras found on their own: stretches of at least `min_weeks` weeks whose weeks resemble each other.
-
-    The defaults suit track profiles (`weekly_profiles(..., by="track")`, the default); artist profiles are more
-    alike week to week and need a higher `bar` (around 0.65).
-
-    A stretch scores the sum over its pairs of weeks of (similarity - `bar`); unusable weeks count -1 against it.
-    The best-scoring stretch becomes an era, its weeks are taken, and the search repeats until no stretch scores
-    above 0. A higher `bar` gives shorter, tighter eras and leaves more weeks out. Returned in date order, named by
-    their months.
-
-    With `include_gaps`, the periods between (and around) eras are returned too: kind "quiet" when most of their
-    weeks have too little listening, "transition" otherwise.
-    """
-    similarity, usable = similarity_matrix(profiles, smooth_weeks, min_plays)
-    gain = similarity - bar
-    np.fill_diagonal(gain, 0.0)
-    gain[~usable, :] = -1.0
-    gain[:, ~usable] = -1.0
-    n = len(gain)
-    taken = np.zeros(n, dtype=bool)
-    stretches: list[tuple[int, int]] = []
-    while True:
-        blocked = gain.copy()
-        blocked[taken, :] = -1e6
-        blocked[:, taken] = -1e6
-        prefix = np.zeros((n + 1, n + 1))
-        prefix[1:, 1:] = blocked.cumsum(axis=0).cumsum(axis=1)
-        best_score, best = 0.0, None
-        for i in range(n - min_weeks + 1):
-            j = np.arange(i + min_weeks, n + 1)
-            scores = prefix[j, j] - prefix[i, j] - prefix[j, i] + prefix[i, i]
-            k = int(scores.argmax())
-            if scores[k] > best_score:
-                best_score, best = scores[k], (i, int(j[k]))
-        if best is None:
-            break
-        taken[best[0] : best[1]] = True
-        stretches.append(best)
-    weeks = profiles.index
-    week_end = weeks[-1] + pd.Timedelta(days=7)
-    eras: list[Era] = []
-    cursor = 0
-    for i, j in sorted(stretches):
-        if include_gaps and i > cursor:
-            eras.append(_gap(weeks, usable, cursor, i, week_end))
-        eras.append(_period(weeks, i, j, week_end, "era"))
-        cursor = j
-    if include_gaps and cursor < n:
-        eras.append(_gap(weeks, usable, cursor, n, week_end))
-    return eras
+def save_eras(eras: list[Era], path: Path, header: str = "") -> None:
+    """Write eras in the format `load_eras` reads (no comments are kept; use `header` for a note on top)."""
+    rows = [
+        {"name": era.name, "start": dt.date.fromisoformat(era.start), "end": dt.date.fromisoformat(era.end)}
+        | ({"kind": era.kind} if era.kind != "era" else {})
+        | ({"description": era.description} if era.description else {})
+        for era in eras
+    ]
+    tomlio.write(path, {"era": rows}, header=header)
 
 
-def _period(weeks: pd.DatetimeIndex, i: int, j: int, week_end: pd.Timestamp, kind: str) -> Era:
-    start = weeks[i]
-    end = weeks[j] if j < len(weeks) else week_end
-    label = f"{start:%Y-%m} to {weeks[j - 1]:%Y-%m}"
-    return Era(
-        name=label if kind == "era" else f"{kind} {label}", start=f"{start:%Y-%m-%d}", end=f"{end:%Y-%m-%d}", kind=kind
-    )
+def music_eras_only(eras: list[Era]) -> list[Era]:
+    """Only the eras proper, without transitions and quiet periods."""
+    return [era for era in eras if era.kind == "era"]
 
 
-def _gap(weeks: pd.DatetimeIndex, usable: np.ndarray, i: int, j: int, week_end: pd.Timestamp) -> Era:
-    kind = "quiet" if (~usable[i:j]).mean() > 0.5 else "transition"
-    return _period(weeks, i, j, week_end, kind)
+def era_overlap(a: Era, b: Era) -> float:
+    """Shared days of two periods divided by the days covered by either (0 to 1)."""
+    a0, a1 = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
+    b0, b1 = dt.date.fromisoformat(b.start), dt.date.fromisoformat(b.end)
+    shared = (min(a1, b1) - max(a0, b0)).days
+    either = (max(a1, b1) - min(a0, b0)).days
+    return max(shared, 0) / either if either else 0.0

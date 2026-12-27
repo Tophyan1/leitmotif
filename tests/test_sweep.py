@@ -1,6 +1,6 @@
 import pandas as pd
 
-from leitmotif.playlists import Era
+from leitmotif.eras import Era
 from leitmotif.runs import Run, list_runs
 from leitmotif.sweep import finalists, run_metrics, sweep, visibly_different
 

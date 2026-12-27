@@ -3,9 +3,9 @@ import re
 
 import pytest
 
+from leitmotif.eras import Era
 from leitmotif.export import read_history_files
 from leitmotif.history_page import history_data, history_page, periods_between, write_history_page
-from leitmotif.playlists import Era
 
 from .conftest import play, write_export
 

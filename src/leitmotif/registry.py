@@ -92,7 +92,7 @@ def register_era_playlists(
     "several playlists with this name: <ids>" (those are left for you to register by id). With `dry_run` (the
     default) the registry isn't written.
     """
-    from leitmotif.playlists import load_eras, music_eras_only
+    from leitmotif.eras import load_eras, music_eras_only
 
     entries = load_registry(path)
     known = {e.id for e in entries}
@@ -116,8 +116,9 @@ def register_era_playlists(
 
 def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> list[str]:
     """The tracks a registered playlist should have now, built the way its `kind` says."""
+    from leitmotif.era_ranking import era_ranking
+    from leitmotif.eras import load_eras
     from leitmotif.evergreens import evergreen_ranking
-    from leitmotif.playlists import era_ranking, load_eras
     from leitmotif.rediscover import rediscover_ranking
     from leitmotif.seasonal import SEASONS, seasonal_ranking
 

@@ -30,7 +30,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
   the artist's remixes); `playable_releases(sp, uris, history)` swaps unavailable tracks before a playlist is written.
-  Era detection (`eras.weekly_profiles`) still counts tracks, not songs.
+  Era detection (`era_detection.weekly_profiles`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute. Quota (since July 2026, unpublished)
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
@@ -41,9 +41,11 @@ The owner is the main user; friends may later clone it and run it with their own
 - `scoring.py`: `play_weights` (completion × start-reason intent, ×0.7 on shuffle), `listening_weights(sp, history)`
   (same, durations from the API), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
-- `playlists.py`: `Era` (optional `description` for its playlist), `load_eras` (`data/eras.toml`), `era_ranking` /
-  `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played of 100 always stay, ADR 0009; each
-  song as the version played most in that era), `create_playlist`, `create_era_playlists`
+- `eras.py`: `Era` (optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
+  `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`.
+- `era_ranking.py`: `era_ranking` / `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played
+  of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
+- `playlists.py`: `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
@@ -82,7 +84,7 @@ The owner is the main user; friends may later clone it and run it with their own
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
-- `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
+- `era_detection.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
   mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
   A/B choice; with `include_gaps`, the periods between are returned as `Era`s of
   kind "transition" or "quiet").
@@ -93,7 +95,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `abtest.py`: `ABTest(experiment)`: `add_pair(context, {variant: lines})` with random sides, `judge()` widget,
   `results()` hidden until all trials are answered; `describe_ranking`, `describe_eras` make the lines.
   Judging notebook: `notebooks/personal/ab_judging.ipynb`.
-- `tomlio.py`: minimal TOML writer (`tomllib` only reads). `playlists.save_eras` writes `Era`s with their `kind`.
+- `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
 Notebooks: `notebooks/getting_started.ipynb` (for a friend's first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.

@@ -3,8 +3,9 @@ import json
 import pandas as pd
 import pytest
 
+from leitmotif.era_ranking import era_ranking
+from leitmotif.eras import Era
 from leitmotif.export import read_history_files
-from leitmotif.playlists import Era, era_ranking
 from leitmotif.songs import merge_releases, playable_releases, same_songs
 
 from .conftest import play, write_export

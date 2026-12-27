@@ -8,10 +8,10 @@ import spotipy
 from spotipy.oauth2 import SpotifyOauthError
 
 from leitmotif.client import RateLimited, spotify_client, spotify_credentials
+from leitmotif.eras import Era, music_eras_only, save_eras
 from leitmotif.export import history_files, tracks_only
 from leitmotif.metadata import cached_recordings, get_tracks
 from leitmotif.paths import HISTORY_DIR
-from leitmotif.playlists import Era, music_eras_only, save_eras
 from leitmotif.scoring import play_weights
 
 ANY_TRACK = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"

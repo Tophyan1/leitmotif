@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from leitmotif.client import RateLimited
+from leitmotif.eras import Era
 from leitmotif.new_export import ExportError, era_changes, import_export
-from leitmotif.playlists import Era
 
 from .conftest import RECORDS, play, write_export
 

@@ -2,16 +2,9 @@ import pandas as pd
 import pytest
 
 from leitmotif.client import RateLimited
-from leitmotif.playlists import (
-    Era,
-    create_era_playlists,
-    create_playlist,
-    era_top_tracks,
-    load_eras,
-    playlist_diff,
-    save_eras,
-    update_playlist,
-)
+from leitmotif.era_ranking import era_top_tracks
+from leitmotif.eras import Era, load_eras, save_eras
+from leitmotif.playlists import create_era_playlists, create_playlist, playlist_diff, update_playlist
 
 
 class FakeCatalogue:

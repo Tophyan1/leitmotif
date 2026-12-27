@@ -1,6 +1,6 @@
 import pandas as pd
 
-from leitmotif.eras import coherent_eras, weekly_profiles
+from leitmotif.era_detection import coherent_eras, weekly_profiles
 
 from .conftest import play, write_export
 

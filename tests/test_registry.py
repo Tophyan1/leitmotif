@@ -51,7 +51,7 @@ def test_own_playlists_pages_and_skips_others():
 
 
 def test_register_era_playlists(tmp_path):
-    from leitmotif.playlists import Era, save_eras
+    from leitmotif.eras import Era, save_eras
     from leitmotif.registry import register_era_playlists
 
     eras_file = tmp_path / "eras.toml"
@@ -70,7 +70,7 @@ def test_register_era_playlists(tmp_path):
 
 
 def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
-    from leitmotif.playlists import Era, save_eras
+    from leitmotif.eras import Era, save_eras
     from leitmotif.registry import refresh_playlists
 
     from .test_playlists import FakePlaylistItems
@@ -97,7 +97,7 @@ def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
     "start, error", [(None, KeyError), ("2020-01-01", ValueError)]
 )  # era renamed, era without plays
 def test_refresh_changes_nothing_if_one_playlist_cannot_be_built(tmp_path, history, start, error):
-    from leitmotif.playlists import Era, save_eras
+    from leitmotif.eras import Era, save_eras
     from leitmotif.registry import refresh_playlists
 
     from .test_playlists import FakePlaylistItems
