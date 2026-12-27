@@ -67,3 +67,7 @@ def test_top_genres_uses_first_artist(history):
     }
     genres = stats.top_genres(history, tracks, artists, limit=None).set_index("genre")["streams"].to_dict()
     assert genres == {"pop": 3, "dance": 3, "rock": 1}
+
+
+def test_top_genres_without_known_tracks(history):
+    assert stats.top_genres(history, {"spotify:track:a": None}, {}).empty

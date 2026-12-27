@@ -16,6 +16,17 @@ import spotipy
 from leitmotif.files import write_text
 from leitmotif.paths import CACHE_DIR
 
+TRACK_COLUMNS = [
+    "spotify_track_uri",
+    "name",
+    "duration_ms",
+    "explicit",
+    "popularity",
+    "album",
+    "release_date",
+    "artist_uris",
+]
+ARTIST_COLUMNS = ["artist_uri", "name", "genres", "popularity", "followers"]
 BATCH_SIZE = 50  # API maximum for /tracks and /artists
 
 
@@ -103,7 +114,7 @@ def tracks_frame(tracks: dict[str, Track | None]) -> pd.DataFrame:
         for uri, t in tracks.items()
         if t
     ]
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=TRACK_COLUMNS)
 
 
 def artists_frame(artists: dict[str, Artist | None]) -> pd.DataFrame:
@@ -119,7 +130,7 @@ def artists_frame(artists: dict[str, Artist | None]) -> pd.DataFrame:
         for uri, a in artists.items()
         if a
     ]
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=ARTIST_COLUMNS)
 
 
 def _cached_fetch[T](
