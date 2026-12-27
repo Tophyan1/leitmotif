@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.scoring import FULL_LISTEN_MS, best_window, era_scores, play_weights
+from leitmotif.scoring import FULL_LISTEN_MS, best_window, era_scores, play_weights, weights_for
 
 from .conftest import play, write_export
 
@@ -80,3 +80,19 @@ def test_unknown_volume_raises(tmp_path):
     history = history_from(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
     with pytest.raises(ValueError):
         era_scores(history, None, None, volume="peak")
+
+
+def test_weights_for_matches_plays_by_row(history):
+    music = history[history["content_type"] == "track"]
+    assert weights_for(music, None).tolist() == [1.0] * len(music)
+    weights = pd.Series(range(len(history)), index=history.index, dtype="float")
+    part = music.iloc[2:4]  # weights of the whole history work for a part of it
+    assert weights_for(part, weights).tolist() == part.index.tolist()
+
+
+def test_weights_of_another_history_raise(history):
+    weights = play_weights(history)
+    with pytest.raises(ValueError, match="1 of 6 plays have no weight"):
+        era_scores(history, None, None, weights.iloc[:-1])
+    with pytest.raises(ValueError, match="no weight"):
+        era_scores(history, None, None, weights.where(weights.index != weights.index[0]))

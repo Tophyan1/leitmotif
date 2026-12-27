@@ -15,6 +15,7 @@ doesn't qualify.
 import numpy as np
 import pandas as pd
 
+from leitmotif.scoring import weights_for
 from leitmotif.songs import merge_releases
 
 # Months of each season, in order; a season that crosses New Year belongs to the year it starts in.
@@ -52,7 +53,7 @@ def seasonal_ranking(
     if not months or not set(months) <= set(range(1, 13)):
         raise ValueError(f"Months must be 1 to 12, not {months!r}")
     music = merge_releases(history)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
+    weight = weights_for(music, weights)
     month = music["ts"].dt.month
     # Each year is the 12 months around its season, named after the calendar year the season starts in.
     before = (12 - (months[-1] - months[0]) % 12 - 1) // 2

@@ -69,6 +69,23 @@ def listening_weights(sp: spotipy.Spotify, history: pd.DataFrame) -> pd.Series:
     return play_weights(history, durations.set_index("spotify_track_uri")["duration_ms"])
 
 
+def weights_for(music: pd.DataFrame, weights: pd.Series | None) -> pd.Series:
+    """The weight of each play in `music`, from per-play `weights` of the same history (matched by row); 1 without them.
+
+    Raises if a play has no weight: the weights are then from another history, e.g. an older export, and would end up
+    on the wrong plays. Weights for more plays are fine, so `music` can be a part of the history.
+    """
+    if weights is None:
+        return pd.Series(1.0, index=music.index)
+    matched = weights.reindex(music.index)
+    if missing := int(matched.isna().sum()):
+        raise ValueError(
+            f"{missing:,} of {len(music):,} plays have no weight; compute the weights again from this history "
+            "(scoring.listening_weights)"
+        )
+    return matched
+
+
 def era_scores(
     history: pd.DataFrame,
     start: str | None,
@@ -91,7 +108,7 @@ def era_scores(
     if volume not in ("burst", "total"):
         raise ValueError(f"volume must be 'burst' or 'total', not {volume!r}")
     music = tracks_only(history)
-    weight = pd.Series(1.0, index=music.index) if weights is None else weights.reindex(music.index).fillna(0.0)
+    weight = weights_for(music, weights)
     music = music.assign(weight=weight)
     in_era = filter_by_date(music, start, end)
 
