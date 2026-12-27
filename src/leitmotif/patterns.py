@@ -6,6 +6,7 @@ import pandas as pd
 
 from leitmotif.export import tracks_only
 from leitmotif.localtime import local_times, play_starts
+from leitmotif.skips import early_skips
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PICKED = ["clickrow", "playbtn", "backbtn"]  # start reasons: chose the song, pressed play, went back to it
@@ -57,12 +58,9 @@ def start_shares(history: pd.DataFrame, freq: str = "QS", by: By = "streams", mi
 
 
 def skip_shares(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
-    """Share of plays ended with the forward button per period: of all plays, and with shuffle on and off.
-
-    `skipped` isn't used: older plays don't have it, and it misses most skips in newer ones.
-    """
+    """Share of plays skipped (see `skips.early_skips`) per period: of all plays, and with shuffle on and off."""
     music = tracks_only(history)
-    skipped = music["reason_end"] == "fwdbtn"
+    skipped = early_skips(music)
     shuffle = music["shuffle"].fillna(False).astype(bool)
     period = _period(music, freq)
     rates = {}

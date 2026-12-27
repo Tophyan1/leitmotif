@@ -86,6 +86,7 @@ One-off checks that aren't part of the package:
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
 - `timeline`: a chart of the obsessions over your eras
+- `skips`: what counts as a skip (the forward button before half of the track)
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns

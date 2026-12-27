@@ -39,6 +39,8 @@ The owner is the main user; friends may later clone it and run it with their own
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
+- `skips.py`: `early_skips(music, durations=None)`: what counts as a skip, for every feature (ADR 0010): `fwdbtn` before half
+  of the track, or before 30 s if its length isn't known. Don't use the export's `skipped`.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
   `skip_rates`, `end_reasons`, `listening_over_time`.
 - `scoring.py`: `play_weights` (completion × start-reason intent, ×0.7 on shuffle), `listening_weights(sp, history)`
@@ -58,7 +60,7 @@ The owner is the main user; friends may later clone it and run it with their own
   known. `local_times` adds country, zone and local wall time (from
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
-  order / picked), `skip_shares` (`fwdbtn`); per quarter by default, periods under 50 plays are empty.
+  order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
   `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
@@ -121,4 +123,5 @@ Scripts (`scripts/`): standalone one-off checks, deliberately outside the packag
 - API cache: `data/cache/`; eras: `data/eras.toml` (template: `eras.example.toml`)
 - Key columns: `ts`, `ms_played`, `master_metadata_track_name`, `master_metadata_album_artist_name`,
   `spotify_track_uri`, `reason_start`, `reason_end`, `shuffle`, `skipped`, `content_type`
-- `skipped` undercounts skips; `reason_end == "fwdbtn"` is far more common.
+- `skipped` is false on every play from 2015 to 2022-10-17; since then it is true exactly when `reason_end` is `fwdbtn`,
+  `backbtn` or `endplay` (ADR 0010).
