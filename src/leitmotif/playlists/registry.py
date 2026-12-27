@@ -31,7 +31,7 @@ from leitmotif.playlists.rediscover import rediscover_ranking
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 from leitmotif.playlists.writing import PlaylistDiff, create_playlist, update_playlist
 from leitmotif.scoring import listening_weights
-from leitmotif.songs import playable_releases
+from leitmotif.songs import merge_releases, playable_releases
 
 REGISTRY_FILE = DATA_DIR / "playlists.toml"
 
@@ -184,9 +184,13 @@ def register_era_playlists(
 
 
 def playlist_tracks_for(
-    entry: RegisteredPlaylist, history: pd.DataFrame, weights: pd.Series | None = None
+    entry: RegisteredPlaylist,
+    history: pd.DataFrame,
+    weights: pd.Series | None = None,
+    merged: pd.DataFrame | None = None,
 ) -> list[str]:
-    """The tracks a registered playlist should have now, built the way its `kind` says."""
+    """The tracks a registered playlist should have now, built the way its `kind` says. `merged` is only used for eras
+    (see `era_ranking.era_ranking`)."""
     if entry.kind == "seasonal":
         if entry.source not in SEASONS:
             raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
@@ -199,7 +203,7 @@ def playlist_tracks_for(
     if entry.kind == "era":
         era_name = current_entry(entry).source.partition("#")[2]
         era = next(era for era in load_eras(path) if era.name == era_name)
-        return era_ranking(history, era, 100, "score", weights)["spotify_track_uri"].tolist()
+        return era_ranking(history, era, 100, "score", weights, merged=merged)["spotify_track_uri"].tolist()
     raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
 
 
@@ -260,9 +264,10 @@ def refresh_playlists(
         raise KeyError(f"Not in the registry: {sorted(missing)}")
     if weights is None and entries:
         weights = listening_weights(sp, history)
+    merged = merge_releases(history) if any(e.kind == "era" for e in entries) else None
     rebuilt = []
     for e in entries:
-        uris = playable_releases(sp, playlist_tracks_for(e, history, weights), history)
+        uris = playable_releases(sp, playlist_tracks_for(e, history, weights, merged), history)
         if not uris:
             raise ValueError(f"No tracks for playlist {e.name!r}")
         rebuilt.append((e, uris))

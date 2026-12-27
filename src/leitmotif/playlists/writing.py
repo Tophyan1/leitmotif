@@ -11,7 +11,7 @@ from leitmotif.era_ranking import Ranking, era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import filter_by_date
 from leitmotif.scoring import listening_weights
-from leitmotif.songs import playable_releases
+from leitmotif.songs import merge_releases, playable_releases
 
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 # Modify to create and update playlists; read-private to find your own private playlists by name.
@@ -132,11 +132,12 @@ def create_era_playlists(
     """
     if ranking == "score" and weights is None:
         weights = listening_weights(sp, history)
+    merged = merge_releases(history) if ranking == "score" else None
     urls = {}
     for era in eras:
         streams = filter_by_date(history, era.start, era.end)
         description = era.description or f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
-        uris = era_ranking(history, era, limit, ranking, weights)["spotify_track_uri"].tolist()
+        uris = era_ranking(history, era, limit, ranking, weights, merged=merged)["spotify_track_uri"].tolist()
         uris = playable_releases(sp, uris, history)
         urls[era.name] = create_playlist(
             sp, uris, era.name, description, public=public, dry_run=dry_run, require_private=require_private

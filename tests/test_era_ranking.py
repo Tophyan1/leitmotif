@@ -3,6 +3,7 @@ import pytest
 from leitmotif.era_ranking import era_ranking, era_top_tracks
 from leitmotif.eras import Era
 from leitmotif.export import read_history_files
+from leitmotif.songs import merge_releases
 
 from .conftest import play, write_export
 
@@ -53,3 +54,17 @@ def test_most_played_songs_of_an_era_always_stay(tmp_path):
     assert "Song favourite" not in era_ranking(history, march, limit=4, keep_share=0)["name"].tolist()
     kept = era_ranking(history, march, limit=4, keep_share=0.25)["name"].tolist()
     assert len(kept) == 4 and kept[-1] == "Song favourite"  # still in order of score
+
+
+def test_songs_are_merged_once_for_all_eras(history, monkeypatch):
+    calls = []
+
+    def counted(history):
+        calls.append(1)
+        return merge_releases(history)
+
+    monkeypatch.setattr("leitmotif.era_ranking.merge_releases", counted)
+    previews = era_top_tracks(history, ERAS)
+    assert len(calls) == 1
+    for era in ERAS:
+        assert previews[era.name].equals(era_ranking(history, era))

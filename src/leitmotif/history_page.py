@@ -55,6 +55,7 @@ def history_data(
     Dates are ISO strings; the `end` of a period is excluded, that of an obsession is its last day.
     """
     music = tracks_only(history)
+    merged = merge_releases(history)
     hours = music["ms_played"] / 3_600_000
     month = music["ts"].dt.strftime("%Y-%m")
     months = pd.DataFrame({"hours": hours.groupby(month).sum(), "plays": hours.groupby(month).size()})
@@ -68,7 +69,7 @@ def history_data(
         "totals": {
             "hours": round(hours.sum()),
             "plays": len(music),
-            "songs": int(merge_releases(history)["spotify_track_uri"].nunique()),
+            "songs": int(merged["spotify_track_uri"].nunique()),
             "artists": int(music[ARTIST].nunique()),
         },
         "months": [
@@ -79,7 +80,7 @@ def history_data(
             {
                 "label": label,
                 "periods": [
-                    _period(history, era, weights, songs, artists)
+                    _period(history, merged, era, weights, songs, artists)
                     for era in sorted([*music_eras_only(eras), *periods_between(history, eras)], key=lambda e: e.start)
                 ],
             }
@@ -108,11 +109,15 @@ def write_history_page(
     return path
 
 
-def _period(history: pd.DataFrame, era: Era, weights: pd.Series | None, songs: int, artists: int) -> dict[str, Any]:
+def _period(
+    history: pd.DataFrame, merged: pd.DataFrame, era: Era, weights: pd.Series | None, songs: int, artists: int
+) -> dict[str, Any]:
     music = filter_by_date(tracks_only(history), era.start, era.end)
     hours = music["ms_played"].sum() / 3_600_000
     by_artist = (music.groupby(ARTIST)["ms_played"].sum() / 3_600_000).sort_values(ascending=False).head(artists)
-    ranked = era_ranking(history, era, limit=songs, weights=weights, keep_share=0) if len(music) else pd.DataFrame()
+    ranked = pd.DataFrame()
+    if len(music):
+        ranked = era_ranking(history, era, limit=songs, weights=weights, keep_share=0, merged=merged)
     return {
         "name": era.name,
         "kind": era.kind,

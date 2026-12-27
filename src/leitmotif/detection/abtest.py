@@ -21,6 +21,7 @@ from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era, music_eras_only
 from leitmotif.export import filter_by_date
 from leitmotif.paths import DATA_DIR
+from leitmotif.songs import merge_releases
 from leitmotif.stats import plays, top_artists
 
 AB_DIR = DATA_DIR / "ab"
@@ -149,11 +150,12 @@ def describe_eras(
 ) -> list[str]:
     """One line per era (music eras only): dates, weeks, top artists and most defining tracks."""
     lines = []
+    merged = merge_releases(history)
     for era in music_eras_only(eras):
         weeks = (pd.Timestamp(era.end) - pd.Timestamp(era.start)).days // 7
         part = plays(filter_by_date(history, era.start, era.end), min_ms_played=30_000)
         names = top_artists(part, limit=artists)["master_metadata_album_artist_name"].tolist()
-        top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0)["name"].tolist()
+        top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0, merged=merged)["name"].tolist()
         lines.append(f"{era.start} to {era.end} ({weeks} w): {', '.join(names)} | {'; '.join(top)}")
     return lines
 

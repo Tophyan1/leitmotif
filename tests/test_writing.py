@@ -37,6 +37,13 @@ def test_create_era_playlists(history):
     assert sp.added == [["spotify:track:a", "spotify:track:b"], ["spotify:track:c"]]
 
 
+def test_eras_with_the_same_name_keep_their_own_songs(history):
+    sp = FakeSpotify()
+    eras = [Era("Same", era.start, era.end) for era in ERAS]
+    create_era_playlists(sp, history, eras, dry_run=False, weights=pd.Series(1.0, index=history.index))
+    assert [set(uris) for uris in sp.added] == [{"spotify:track:a", "spotify:track:b"}, {"spotify:track:c"}]
+
+
 def test_create_era_playlists_by_score_uses_given_weights(history):
     sp = FakeSpotify()
     weights = pd.Series(1.0, index=history.index)
