@@ -62,8 +62,7 @@ def test_timeline_is_valid_svg_with_every_song_and_era(tmp_path):
     titles = [t.text for t in svg.iter("{http://www.w3.org/2000/svg}title")]
     assert len(titles) == 3  # one era, two songs
     assert any(t.startswith("Rock & <Roll>") for t in titles)
-    with pytest.raises(ValueError):
-        obsession_timeline(found.iloc[:0])
+    assert "Not enough listening" in obsession_timeline(found.iloc[:0])
 
 
 @pytest.mark.parametrize(

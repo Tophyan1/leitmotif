@@ -19,7 +19,7 @@ The owner is the main user; friends may later clone it and run it with their own
   re-stage and commit again.
 - Types: `uv run mypy` checks `src/` and `scripts/` in strict mode, with `pandas-stubs`. Rows from `itertuples()` go in a `list[Any]`, as
   the stubs can't know their columns.
-- Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started notebook without network
+- Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
   `-m "not slow"` skips the notebook runs.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.

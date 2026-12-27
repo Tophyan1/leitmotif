@@ -10,7 +10,7 @@ import sys
 import pandas as pd
 import pytest
 
-from leitmotif.paths import REPO_ROOT
+from leitmotif.paths import HISTORY_DIR, REPO_ROOT
 
 from .conftest import play, write_export
 
@@ -46,30 +46,23 @@ def two_tastes():
     ]
 
 
-@pytest.mark.slow
-@pytest.mark.parametrize("records, expected", [(podcasts(), "has no music"), (two_tastes(), "music-history.html")])
-def test_getting_started_runs(tmp_path, records, expected):
-    """In a copy of the project with a made-up export, without network. Creating playlists is left out."""
+def project(folder, records):
+    """A copy of the project with a made-up export, and the details of its songs in the cache."""
     for name in ("src", "notebooks"):
-        shutil.copytree(REPO_ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("personal", "__pycache__"))
-    export = write_export(tmp_path / "download", {"Streaming_History_Audio_2024.json": records})
+        shutil.copytree(REPO_ROOT / name, folder / name, ignore=shutil.ignore_patterns("personal", "__pycache__"))
     uris = {record["spotify_track_uri"] for record in records if record["spotify_track_uri"]}
     track = {"name": "Song", "duration_ms": 200_000, "explicit": False, "album": {"name": "Album"}, "artists": []}
-    (tmp_path / "data" / "cache").mkdir(parents=True)
-    (tmp_path / "data" / "cache" / "tracks.json").write_text(json.dumps(dict.fromkeys(uris, track)), encoding="utf-8")
+    (folder / "data" / "cache").mkdir(parents=True)
+    (folder / "data" / "cache" / "tracks.json").write_text(json.dumps(dict.fromkeys(uris, track)), encoding="utf-8")
+    return folder
 
-    path = tmp_path / "notebooks" / "getting_started.ipynb"
+
+def run_notebook(path, cells):
+    """Run `cells` as the notebook at `path`, without network; returns what they printed."""
     notebook = json.loads(path.read_text(encoding="utf-8"))
-    cells = [cell for cell in code_cells(notebook) if "PLAYLIST_SCOPE" not in "".join(cell["source"])]
-    assert len(cells) == len(code_cells(notebook)) - 1
-    first = "".join(cells[0]["source"])
-    assert 'EXPORT = r""' in first
-    no_browser = "import webbrowser\nwebbrowser.open = print\n"
-    cells[0]["source"] = no_browser + first.replace('EXPORT = r""', f"EXPORT = {str(export)!r}")
     path.write_text(json.dumps(notebook | {"cells": cells}), encoding="utf-8")
-
     env = os.environ | {
-        "PYTHONPATH": str(tmp_path / "src"),
+        "PYTHONPATH": str(path.parents[1] / "src"),
         "SPOTIFY_CLIENT_ID": "x",
         "SPOTIFY_CLIENT_SECRET": "x",
         "HTTPS_PROXY": NO_NETWORK,
@@ -81,5 +74,29 @@ def test_getting_started_runs(tmp_path, records, expected):
     )
     assert run.returncode == 0, run.stderr
     done = json.loads(path.with_name("done.ipynb").read_text(encoding="utf-8"))
-    printed = "".join("".join(output.get("text", "")) for cell in done["cells"] for output in cell["outputs"])
-    assert expected in printed
+    return "".join("".join(output.get("text", "")) for cell in done["cells"] for output in cell["outputs"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("records, expected", [(podcasts(), "has no music"), (two_tastes(), "music-history.html")])
+def test_getting_started_runs(tmp_path, records, expected):
+    """Creating playlists is left out."""
+    path = project(tmp_path, records) / "notebooks" / "getting_started.ipynb"
+    export = write_export(tmp_path / "download", {"Streaming_History_Audio_2024.json": records})
+    every = code_cells(json.loads(path.read_text(encoding="utf-8")))
+    cells = [cell for cell in every if "PLAYLIST_SCOPE" not in "".join(cell["source"])]
+    assert len(cells) == len(every) - 1
+    first = "".join(cells[0]["source"])
+    assert 'EXPORT = r""' in first
+    no_browser = "import webbrowser\nwebbrowser.open = print\n"
+    cells[0]["source"] = no_browser + first.replace('EXPORT = r""', f"EXPORT = {str(export)!r}")
+    assert expected in run_notebook(path, cells)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("records", [podcasts(), two_tastes()], ids=["podcasts", "music"])
+def test_stats_runs(tmp_path, records):
+    """Also with too little listening for some of the charts."""
+    path = project(tmp_path, records) / "notebooks" / "stats.ipynb"
+    write_export(tmp_path / "data" / HISTORY_DIR.name, {"Streaming_History_Audio_2024.json": records})
+    run_notebook(path, code_cells(json.loads(path.read_text(encoding="utf-8"))))
