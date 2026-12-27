@@ -46,6 +46,7 @@ def two_tastes():
     ]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("records, expected", [(podcasts(), "has no music"), (two_tastes(), "music-history.html")])
 def test_getting_started_runs(tmp_path, records, expected):
     """In a copy of the project with a made-up export, without network. Creating playlists is left out."""

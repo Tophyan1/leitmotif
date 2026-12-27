@@ -21,6 +21,7 @@ The owner is the main user; friends may later clone it and run it with their own
   the stubs can't know their columns.
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started notebook without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
+  `-m "not slow"` skips the notebook runs.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 

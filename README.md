@@ -117,6 +117,7 @@ One-off checks that aren't part of the package:
 
 ```sh
 uv run pytest         # add --cov for coverage; CI needs at least 90 %
+uv run pytest -m "not slow"   # without running the notebook
 uv run mypy           # type checks
 uv run ruff check     # lint
 ```

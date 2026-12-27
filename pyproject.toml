@@ -63,6 +63,7 @@ ignore_missing_imports = true
 [tool.pytest]
 testpaths = ["tests"]
 strict = true  # unknown options and markers are errors, and so is an "expected failure" that passes
+markers = ["slow: takes several seconds; skip with -m 'not slow'"]
 filterwarnings = ["error"]  # e.g. a pandas deprecation: fix it before it breaks
 
 [tool.coverage.run]
