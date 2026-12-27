@@ -9,7 +9,7 @@ from leitmotif.export import read_history_files
 from leitmotif.songs import merge_releases, playable_releases, same_songs
 
 from .conftest import play, write_export
-from .test_playlists import FakeCatalogue
+from .fakes import FakeCatalogue
 
 
 def songs(*tracks, versions=False):
@@ -104,40 +104,6 @@ def test_merged_plays_get_the_most_played_name_and_rank_higher(history):
     assert merged.groupby("spotify_track_uri").size().to_dict() == {"spotify:track:b": 8, "spotify:track:long": 10}
     ranking = era_ranking(history, Era("January", "2024-01-01", "2024-02-01"), ranking="streams")
     assert ranking["master_metadata_track_name"].tolist() == ["Tune - Extended Mix", "B"]
-
-
-def test_an_era_shows_the_version_played_most_in_it(tmp_path):
-    def named(track, title, month, count):
-        return [
-            play(f"2024-{month:02d}-{day:02d}T10:00:00Z", track) | {"master_metadata_track_name": title}
-            for day in range(1, count + 1)
-        ]
-
-    records = [*named("short", "Tune", 1, 5), *named("long", "Tune - Extended Mix", 1, 3)]
-    write_export(tmp_path, {"h.json": [*records, *named("long", "Tune - Extended Mix", 2, 9)]})
-    history = read_history_files([tmp_path / "h.json"])
-    january = era_ranking(history, Era("January", "2024-01-01", "2024-02-01"))
-    assert january[["spotify_track_uri", "name", "streams"]].values.tolist() == [["spotify:track:short", "Tune", 8]]
-    february = era_ranking(history, Era("February", "2024-02-01", "2024-03-01"))
-    assert february["name"].tolist() == ["Tune - Extended Mix"]
-
-
-def test_most_played_songs_of_an_era_always_stay(tmp_path):
-    def daily(track, month, count):
-        return [
-            play(f"2024-{month:02d}-{day:02d}T{hour:02d}:00:00Z", track)
-            for day in range(1, 29)
-            for hour in range(count)
-        ]
-
-    favourite = [r for month in range(1, 7) for r in daily("favourite", month, 3)]
-    specials = [r for name in "abcd" for r in daily(f"special-{name}", 3, 2)]
-    write_export(tmp_path, {"h.json": [*favourite, *specials]})
-    history = read_history_files([tmp_path / "h.json"])
-    march = Era("March", "2024-03-01", "2024-04-01")
-    assert "Song favourite" not in era_ranking(history, march, limit=4, keep_share=0)["name"].tolist()
-    kept = era_ranking(history, march, limit=4, keep_share=0.25)["name"].tolist()
-    assert len(kept) == 4 and kept[-1] == "Song favourite"  # still in order of score
 
 
 def test_lengths_come_from_the_metadata_cache(history, tmp_path):

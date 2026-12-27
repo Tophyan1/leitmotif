@@ -1,8 +1,11 @@
 import json
 
+import pandas as pd
 import pytest
 
-from leitmotif.export import read_history_files
+from leitmotif.detection.runs import DetectionParams
+from leitmotif.eras import Era
+from leitmotif.export import load_history, read_history_files
 
 
 def play(ts, track=None, ms=200_000, skipped=False, reason_end="trackdone", episode=None, artist="Artist A"):
@@ -47,6 +50,40 @@ def write_export(folder, files):
     for name, records in files.items():
         (folder / name).write_text(json.dumps(records), encoding="utf-8")
     return folder
+
+
+WINTER_SPRING_GAP = [
+    Era("Winter", "2024-01-01", "2024-02-01"),
+    Era("Spring", "2024-03-01", "2024-04-01"),
+    Era("Gap", "2024-04-01", "2024-05-01", kind="quiet"),
+]
+SMALL = DetectionParams(bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, by="artist", weighted=False)
+
+
+def plays(track, month, count, artist=None, year=2024):
+    """`count` plays of `track`, one per day from the 1st of the month."""
+    return [play(f"{year}-{month:02}-{day:02}T10:00:00Z", track, artist=artist or track) for day in range(1, count + 1)]
+
+
+def history_from(tmp_path, records):
+    folder = write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records})
+    return read_history_files(sorted(folder.glob("*.json")))
+
+
+def names(ranking):
+    return [uri.removeprefix("spotify:track:") for uri in ranking["spotify_track_uri"]]
+
+
+def taste_history(tmp_path, silent_weeks=6):
+    """8 weeks of artist A, `silent_weeks` without listening, 8 weeks of artist B; 3 plays a week."""
+    first = pd.date_range("2024-01-01", periods=8, freq="7D")
+    second = pd.date_range(first[-1] + pd.Timedelta(weeks=1 + silent_weeks), periods=8, freq="7D")
+    records = [
+        play(f"{week:%Y-%m-%d}T10:00:00Z", f"t{i}", artist="A" if i < 8 else "B")
+        for i, week in enumerate([*first, *second])
+        for _ in range(3)
+    ]
+    return load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
 
 
 @pytest.fixture(autouse=True)

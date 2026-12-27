@@ -1,32 +1,11 @@
 import datetime as dt
 import tomllib
 
-import pandas as pd
-import pytest
-
 from leitmotif import tomlio
 from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
 from leitmotif.detection.runs import DetectionParams, compare_runs, list_runs, load_run, run_detection
-from leitmotif.eras import Era, load_eras, music_eras_only, save_eras
 
-from .conftest import play, write_export
-
-
-def taste_history(tmp_path, silent_weeks=6):
-    """8 weeks of artist A, `silent_weeks` without listening, 8 weeks of artist B; 3 plays a week."""
-    from leitmotif.export import load_history
-
-    first = pd.date_range("2024-01-01", periods=8, freq="7D")
-    second = pd.date_range(first[-1] + pd.Timedelta(weeks=1 + silent_weeks), periods=8, freq="7D")
-    records = [
-        play(f"{week:%Y-%m-%d}T10:00:00Z", f"t{i}", artist="A" if i < 8 else "B")
-        for i, week in enumerate([*first, *second])
-        for _ in range(3)
-    ]
-    return load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
-
-
-SMALL = DetectionParams(bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, by="artist", weighted=False)
+from .conftest import SMALL, taste_history
 
 
 def test_toml_roundtrip():
@@ -36,18 +15,6 @@ def test_toml_roundtrip():
         "row": [{"name": "one"}, {"name": "two"}],
     }
     assert tomllib.loads(tomlio.dumps(data)) == data
-
-
-def test_era_kind_is_validated():
-    with pytest.raises(ValueError):
-        Era("x", "2024-01-01", "2024-02-01", kind="party")
-
-
-def test_save_and_load_eras_keep_kind(tmp_path):
-    eras = [Era("a", "2024-01-01", "2024-02-01"), Era("gap", "2024-02-01", "2024-03-01", kind="transition")]
-    save_eras(eras, tmp_path / "eras.toml", header="test")
-    assert load_eras(tmp_path / "eras.toml") == eras
-    assert music_eras_only(eras) == eras[:1]
 
 
 def test_coherent_eras_with_gaps_marks_quiet_and_transition(tmp_path):

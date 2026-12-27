@@ -4,7 +4,7 @@ from leitmotif.detection.runs import Run, list_runs
 from leitmotif.detection.sweep import finalists, run_metrics, sweep, visibly_different
 from leitmotif.eras import Era
 
-from .test_runs import SMALL, taste_history
+from .conftest import SMALL, taste_history
 
 
 def test_run_metrics_on_two_clean_tastes(tmp_path):

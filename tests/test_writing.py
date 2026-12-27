@@ -2,82 +2,12 @@ import pandas as pd
 import pytest
 
 from leitmotif.client import RateLimited
-from leitmotif.era_ranking import era_top_tracks
 from leitmotif.eras import Era, load_eras, save_eras
 from leitmotif.playlists.writing import create_era_playlists, create_playlist, playlist_diff, update_playlist
 
-
-class FakeCatalogue:
-    """Spotify's track lookup: everything is playable except `unavailable`."""
-
-    unavailable = ()
-
-    def tracks(self, uris, market=None):
-        assert market == "from_token" and len(uris) <= 50
-        return {"tracks": [{"uri": uri, "is_playable": uri not in self.unavailable} for uri in uris]}
-
-
-class FakeSpotify(FakeCatalogue):
-    """Like Spotify, creates every playlist public whatever is asked."""
-
-    def __init__(self, ignore_private=False):
-        self.added = []
-        self.created = []
-        self.public = {}
-        self.ignore_private = ignore_private
-
-    def current_user_playlist_create(self, name, public, description):
-        self.created.append((name, description))
-        self.public[name] = True
-        return {"id": name, "external_urls": {"spotify": f"https://open.spotify.com/playlist/{name}"}}
-
-    def playlist_change_details(self, playlist_id, public=None):
-        if public is not None and not self.ignore_private:
-            self.public[playlist_id] = public
-
-    def playlist(self, playlist_id, fields=None):
-        return {"public": self.public[playlist_id]}
-
-    def current_user_unfollow_playlist(self, playlist_id):
-        del self.public[playlist_id]
-
-    def playlist_add_items(self, playlist_id, uris):
-        self.added.append(list(uris))
-
+from .fakes import FakePlaylistItems, FakeSpotify
 
 ERAS = [Era("January", "2024-01-01", "2024-02-01"), Era("February", "2024-02-01", "2024-03-01")]
-
-
-def test_load_eras_accepts_dates_strings_and_comments(tmp_path):
-    path = tmp_path / "eras.toml"
-    path.write_text(
-        """
-[[era]]
-name = "x"  # a comment on the name
-start = 2024-01-01
-end = "2024-02-01"  # a comment on the end date
-""",
-        encoding="utf-8",
-    )
-    assert load_eras(path) == [Era("x", "2024-01-01", "2024-02-01")]
-
-
-def test_example_eras_file_is_valid():
-    from leitmotif.paths import REPO_ROOT
-
-    assert load_eras(REPO_ROOT / "eras.example.toml")
-
-
-@pytest.mark.parametrize("ranking", ["streams", "score"])
-def test_boundary_day_belongs_to_one_era_only(history, ranking):
-    previews = era_top_tracks(history, ERAS, ranking=ranking)
-    assert set(previews["January"]["spotify_track_uri"]) == {"spotify:track:a", "spotify:track:b"}
-    assert previews["February"]["spotify_track_uri"].tolist() == ["spotify:track:c"]
-
-
-def test_unknown_ranking_raises(history):
-    with pytest.raises(ValueError):
-        era_top_tracks(history, ERAS, ranking="popularity")
 
 
 def test_dry_run_creates_nothing():
@@ -150,30 +80,6 @@ def test_era_description_is_used_and_saved(history, tmp_path):
     assert sp.created[1][1].startswith("Start date: 2024-02-01")
     save_eras(eras, tmp_path / "eras.toml")
     assert load_eras(tmp_path / "eras.toml") == eras
-
-
-class FakePlaylistItems(FakeCatalogue):
-    """A Spotify playlist with tracks, served in pages of 2 like the API's paging."""
-
-    def __init__(self, uris):
-        self.uris = list(uris)
-        self.calls = []
-
-    def playlist_items(self, playlist_id, fields=None, additional_types=None, offset=0):
-        items = [{"item": {"uri": uri, "type": "track"}} for uri in self.uris[offset : offset + 2]]
-        more = offset + 2 < len(self.uris)
-        return {"items": items, "next": offset + 2 if more else None}
-
-    def next(self, page):
-        return self.playlist_items(None, offset=page["next"])
-
-    def playlist_replace_items(self, playlist_id, uris):
-        self.calls.append(("replace", len(uris)))
-        self.uris = list(uris)
-
-    def playlist_add_items(self, playlist_id, uris):
-        self.calls.append(("add", len(uris)))
-        self.uris += list(uris)
 
 
 def test_playlist_diff():
