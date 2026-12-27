@@ -32,6 +32,8 @@ def weekly_profiles(
         .dropna(subset=["item"])
         .pivot_table(index="week", columns="item", values="weight", aggfunc="sum", fill_value=0.0)
     )
+    if profiles.empty:
+        return profiles.set_axis(pd.DatetimeIndex([], name="week"))
     all_weeks = pd.date_range(profiles.index.min(), profiles.index.max(), freq="7D")
     return profiles.reindex(all_weeks, fill_value=0.0).rename_axis("week")
 
@@ -71,6 +73,8 @@ def coherent_eras(
     With `include_gaps`, the periods between (and around) eras are returned too: kind "quiet" when most of their
     weeks have too little listening, "transition" otherwise.
     """
+    if profiles.empty:
+        return []
     similarity, usable = similarity_matrix(profiles, smooth_weeks, min_plays)
     gain = similarity - bar
     np.fill_diagonal(gain, 0.0)

@@ -84,9 +84,9 @@ def run_detection(
         include_gaps=True,
     )
     music = tracks_only(history)
+    dates = {"first_play": music["ts"].min().date(), "last_play": music["ts"].max().date()} if len(music) else {}
     data = {
-        "first_play": music["ts"].min().date(),
-        "last_play": music["ts"].max().date(),
+        **dates,
         "music_plays": len(music),
         "weights": _weights_hash(music, weights if params.weighted else None),
     }

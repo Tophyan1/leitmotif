@@ -30,7 +30,7 @@ def plays_by_hour(
         row, index = local.dt.day_of_week.map(dict(enumerate(WEEKDAYS))), WEEKDAYS
     elif rows == "year":
         row = local.dt.year
-        index = range(row.min(), row.max() + 1)
+        index = range(row.min(), row.max() + 1) if len(row) else range(0)
     else:
         raise ValueError(f"rows must be 'weekday' or 'year', not {rows!r}")
     table = _amounts(music, by).groupby([row, local.dt.hour]).sum().unstack(fill_value=0)

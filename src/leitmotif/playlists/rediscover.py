@@ -50,8 +50,8 @@ def rediscover_ranking(
     recent = weight[is_recent].groupby(music.loc[is_recent, "spotify_track_uri"]).sum()
     last_played = music.groupby("spotify_track_uri")["ts"].max()
     best = best.assign(
-        recent=best["spotify_track_uri"].map(recent).astype("float").fillna(0.0),
-        last_played=best["spotify_track_uri"].map(last_played),
+        recent=recent.reindex(best["spotify_track_uri"], fill_value=0.0).to_numpy(),
+        last_played=last_played.reindex(best["spotify_track_uri"]).array,
     )
     best["recent_share"] = best["recent"] / best["weighted"]  # NaN (never faded) when the era's plays all weigh 0
 
