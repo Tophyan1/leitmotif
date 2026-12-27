@@ -1,0 +1,132 @@
+"""Building registered playlists: creating one of a kind, and rebuilding them in place from the current data.
+
+A new kind of playlist gets its builder in `playlist_tracks_for`. Which playlists there are: see `registry`.
+"""
+
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+
+import pandas as pd
+import spotipy
+
+from leitmotif.era_ranking import era_ranking
+from leitmotif.eras import load_eras
+from leitmotif.playlists.evergreens import evergreen_ranking
+from leitmotif.playlists.long_obsessions import long_obsessions
+from leitmotif.playlists.rediscover import rediscover_ranking
+from leitmotif.playlists.registry import (
+    REGISTRY_FILE,
+    RegisteredPlaylist,
+    current_entry,
+    current_era,
+    find_registered,
+    load_registry,
+    register,
+    save_registry,
+)
+from leitmotif.playlists.releases import playable_releases
+from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
+from leitmotif.playlists.writing import PlaylistDiff, create_playlist, update_playlist
+from leitmotif.scoring import listening_weights
+from leitmotif.songs import merge_releases
+
+
+def playlist_tracks_for(
+    entry: RegisteredPlaylist,
+    history: pd.DataFrame,
+    weights: pd.Series | None = None,
+    merged: pd.DataFrame | None = None,
+) -> list[str]:
+    """The tracks a registered playlist should have now, built the way its `kind` says. `merged` is only used for eras
+    (see `era_ranking.era_ranking`)."""
+    if entry.kind == "seasonal":
+        if entry.source not in SEASONS:
+            raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
+        return seasonal_ranking(history, SEASONS[entry.source], weights)["spotify_track_uri"].tolist()
+    if entry.kind == "obsessions":
+        return long_obsessions(history, weights)["spotify_track_uri"].tolist()
+    if entry.kind == "rediscover":
+        return rediscover_ranking(history, load_eras(entry.eras_file), weights)["spotify_track_uri"].tolist()
+    if entry.kind == "evergreens":
+        return evergreen_ranking(history, load_eras(entry.eras_file), weights)["spotify_track_uri"].tolist()
+    if entry.kind == "era":
+        era = current_era(entry)
+        return era_ranking(history, era, 100, "score", weights, merged=merged)["spotify_track_uri"].tolist()
+    raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
+
+
+def create_registered_playlist(
+    sp: spotipy.Spotify,
+    history: pd.DataFrame,
+    name: str,
+    kind: str,
+    source: str = "",
+    description: str = "",
+    weights: pd.Series | None = None,
+    path: Path = REGISTRY_FILE,
+    dry_run: bool = True,
+    require_private: bool = True,
+) -> str | None:
+    """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
+
+    Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
+    (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
+    Returns the playlist URL.
+    """
+    entries = load_registry(path)
+    if registered := find_registered(entries, kind, source):
+        raise ValueError(f"Already registered as {registered.name!r} ({registered.id}); use refresh_playlists")
+    if weights is None:
+        weights = listening_weights(sp, history)
+    entry = current_entry(RegisteredPlaylist(name, "", kind, source))
+    uris = playlist_tracks_for(entry, history, weights)
+    uris = playable_releases(sp, uris, history)
+    url = create_playlist(sp, uris, name, description, dry_run=dry_run, require_private=require_private)
+    if url is not None:
+        playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
+        save_registry(register(entries, replace(entry, id=playlist_id)), path)
+    return url
+
+
+def refresh_playlists(
+    sp: spotipy.Spotify,
+    history: pd.DataFrame,
+    names: list[str] | None = None,
+    weights: pd.Series | None = None,
+    path: Path = REGISTRY_FILE,
+    dry_run: bool = True,
+) -> dict[str, PlaylistDiff]:
+    """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
+
+    Returns playlist name -> `writing.PlaylistDiff`; playlists with the same name have their id added to it.
+    With `dry_run` (the default) nothing changes on Spotify. All track lists are built before the first playlist is
+    changed, so one that can't be built leaves every playlist alone.
+    Without `weights`, plays are weighted by `scoring.listening_weights`.
+
+    A playlist whose era was renamed keeps its own name. Unless it is a dry run, the registry takes over the era's
+    current name and dates.
+    """
+    registered = load_registry(path)
+    if names is not None and (missing := set(names) - {e.name for e in registered}):
+        raise KeyError(f"Not in the registry: {sorted(missing)}")
+    entries = [current_entry(e) for e in registered if names is None or e.name in names]
+    if weights is None and entries:
+        weights = listening_weights(sp, history)
+    merged = merge_releases(history) if any(e.kind == "era" for e in entries) else None
+    rebuilt = []
+    for e in entries:
+        uris = playable_releases(sp, playlist_tracks_for(e, history, weights, merged), history)
+        if not uris:
+            raise ValueError(f"No tracks for playlist {e.name!r}")
+        rebuilt.append((e, uris))
+    if not dry_run:
+        current = {e.id: e for e in entries}
+        updated = [current.get(e.id, e) for e in registered]
+        if updated != registered:
+            save_registry(updated, path)
+    uses = Counter(e.name for e in entries)
+    return {
+        e.name if uses[e.name] == 1 else f"{e.name} ({e.id})": update_playlist(sp, e.id, uris, dry_run=dry_run)
+        for e, uris in rebuilt
+    }

@@ -29,6 +29,7 @@ The owner is the main user; friends may later clone it and run it with their own
   column (track / episode / audiobook / unknown); offline plays logged when the phone came back online get their real
   end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
   end excluded).
+- `export.py` also has the names shared by every module: `TITLE`, `ARTIST` (columns) and `MS_PER_HOUR`.
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
@@ -48,7 +49,7 @@ The owner is the main user; friends may later clone it and run it with their own
   without them, raises if they don't cover the plays), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
 - `eras.py`: `Era` (`start` and `end` are `datetime.date`; optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
-  `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`.
+  `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`, `closest_era`.
 - `era_ranking.py`: `era_ranking` / `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played
   of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
 - `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
@@ -74,22 +75,26 @@ The owner is the main user; friends may later clone it and run it with their own
 - `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached when `RateLimited`), `keep_eras` (never
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
+- `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
-`playlists/`: a new playlist kind goes here, with its builder in `registry.playlist_tracks_for`.
+`playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 
 - `writing.py`: `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
+- `reading.py`: `own_playlists`, `playlist_items`, `playlist_track_uris`: what is on Spotify now.
 - `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
   same song before a playlist is written.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
-  an era renamed in its file is found by the dates kept in the registry (`current_entry`, `find_registered`);
-  `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs;
+  an era renamed in its file is found by the dates kept in the registry (`current_era`, `find_registered`).
+- `refresh.py`: `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered playlists and returns
+  their diffs;
   `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal",
   "obsessions") and registers it (dry run by default).
+- `selection.py`: `best_songs`: the end of every ranking (limit per artist, then length).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
   (ADR 0005).

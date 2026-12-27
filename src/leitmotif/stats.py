@@ -4,14 +4,13 @@ from typing import Literal
 
 import pandas as pd
 
-from leitmotif.export import tracks_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, tracks_only
 from leitmotif.metadata import Artist, Track, artists_frame, tracks_frame
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
 By = Literal["streams", "time"]
-TRACK_KEYS = ["spotify_track_uri", "master_metadata_track_name", "master_metadata_album_artist_name"]
-ARTIST_KEY = "master_metadata_album_artist_name"
+TRACK_KEYS = ["spotify_track_uri", TITLE, ARTIST]
 
 
 def plays(history: pd.DataFrame, min_ms_played: int = 0, exclude_skipped: bool = False) -> pd.DataFrame:
@@ -31,7 +30,7 @@ def top_tracks(history: pd.DataFrame, by: By = "streams", limit: int | None = 25
 
 def top_artists(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
     """Artists ranked by stream count or by total time played."""
-    return _ranked(history, [ARTIST_KEY], by, limit)
+    return _ranked(history, [ARTIST], by, limit)
 
 
 def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
@@ -63,7 +62,7 @@ def listening_over_time(history: pd.DataFrame, freq: str = "W") -> pd.DataFrame:
     return (
         music.resample(freq)
         .agg(streams=("ms_played", "size"), hours=("ms_played", "sum"))
-        .assign(hours=lambda x: x["hours"] / 3_600_000)
+        .assign(hours=lambda x: x["hours"] / MS_PER_HOUR)
     )
 
 
@@ -95,7 +94,7 @@ def _ranked(history: pd.DataFrame, keys: list[str], by: By, limit: int | None, m
     ranked = (
         data.groupby(keys, observed=True)
         .agg(streams=("ms_played", "size"), ms_played=("ms_played", "sum"))
-        .assign(hours=lambda x: x["ms_played"] / 3_600_000)
+        .assign(hours=lambda x: x["ms_played"] / MS_PER_HOUR)
         .sort_values(["streams", "ms_played"] if by == "streams" else ["ms_played", "streams"], ascending=False)
         .reset_index()
     )

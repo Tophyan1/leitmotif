@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import random
 import uuid
+from html import escape
 from pathlib import Path
 from typing import Any, Literal, TypedDict, get_args
 
@@ -19,8 +20,10 @@ import pandas as pd
 
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era, music_eras_only
-from leitmotif.export import filter_by_date
+from leitmotif.export import ARTIST, filter_by_date
+from leitmotif.files import write_text
 from leitmotif.paths import DATA_DIR
+from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases
 from leitmotif.stats import plays, top_artists
 
@@ -152,11 +155,7 @@ class ABTest:
         return widgets.VBox([output, widgets.HBox(buttons)])
 
     def _write(self, trials: list[Trial]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.writelines(json.dumps(t, ensure_ascii=False) + "\n" for t in trials)
-        tmp.replace(self.path)
+        write_text(self.path, "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in trials))
 
 
 def describe_ranking(ranking: pd.DataFrame, n: int = 25) -> list[str]:
@@ -171,8 +170,8 @@ def describe_eras(
     lines = []
     merged = merge_releases(history)
     for era in music_eras_only(eras):
-        part = plays(filter_by_date(history, era.start, era.end), min_ms_played=30_000)
-        names = top_artists(part, limit=artists)["master_metadata_album_artist_name"].tolist()
+        part = plays(filter_by_date(history, era.start, era.end), min_ms_played=FULL_LISTEN_MS)
+        names = top_artists(part, limit=artists)[ARTIST].tolist()
         top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0, merged=merged)["name"].tolist()
         lines.append(f"{era.start} to {era.end} ({era.days // 7} w): {', '.join(names)} | {'; '.join(top)}")
     return lines
@@ -180,14 +179,10 @@ def describe_eras(
 
 def _render(trial: Trial, number: int, total: int) -> str:
     def column(side: Side, lines: list[str]) -> str:
-        items = "".join(f"<li>{_escape(line)}</li>" for line in lines)
+        items = "".join(f"<li>{escape(line)}</li>" for line in lines)
         return f"<div style='flex:1;min-width:0'><h3>{side}</h3><ol>{items}</ol></div>"
 
     return (
-        f"<p><b>Trial {number} of {total}</b>: {_escape(trial['context'])}. {_escape(trial['question'])}</p>"
+        f"<p><b>Trial {number} of {total}</b>: {escape(trial['context'])}. {escape(trial['question'])}</p>"
         f"<div style='display:flex;gap:2em'>{column('A', trial['items_A'])}{column('B', trial['items_B'])}</div>"
     )
-
-
-def _escape(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

@@ -4,14 +4,13 @@ import pytest
 
 from leitmotif.eras import save_eras
 from leitmotif.paths import DATA_DIR
+from leitmotif.playlists.reading import own_playlists
+from leitmotif.playlists.refresh import create_registered_playlist, refresh_playlists
 from leitmotif.playlists.registry import (
     RegisteredPlaylist,
-    create_registered_playlist,
     era_source,
     find_registered,
     load_registry,
-    own_playlists,
-    refresh_playlists,
     register,
     register_era_playlists,
     save_registry,

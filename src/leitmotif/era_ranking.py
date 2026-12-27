@@ -5,7 +5,7 @@ from typing import Literal
 import pandas as pd
 
 from leitmotif.eras import Era
-from leitmotif.export import filter_by_date, tracks_only
+from leitmotif.export import ARTIST, TITLE, filter_by_date, tracks_only
 from leitmotif.scoring import era_scores
 from leitmotif.songs import merge_releases
 from leitmotif.stats import top_tracks
@@ -56,8 +56,8 @@ def _as_played(songs: pd.DataFrame, history: pd.DataFrame, merged: pd.DataFrame,
     played = pd.DataFrame(
         {
             "track": played["spotify_track_uri"].astype("object"),
-            "name": played["master_metadata_track_name"],
-            "artist": played["master_metadata_album_artist_name"],
+            "name": played[TITLE],
+            "artist": played[ARTIST],
             "song": merged.loc[played.index, "spotify_track_uri"].astype("object"),
         }
     )

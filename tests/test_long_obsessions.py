@@ -1,5 +1,6 @@
 from leitmotif.playlists.long_obsessions import long_obsessions
-from leitmotif.playlists.registry import create_registered_playlist, load_registry, refresh_playlists
+from leitmotif.playlists.refresh import create_registered_playlist, refresh_playlists
+from leitmotif.playlists.registry import load_registry
 
 from .conftest import history_from, names, plays
 from .fakes import FakePlaylistItems, FakeSpotify

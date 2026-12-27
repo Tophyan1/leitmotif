@@ -11,14 +11,19 @@ from leitmotif.paths import HISTORY_DIR
 
 Date = str | dt.date  # a string can also have a time
 
+# The export's columns that say what was played, besides `spotify_track_uri`
+TITLE = "master_metadata_track_name"
+ARTIST = "master_metadata_album_artist_name"
+MS_PER_HOUR = 3_600_000
+
 COLUMN_TYPES = {
     "ts": "string",
     "platform": "string",
     "ms_played": "int64",
     "conn_country": "string",
     "ip_addr": "string",
-    "master_metadata_track_name": "string",
-    "master_metadata_album_artist_name": "string",
+    TITLE: "string",
+    ARTIST: "string",
     "master_metadata_album_album_name": "string",
     "spotify_track_uri": "string",
     "episode_name": "string",

@@ -7,6 +7,7 @@ in its best era (the one where it scores highest, see `scoring.era_scores`). A f
 import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
+from leitmotif.playlists.selection import best_songs
 from leitmotif.scoring import era_scores, weights_for
 from leitmotif.songs import merge_releases
 
@@ -55,8 +56,5 @@ def rediscover_ranking(
     best["recent_share"] = best["recent"] / best["weighted"]  # NaN (never faded) when the era's plays all weigh 0
 
     faded = best[(best["recent_share"] <= max_recent_share) & (best["score"] >= min_score)]
-    if max_per_artist is not None:
-        faded = faded[faded.groupby("artist", observed=True).cumcount() < max_per_artist]
     columns = ["spotify_track_uri", "name", "artist", "era", "score", "weighted", "recent", "recent_share"]
-    faded = faded[[*columns, "last_played"]].reset_index(drop=True)
-    return faded if limit is None else faded.head(limit)
+    return best_songs(faded[[*columns, "last_played"]], max_per_artist, limit)

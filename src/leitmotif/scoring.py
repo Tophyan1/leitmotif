@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import spotipy
 
-from leitmotif.export import Date, filter_by_date, tracks_only
+from leitmotif.export import ARTIST, TITLE, Date, filter_by_date, tracks_only
 from leitmotif.metadata import get_tracks, tracks_frame
 
 FULL_LISTEN_MS = 30_000  # used as completion when a track's duration is unknown: Spotify's stream threshold
@@ -115,8 +115,8 @@ def era_scores(
     keys = ["spotify_track_uri"]
     overall = music.groupby(keys, observed=True)["weight"].sum()
     era_tracks = in_era.groupby(keys, observed=True).agg(
-        name=("master_metadata_track_name", "first"),
-        artist=("master_metadata_album_artist_name", "first"),
+        name=(TITLE, "first"),
+        artist=(ARTIST, "first"),
         streams=("ts", "size"),
         weighted=("weight", "sum"),
     )

@@ -8,8 +8,10 @@ from typing import TypedDict, Unpack
 import pandas as pd
 import spotipy
 
+from leitmotif.export import ARTIST, TITLE
 from leitmotif.metadata import get_tracks, tracks_frame
-from leitmotif.playlists.registry import load_registry, own_playlists
+from leitmotif.playlists.reading import own_playlists, playlist_items
+from leitmotif.playlists.registry import load_registry
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases, same_songs, song_titles
 
@@ -19,7 +21,6 @@ ISSUES = {
     "version": "Another version of a song in the list",
     "unavailable": "Can't be played in your country",
 }
-ITEM_COLUMNS = ["position", "spotify_track_uri", "name", "artist", "playable", "duration_ms", "isrc"]
 REPORT_COLUMNS = ["playlist", "generated", "issue", "position", "name", "artist", "detail", "spotify_track_uri"]
 
 
@@ -29,35 +30,6 @@ class SkipLimits(TypedDict, total=False):
     min_plays: int
     min_skipped: float
     min_ratio: float
-
-
-def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
-    """A playlist's tracks in order: `position` (from 1), `spotify_track_uri`, `name`, `artist` and `playable`, in the
-    country of the logged-in account. Episodes, local files and entries without a track are left out.
-
-    When Spotify plays another release instead of an unavailable one, the URI is still the one in the playlist.
-    """
-    rows, position = [], 0
-    page = sp.playlist_items(playlist_id, limit=50, market="from_token", additional_types=("track", "episode"))
-    while page:
-        for item in page["items"]:
-            position += 1
-            track = item.get("item")  # "track" is the deprecated name
-            if not track or track.get("type") != "track" or item.get("is_local"):
-                continue
-            rows.append(
-                {
-                    "position": position,
-                    "spotify_track_uri": (track.get("linked_from") or track)["uri"],
-                    "name": track["name"],
-                    "artist": track["artists"][0]["name"] if track["artists"] else "",
-                    "playable": track.get("is_playable") is not False,
-                    "duration_ms": track.get("duration_ms"),
-                    "isrc": (track.get("external_ids") or {}).get("isrc"),
-                }
-            )
-        page = sp.next(page) if page.get("next") else None
-    return pd.DataFrame(rows, columns=ITEM_COLUMNS)
 
 
 def song_skips(history: pd.DataFrame, durations: pd.Series | None = None) -> pd.DataFrame:
@@ -86,7 +58,7 @@ def playlist_issues(
     min_skipped: float = 0.5,
     min_ratio: float = 1.5,
 ) -> pd.DataFrame:
-    """The `ISSUES` of one playlist's `playlist_items`, with a `detail` to judge each by.
+    """The `ISSUES` of one playlist's `reading.playlist_items`, with a `detail` to judge each by.
 
     "skipped" needs at least `min_plays` plays, `min_skipped` of them skipped, and `min_ratio` times your usual share
     (see `song_skips`). "duplicate" (see `songs.same_songs`) and "version" (e.g. a remix) point to the first place the
@@ -138,7 +110,7 @@ def cleanup_report(
         playlists = {name: playlists[name] for name in names}
     durations = tracks_frame(get_tracks(sp, history["spotify_track_uri"].dropna()))
     skips = song_skips(history, durations.set_index("spotify_track_uri")["duration_ms"])
-    titles = history.dropna(subset=["master_metadata_track_name"]).drop_duplicates("spotify_track_uri")
+    titles = history.dropna(subset=[TITLE]).drop_duplicates("spotify_track_uri")
     titles = titles.set_index("spotify_track_uri")
     generated = {entry.id for entry in load_registry()}
 
@@ -147,8 +119,8 @@ def cleanup_report(
         for playlist_id in ids:
             items = playlist_items(sp, playlist_id)
             uris = items["spotify_track_uri"]  # Spotify blanks the names of tracks it has removed
-            for column, source in {"name": "track_name", "artist": "album_artist_name"}.items():
-                known = uris.map(titles[f"master_metadata_{source}"]).fillna("").astype("object")
+            for column, source in {"name": TITLE, "artist": ARTIST}.items():
+                known = uris.map(titles[source]).fillna("").astype("object")
                 items[column] = items[column].astype("object").where(items[column] != "", known)
             issues = playlist_issues(items, skips, **limits)
             parts.append(issues.assign(playlist=name, generated=playlist_id in generated))

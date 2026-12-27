@@ -3,7 +3,8 @@ import pytest
 
 from leitmotif.eras import save_eras
 from leitmotif.playlists.evergreens import evergreen_ranking
-from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
+from leitmotif.playlists.refresh import playlist_tracks_for
+from leitmotif.playlists.registry import RegisteredPlaylist
 
 from .conftest import WINTER_SPRING_GAP, era, history_from, names, play, plays
 

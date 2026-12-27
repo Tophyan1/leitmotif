@@ -13,9 +13,10 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.client import spotify_client
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, EraKind, load_eras, music_eras_only
-from leitmotif.export import filter_by_date, load_history, tracks_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, filter_by_date, load_history, tracks_only
 from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
 from leitmotif.scoring import listening_weights
@@ -24,7 +25,7 @@ from leitmotif.songs import merge_releases
 HISTORY_PAGE = DATA_DIR / "reports" / "music-history.html"
 MIN_GAP_DAYS = 14
 MIN_WEEKLY_PLAYS = 20  # fewer: too little listening to say much, as in era detection
-ARTIST = "master_metadata_album_artist_name"
+MIN_PLAYS = 20  # in a month to start the chart, or in a period to show it: fewer are only stray plays
 
 
 def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
@@ -37,7 +38,7 @@ def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
     for start, end in edges:
         weeks = (start - cursor).days / 7
         plays = int(((music["ts"] >= cursor) & (music["ts"] < start)).sum())
-        if weeks * 7 >= MIN_GAP_DAYS and plays >= MIN_WEEKLY_PLAYS:
+        if weeks * 7 >= MIN_GAP_DAYS and plays >= MIN_PLAYS:
             kind: EraKind = "transition" if plays / weeks >= MIN_WEEKLY_PLAYS else "quiet"
             found.append(Era(kind.capitalize(), cursor.date(), start.date(), kind))
         cursor = max(cursor, end)
@@ -57,12 +58,12 @@ def history_data(
     """
     music = tracks_only(history)
     merged = merge_releases(history)
-    hours = music["ms_played"] / 3_600_000
+    hours = music["ms_played"] / MS_PER_HOUR
     month = music["ts"].dt.strftime("%Y-%m")
     months = pd.DataFrame({"hours": hours.groupby(month).sum(), "plays": hours.groupby(month).size()})
     every = pd.period_range(months.index.min(), months.index.max(), freq="M").strftime("%Y-%m")
     months = months.reindex(every, fill_value=0)
-    busy = months.index[months["plays"] >= MIN_WEEKLY_PLAYS]
+    busy = months.index[months["plays"] >= MIN_PLAYS]
     return {
         "first": f"{music['ts'].min():%Y-%m-%d}",
         "last": f"{music['ts'].max():%Y-%m-%d}",
@@ -114,8 +115,8 @@ def _period(
     history: pd.DataFrame, merged: pd.DataFrame, era: Era, weights: pd.Series | None, songs: int, artists: int
 ) -> dict[str, Any]:
     music = filter_by_date(tracks_only(history), era.start, era.end)
-    hours = music["ms_played"].sum() / 3_600_000
-    by_artist = (music.groupby(ARTIST)["ms_played"].sum() / 3_600_000).sort_values(ascending=False).head(artists)
+    hours = music["ms_played"].sum() / MS_PER_HOUR
+    by_artist = (music.groupby(ARTIST)["ms_played"].sum() / MS_PER_HOUR).sort_values(ascending=False).head(artists)
     ranked = pd.DataFrame()
     if len(music):
         ranked = era_ranking(history, era, limit=songs, weights=weights, keep_share=0, merged=merged)
@@ -171,8 +172,6 @@ def saved_era_sets() -> dict[str, list[Era]]:
 
 
 def main() -> None:
-    from leitmotif.client import spotify_client
-
     era_sets = saved_era_sets()
     if not era_sets:
         raise SystemExit(f"No eras yet: add {ERAS_FILE} (see eras.example.toml) or detect them first")

@@ -15,7 +15,7 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.export import tracks_only
+from leitmotif.export import ARTIST, TITLE, tracks_only
 from leitmotif.metadata import cached_recordings
 
 MAX_LENGTH_DIFFERENCE = 15.0  # seconds
@@ -110,7 +110,7 @@ def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFram
     uris = music["spotify_track_uri"].astype("object")
     main = uris.map(same_songs(played_tracks(music), versions))
     merged = music.assign(spotify_track_uri=main.astype("string"))
-    for column in ["master_metadata_track_name", "master_metadata_album_artist_name"]:
+    for column in [TITLE, ARTIST]:
         merged[column] = main.map(music[column].groupby(uris).first()).astype("string")
     return merged
 
@@ -118,8 +118,8 @@ def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFram
 def played_tracks(music: pd.DataFrame) -> pd.DataFrame:
     """Title, artist, plays, and the cached length and ISRC of each track in `music`: the input of `same_songs`."""
     tracks = music.groupby(music["spotify_track_uri"].astype("object")).agg(
-        name=("master_metadata_track_name", "first"),
-        artist=("master_metadata_album_artist_name", "first"),
+        name=(TITLE, "first"),
+        artist=(ARTIST, "first"),
         plays=("ts", "size"),
     )
     return tracks.join(cached_recordings())
