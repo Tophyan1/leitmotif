@@ -32,6 +32,10 @@ profiles, bar 0.5, at least 12 weeks per era, 8-week smoothing and at least 20 w
   alike than track weeks.
 - The evidence is a few single comparisons. That is acceptable while detected eras are only saved and not used for
   playlists; before they drive playlists, a re-check is worth doing.
+- Re-check on 2026-12-27, now that detected eras drive playlists: the defaults still give the same eras.
+  In repeats on a random part of the plays, nearly all were found again nearly every time; the shortest was the least
+  certain. The bar and the smoothing decide how finely it splits. So the eras don't hang on single plays, but how many is right stays a matter of taste: the re-check added no
+  new blind comparisons.
 - The proxy metrics did not predict the blind choices, so future detection changes are judged by blind A/B, with
   the proxies used only to screen.
 
