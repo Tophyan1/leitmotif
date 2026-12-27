@@ -11,10 +11,10 @@ import numpy as np
 import pandas as pd
 
 from leitmotif.eras import Era, EraKind
-from leitmotif.export import tracks_only
+from leitmotif.export import ARTIST, tracks_only
 from leitmotif.scoring import weights_for
 
-ITEM_COLUMNS = {"artist": "master_metadata_album_artist_name", "track": "spotify_track_uri"}
+ITEM_COLUMNS = {"artist": ARTIST, "track": "spotify_track_uri"}
 
 
 def weekly_profiles(

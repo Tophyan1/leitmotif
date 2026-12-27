@@ -4,7 +4,7 @@ from typing import Literal
 
 import pandas as pd
 
-from leitmotif.export import tracks_only
+from leitmotif.export import MS_PER_HOUR, tracks_only
 from leitmotif.localtime import local_times, play_starts
 from leitmotif.skips import early_skips
 from leitmotif.stats import By
@@ -82,7 +82,7 @@ def _shares(music: pd.DataFrame, label: pd.Series, order: list[str], freq: str, 
 def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
     if by not in ("streams", "time"):
         raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
-    return music["ms_played"] / 3_600_000 if by == "time" else pd.Series(1, index=music.index)
+    return music["ms_played"] / MS_PER_HOUR if by == "time" else pd.Series(1, index=music.index)
 
 
 def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:

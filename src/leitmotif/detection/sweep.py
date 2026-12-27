@@ -111,8 +111,12 @@ def visibly_different(a: Run, b: Run, threshold: float = 0.9) -> bool:
     ours, theirs = music_eras_only(a.eras), music_eras_only(b.eras)
     if not ours or not theirs:
         return bool(ours or theirs)
-    best = [max(era_overlap(e, other) for other in theirs) for e in ours]
-    return float(np.mean(best)) < threshold
+    return _mean_best_overlap(ours, theirs) < threshold
+
+
+def _mean_best_overlap(eras: list[Era], others: list[Era]) -> float:
+    """How well `eras` are found again in `others`: the mean of each one's largest overlap."""
+    return float(np.mean([max((era_overlap(e, other) for other in others), default=0.0) for e in eras]))
 
 
 def _stability(
@@ -131,7 +135,4 @@ def _stability(
     settled = [e for e in eras if pd.Timestamp(e.end) <= cutoff - pd.Timedelta(weeks=params.min_weeks)]
     if not settled:
         return 1.0
-    return float(np.mean([max((era_overlap(e, other) for other in again), default=0.0) for e in settled]))
-
-
-__all__ = ["finalists", "run_metrics", "sweep", "visibly_different"]
+    return _mean_best_overlap(settled, again)

@@ -38,7 +38,7 @@ def heatmap(table: pd.DataFrame, value: str = "{:.0f} plays", width: int = 900) 
         parts.append(f'<rect x="{left + 34 + i * 20}" y="{bottom + 35}" width="18" height="14" rx="3" fill="{shade}"/>')
     most = f"More (darkest: up to {value.format(highest)})"
     parts.append(svg_text(left + 40 + len(RAMP) * 20, bottom + 46, most, MUTED, "start"))
-    return _svg(parts, width, bottom + 62, "Listening per hour of the day")
+    return svg(parts, width, bottom + 62, "Listening per hour of the day")
 
 
 def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) -> str:
@@ -57,7 +57,7 @@ def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) ->
                     f"<title>{escape(f'{_period_name(shares, period)}\n{name}: {share:.0%}')}</title></rect>"
                 )
             below += share
-    return _svg(parts, width, height, "Shares per period: " + ", ".join(shares.columns))
+    return svg(parts, width, height, "Shares per period: " + ", ".join(shares.columns))
 
 
 def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> str:
@@ -82,7 +82,7 @@ def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> st
                 f'<g><title>{tooltip}</title><circle {at} r="9" fill="transparent"/>'
                 f'<circle {at} r="4" fill="{color}" stroke="{SURFACE}" stroke-width="1.5"/></g>'
             )
-    return _svg(parts, width, height, "Rates per period: " + ", ".join(shares.columns))
+    return svg(parts, width, height, "Rates per period: " + ", ".join(shares.columns))
 
 
 def svg_text(x: float, y: float, text: str, color: str, anchor: str) -> str:
@@ -141,7 +141,8 @@ def _period_name(shares: pd.DataFrame, period: pd.Timestamp) -> str:
     return f"{period:%B %Y}" if freq == "MS" else f"From {period:%Y-%m-%d}"
 
 
-def _svg(parts: list[str], width: int, height: int, label: str) -> str:
+def svg(parts: list[str], width: int, height: int, label: str) -> str:
+    """The whole picture; `label` describes it to screen readers."""
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" '
         f'aria-label="{escape(label)}" style="width:100%;max-width:{width}px;font:11px system-ui,sans-serif">'

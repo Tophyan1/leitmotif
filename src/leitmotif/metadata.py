@@ -13,6 +13,7 @@ from typing import Any, NotRequired, TypedDict
 import pandas as pd
 import spotipy
 
+from leitmotif.files import write_text
 from leitmotif.paths import CACHE_DIR
 
 BATCH_SIZE = 50  # API maximum for /tracks and /artists
@@ -135,7 +136,7 @@ def _cached_fetch[T](
             cache.update(zip(batch, fetch(batch)))
     finally:
         if batches:
-            _write_cache(cache_file, cache)
+            write_text(cache_file, json.dumps(cache, ensure_ascii=False))
     return {u: cache[u] for u in wanted if u in cache}
 
 
@@ -150,11 +151,3 @@ def _read_cache(cache_file: Path) -> dict[str, Any]:
     with open(cache_file, encoding="utf-8") as f:
         cache: dict[str, Any] = json.load(f)
     return cache
-
-
-def _write_cache(cache_file: Path, cache: dict[str, Any]) -> None:
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = cache_file.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False)
-    tmp.replace(cache_file)

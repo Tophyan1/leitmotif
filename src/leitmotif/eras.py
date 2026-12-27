@@ -88,3 +88,9 @@ def era_overlap(a: Era, b: Era) -> float:
     shared = (min(a.end, b.end) - max(a.start, b.start)).days
     either = (max(a.end, b.end) - min(a.start, b.start)).days
     return max(shared, 0) / either
+
+
+def closest_era(era: Era, others: list[Era]) -> Era | None:
+    """The one of `others` that overlaps `era` most, or None if none does."""
+    best = max(others, key=lambda other: era_overlap(era, other), default=None)
+    return best if best is not None and era_overlap(era, best) > 0 else None

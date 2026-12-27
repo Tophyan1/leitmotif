@@ -1,6 +1,7 @@
 import pytest
 
-from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
+from leitmotif.playlists.refresh import playlist_tracks_for
+from leitmotif.playlists.registry import RegisteredPlaylist
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 
 from .conftest import history_from, names, plays

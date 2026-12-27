@@ -10,6 +10,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from leitmotif.files import write_text
+
 
 def dumps(data: dict[str, Any]) -> str:
     """TOML text for `data`: scalars first, then tables (dicts), then arrays of tables (lists of dicts)."""
@@ -26,16 +28,9 @@ def dumps(data: dict[str, Any]) -> str:
 
 
 def write(path: Path, data: dict[str, Any], header: str = "") -> None:
-    """Write `data` as TOML, with an optional comment header (one `# ` line per line of `header`).
-
-    The file is replaced only once the new one is complete, so a crash can't leave half of it.
-    """
+    """Write `data` as TOML, with an optional comment header (one `# ` line per line of `header`)."""
     comment = "".join(f"# {line}\n" for line in header.splitlines())
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = comment + ("\n" if comment else "") + dumps(data)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
-    tmp.replace(path)
+    write_text(path, comment + ("\n" if comment else "") + dumps(data))
 
 
 def _is_scalar_list(value: Any) -> bool:

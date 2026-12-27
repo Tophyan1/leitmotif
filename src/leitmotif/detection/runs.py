@@ -23,7 +23,7 @@ import pandas as pd
 
 from leitmotif import tomlio
 from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
-from leitmotif.eras import Era, era_overlap, load_eras, music_eras_only, save_eras
+from leitmotif.eras import Era, closest_era, era_overlap, load_eras, music_eras_only, save_eras
 from leitmotif.export import tracks_only
 from leitmotif.paths import DATA_DIR, REPO_ROOT
 from leitmotif.scoring import weights_for
@@ -155,8 +155,7 @@ def compare_runs(a: Run, b: Run) -> pd.DataFrame:
     b_eras = music_eras_only(b.eras)
     rows = []
     for era in music_eras_only(a.eras):
-        best = max(b_eras, key=lambda other: era_overlap(era, other), default=None)
-        match = best if best is not None and era_overlap(era, best) > 0 else None
+        match = closest_era(era, b_eras)
         rows.append(
             {
                 "a_start": era.start,

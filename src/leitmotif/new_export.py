@@ -22,10 +22,12 @@ from typing import IO, Any
 
 import pandas as pd
 
-from leitmotif.client import RateLimited
-from leitmotif.eras import Era, era_overlap, music_eras_only
-from leitmotif.export import load_history, tracks_only
+from leitmotif.client import RateLimited, spotify_client
+from leitmotif.detection.runs import run_detection
+from leitmotif.eras import DETECTED_ERAS_FILE, Era, closest_era, load_eras, music_eras_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, load_history, tracks_only
 from leitmotif.paths import HISTORY_DIR
+from leitmotif.scoring import listening_weights
 
 Detect = Callable[[pd.DataFrame], tuple[list[Era], list[Era]]]
 HISTORY_PATTERN = "Streaming_History_*.json"
@@ -96,7 +98,7 @@ def plays_per_month(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
 def _monthly(history: pd.DataFrame) -> pd.DataFrame:
     music = tracks_only(history)
     by_month = music.groupby(music["ts"].dt.strftime("%Y-%m"))["ms_played"]
-    return pd.DataFrame({"plays": by_month.size(), "hours": by_month.sum() / 3_600_000})
+    return pd.DataFrame({"plays": by_month.size(), "hours": by_month.sum() / MS_PER_HOUR})
 
 
 def era_changes(before: list[Era], after: list[Era]) -> list[str]:
@@ -106,14 +108,10 @@ def era_changes(before: list[Era], after: list[Era]) -> list[str]:
     """
     before, after = music_eras_only(before), music_eras_only(after)
 
-    def closest(era: Era, others: list[Era]) -> Era | None:
-        best = max(others, key=lambda other: era_overlap(era, other), default=None)
-        return best if best is not None and era_overlap(era, best) > 0 else None
-
     lines, matched = [], []
     for era in before:
-        match = closest(era, after)
-        if match is None or closest(match, before) is not era:
+        match = closest_era(era, after)
+        if match is None or closest_era(match, before) is not era:
             lines.append((era.start, f"gone:  {era.name} ({era.start} to {era.end})"))
             continue
         matched.append(match)
@@ -211,7 +209,7 @@ def _describe_gaps(gaps: pd.DataFrame, old: pd.DataFrame) -> str:
     text += "\nMissing per year: " + ", ".join(f"{year}: {n:,}" for year, n in years.items())
     if count > len(old) / 2:
         text += "\nThat is most of them: is it another account's export, or only a part of one?"
-    names = old.drop_duplicates(PLAY_KEY).set_index(PLAY_KEY)["master_metadata_track_name"]
+    names = old.drop_duplicates(PLAY_KEY).set_index(PLAY_KEY)[TITLE]
     examples: list[Any] = list(gaps.head(5).itertuples())
     for play in examples:
         name = names[(play.logged_at, play.item, play.ms_played)]
@@ -222,10 +220,10 @@ def _describe_gaps(gaps: pd.DataFrame, old: pd.DataFrame) -> str:
 
 def _print_changes(before: pd.DataFrame, after: pd.DataFrame) -> None:
     old, new = tracks_only(before), tracks_only(after)
-    added = f"{len(new) - len(old):,} plays, {(new['ms_played'].sum() - old['ms_played'].sum()) / 3_600_000:,.0f} hours"
+    hours = (new["ms_played"].sum() - old["ms_played"].sum()) / MS_PER_HOUR
+    added = f"{len(new) - len(old):,} plays, {hours:,.0f} hours"
     songs, artists = (
-        len(set(new[column].dropna()) - set(old[column].dropna()))
-        for column in ("spotify_track_uri", "master_metadata_album_artist_name")
+        len(set(new[column].dropna()) - set(old[column].dropna())) for column in ("spotify_track_uri", ARTIST)
     )
     print(f"\nNew music: {added}; {songs:,} tracks and {artists:,} artists for the first time")
     months = plays_per_month(before, after)
@@ -247,11 +245,6 @@ def _print_eras(known: list[Era], found: list[Era]) -> None:
 
 
 def _detect(history: pd.DataFrame) -> tuple[list[Era], list[Era]]:
-    from leitmotif.client import spotify_client
-    from leitmotif.detection.runs import run_detection
-    from leitmotif.eras import DETECTED_ERAS_FILE, load_eras
-    from leitmotif.scoring import listening_weights
-
     run = run_detection(history, listening_weights(spotify_client(), history))
     print(f"\nDetection saved as run {run.id}")
     return load_eras(DETECTED_ERAS_FILE) if DETECTED_ERAS_FILE.exists() else [], run.eras

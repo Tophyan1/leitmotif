@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
-from leitmotif.export import filter_by_date
+from leitmotif.export import ARTIST, TITLE, filter_by_date
+from leitmotif.playlists.selection import best_songs
 from leitmotif.scoring import weights_for
 from leitmotif.songs import merge_releases
 
@@ -47,8 +48,8 @@ def evergreen_ranking(
     music = music.assign(weight=weight)
 
     songs = music.groupby("spotify_track_uri").agg(
-        name=("master_metadata_track_name", "first"),
-        artist=("master_metadata_album_artist_name", "first"),
+        name=(TITLE, "first"),
+        artist=(ARTIST, "first"),
         weighted=("weight", "sum"),
         last_played=("ts", "max"),
     )
@@ -67,7 +68,4 @@ def evergreen_ranking(
     if alive_months is not None:
         ranking = ranking[ranking["last_played"] > history["ts"].max() - pd.DateOffset(months=alive_months)]
     ranking = ranking.sort_values(["score", "weighted"], ascending=False, kind="stable").reset_index()
-    if max_per_artist is not None:
-        ranking = ranking[ranking.groupby("artist", observed=True).cumcount() < max_per_artist]
-    ranking = ranking.reset_index(drop=True)
-    return ranking if limit is None else ranking.head(limit)
+    return best_songs(ranking, max_per_artist, limit)

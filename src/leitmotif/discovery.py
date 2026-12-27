@@ -7,6 +7,7 @@ date is that of a re-release: some labels put the same year in all their codes.
 
 import pandas as pd
 
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
 from leitmotif.patterns import every_period, period_starts
@@ -16,9 +17,7 @@ from leitmotif.songs import merge_releases
 NEW_DAYS = 90  # a song is new to you this long after its first play
 JUDGED_AFTER_DAYS = 180  # whether you kept a song is only judged this long after its first play
 WARM_UP_MONTHS = 12  # at first every song looks new
-REGULAR_PLAYS = (
-    20  # a month, as in the history page: the first one with this many starts the warm-up, not a few stray plays
-)
+REGULAR_PLAYS = 20  # a month: the first one with this many starts the warm-up, not one with a few stray plays
 AGES = ["Under 1 year", "1 to 10 years", "Over 10 years"]
 
 
@@ -29,8 +28,8 @@ def song_releases(history: pd.DataFrame) -> pd.DataFrame:
         _song_plays(history)
         .groupby("spotify_track_uri")
         .agg(
-            name=("master_metadata_track_name", "first"),
-            artist=("master_metadata_album_artist_name", "first"),
+            name=(TITLE, "first"),
+            artist=(ARTIST, "first"),
             discovered=("discovered", "first"),
             released=("released", "first"),
             plays=("started", "size"),
@@ -95,7 +94,7 @@ def release_decades(history: pd.DataFrame) -> pd.DataFrame:
     year = plays["released"].dt.year
     decade = (year // 10 * 10).map(lambda y: "Unknown" if pd.isna(y) else f"{y:.0f}s").rename("decade")
     table = plays.groupby(decade).agg(plays=("ms_played", "size"), hours=("ms_played", "sum"))
-    return table.assign(hours=table["hours"] / 3_600_000, share=table["plays"] / len(plays))
+    return table.assign(hours=table["hours"] / MS_PER_HOUR, share=table["plays"] / len(plays))
 
 
 def _song_plays(history: pd.DataFrame) -> pd.DataFrame:

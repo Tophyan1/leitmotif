@@ -5,11 +5,10 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.charts import GRID, MUTED, SERIES, SURFACE, TEXT, svg_text
+from leitmotif.charts import BOTTOM, GRID, LEFT, MUTED, RIGHT, SERIES, SURFACE, TEXT, TOP, svg, svg_text
 from leitmotif.eras import Era, music_eras_only
 
 BAND = "#f3f3f1"
-LEFT, RIGHT, TOP, BOTTOM = 44, 16, 34, 30
 CHAR_WIDTH = 6.3  # a generous average for 11px sans-serif, to tell which labels fit
 
 
@@ -78,11 +77,7 @@ def obsession_timeline(
                 parts.append(svg_text(x0 if anchor == "start" else x0 + size, cy + 4, text, TEXT, anchor))
                 taken.append(box)
                 break
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" '
-        f'aria-label="Obsession timeline: weighted plays in each song\'s best stretch" '
-        f'style="width:100%;max-width:{width}px;font:11px system-ui,sans-serif">{"".join(parts)}</svg>'
-    )
+    return svg(parts, width, height, "Obsession timeline: weighted plays in each song's best stretch")
 
 
 def _tick_step(highest: float) -> int:

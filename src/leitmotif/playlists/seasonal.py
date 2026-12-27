@@ -15,6 +15,8 @@ doesn't qualify.
 import numpy as np
 import pandas as pd
 
+from leitmotif.export import ARTIST, TITLE
+from leitmotif.playlists.selection import best_songs
 from leitmotif.scoring import weights_for
 from leitmotif.songs import merge_releases
 
@@ -68,8 +70,8 @@ def seasonal_ranking(
 
     songs = music[music["spotify_track_uri"].isin(years.index)].groupby("spotify_track_uri")
     ranking = songs.agg(
-        name=("master_metadata_track_name", "first"),
-        artist=("master_metadata_album_artist_name", "first"),
+        name=(TITLE, "first"),
+        artist=(ARTIST, "first"),
         total=("weight", "sum"),
     )
     ranking["weighted"] = per_year.groupby("spotify_track_uri").sum().reindex(ranking.index)
@@ -85,7 +87,4 @@ def seasonal_ranking(
 
     ranking = ranking[ranking["lift"] >= min_lift]
     ranking = ranking.sort_values(["score", "weighted"], ascending=False, kind="stable").reset_index()
-    if max_per_artist is not None:
-        ranking = ranking[ranking.groupby("artist", observed=True).cumcount() < max_per_artist]
-    ranking = ranking.reset_index(drop=True)
-    return ranking if limit is None else ranking.head(limit)
+    return best_songs(ranking, max_per_artist, limit)

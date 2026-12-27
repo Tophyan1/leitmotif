@@ -1,4 +1,4 @@
-"""Playlists built from listening history, e.g. one playlist per era of your life."""
+"""Writing playlists to Spotify: creating them, replacing their tracks, and one playlist per era."""
 
 from dataclasses import dataclass
 
@@ -10,6 +10,7 @@ from leitmotif.client import RateLimited
 from leitmotif.era_ranking import Ranking, era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import filter_by_date, tracks_only
+from leitmotif.playlists.reading import playlist_track_uris
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
@@ -62,16 +63,6 @@ def create_playlist(
     url = str(playlist["external_urls"]["spotify"])
     print(f"Created {name!r} with {len(track_uris)} tracks: {url}")
     return url
-
-
-def playlist_track_uris(sp: spotipy.Spotify, playlist_id: str) -> list[str]:
-    """The track URIs of a playlist, in order (episodes and removed tracks left out)."""
-    uris = []  # each entry's song is its "item"; "track" is the deprecated name
-    page = sp.playlist_items(playlist_id, fields="items(item(uri,type)),next", additional_types=("track",))
-    while page:
-        uris += [entry["item"]["uri"] for entry in page["items"] if (entry.get("item") or {}).get("uri")]
-        page = sp.next(page) if page.get("next") else None
-    return uris
 
 
 @dataclass(frozen=True)
