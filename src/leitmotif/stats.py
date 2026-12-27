@@ -6,6 +6,7 @@ import pandas as pd
 
 from leitmotif.export import tracks_only
 from leitmotif.metadata import artists_frame, tracks_frame
+from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
 TRACK_KEYS = ["spotify_track_uri", "master_metadata_track_name", "master_metadata_album_artist_name"]
@@ -13,11 +14,12 @@ ARTIST_KEY = "master_metadata_album_artist_name"
 
 
 def plays(history: pd.DataFrame, min_ms_played: int = 0, exclude_skipped: bool = False) -> pd.DataFrame:
-    """Music plays, optionally without short plays (Spotify counts a stream from 30 000 ms) or skips."""
+    """Music plays, optionally without short plays (Spotify counts a stream from 30 000 ms) or skips
+    (see `skips.early_skips`)."""
     music = tracks_only(history)
     keep = music["ms_played"] >= min_ms_played
     if exclude_skipped:
-        keep &= ~music["skipped"].fillna(False)
+        keep &= ~early_skips(music)
     return music[keep]
 
 
@@ -38,10 +40,11 @@ def top_artists(
 def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
     """Per track: streams, skips and skip percentage, for tracks with at least `min_streams` streams.
 
-    Sorted by number of skips, then by skip percentage.
+    Sorted by number of skips, then by skip percentage. What counts as a skip: `skips.early_skips`.
     """
     rates = (
         merge_releases(history)
+        .assign(skipped=early_skips(tracks_only(history)))  # by the length of the release played
         .groupby(TRACK_KEYS, observed=True)
         .agg(streams=("skipped", "size"), skips=("skipped", "sum"))
         .assign(skip_pct=lambda x: x["skips"] / x["streams"] * 100)

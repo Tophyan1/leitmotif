@@ -8,7 +8,7 @@ import spotipy
 
 from leitmotif.metadata import get_tracks, tracks_frame
 from leitmotif.playlists.registry import load_registry, own_playlists
-from leitmotif.scoring import FULL_LISTEN_MS
+from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases, same_songs, song_titles
 
 ISSUES = {
@@ -54,14 +54,12 @@ def song_skips(history: pd.DataFrame, durations: pd.Series | None = None) -> pd.
     """Per track URI: `plays` of the song in any of its releases, the share `skipped`, and the share you `usually`
     skipped in the months you played it, as you skip far more in some years than in others.
 
-    A skip is a play ended with the forward button before half of the track; without a known duration (`durations`:
-    URI -> ms), before 30 seconds.
+    What counts as a skip: `skips.early_skips`, which `durations` (URI -> ms) go to.
     """
     music = merge_releases(history)
-    own_uri = history.loc[music.index, "spotify_track_uri"].astype("object")
-    length = own_uri.map(durations).astype("float") if durations is not None else pd.Series(float("nan"), music.index)
-    too_early = (length / 2).where(length > 0, FULL_LISTEN_MS)
-    skipped = (music["reason_end"] == "fwdbtn") & (music["ms_played"] < too_early)
+    played = history.loc[music.index]
+    own_uri = played["spotify_track_uri"].astype("object")
+    skipped = early_skips(played, durations)
     usually = skipped.groupby(music["ts"].dt.strftime("%Y-%m")).transform("mean")
     songs = pd.DataFrame({"song": music["spotify_track_uri"].astype("object"), "skipped": skipped, "usually": usually})
     rates = songs.groupby("song").agg(
