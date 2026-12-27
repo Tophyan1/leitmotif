@@ -101,6 +101,7 @@ One-off checks that aren't part of the package:
 - `releases`: swaps tracks unavailable in your country for another release of the same song
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era
+- `long_obsessions`: songs you kept playing for months, in time order
 - `seasonal`: songs that come back in the same season or month, e.g. every summer
 - `cleanup`: what could be cleaned up in your playlists (read-only)
 
