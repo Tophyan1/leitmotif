@@ -116,3 +116,9 @@ def test_charts_draw_every_value(load):
     assert share_lines(skip_shares(history, min_plays=1)).count("<title>") == 4  # nothing was played on shuffle
     with pytest.raises(ValueError):
         stacked_shares(pd.DataFrame())
+
+
+@pytest.mark.parametrize("chart", [share_lines, stacked_shares])
+def test_share_charts_explain_too_little_data(load, chart):
+    with pytest.raises(ValueError, match="No periods to draw"):
+        chart(skip_shares(load(at("2024-01-01T10:00:00Z"))))

@@ -1,3 +1,5 @@
+import pytest
+
 from leitmotif.paths import DATA_DIR
 from leitmotif.registry import RegisteredPlaylist, era_source, load_registry, own_playlists, register, save_registry
 
@@ -68,8 +70,6 @@ def test_register_era_playlists(tmp_path):
 
 
 def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
-    import pytest
-
     from leitmotif.playlists import Era, save_eras
     from leitmotif.registry import refresh_playlists
 
@@ -91,3 +91,23 @@ def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
     assert set(sp.uris) == {"spotify:track:a", "spotify:track:b"}
     with pytest.raises(KeyError):
         refresh_playlists(sp, history, names=["February"], weights=weights, path=registry)
+
+
+@pytest.mark.parametrize(
+    "start, error", [(None, KeyError), ("2020-01-01", ValueError)]
+)  # era renamed, era without plays
+def test_refresh_changes_nothing_if_one_playlist_cannot_be_built(tmp_path, history, start, error):
+    from leitmotif.playlists import Era, save_eras
+    from leitmotif.registry import refresh_playlists
+
+    from .test_playlists import FakePlaylistItems
+
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    eras = [Era("January", "2024-01-01", "2024-02-01")]
+    save_eras(eras + ([Era("Second", start, "2020-02-01")] if start else []), eras_file)
+    names = ["January", "Second"]
+    save_registry([RegisteredPlaylist(n, n, "era", era_source(eras_file, n)) for n in names], registry)
+    sp = FakePlaylistItems(["spotify:track:old"])
+    with pytest.raises(error, match="Second"):
+        refresh_playlists(sp, history, weights=history["ms_played"] * 0 + 1.0, path=registry, dry_run=False)
+    assert sp.uris == ["spotify:track:old"] and sp.calls == []

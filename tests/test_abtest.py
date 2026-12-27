@@ -1,7 +1,10 @@
 import pandas as pd
 import pytest
 
-from leitmotif.abtest import ABTest, _render, describe_ranking
+from leitmotif.abtest import ABTest, _render, describe_eras, describe_ranking
+from leitmotif.playlists import Era
+
+from .conftest import play, write_export
 
 
 def test_pairs_are_stored_with_random_sides(tmp_path):
@@ -50,3 +53,20 @@ def test_describe_ranking_hides_scores_and_render_escapes():
     assert lines == ["Song <1> (X & Y)"]
     html = _render({"context": "c", "question": "q", "items_A": lines, "items_B": []}, 1, 1)
     assert "Song &lt;1&gt; (X &amp; Y)" in html and "3.2" not in html
+
+
+def test_described_eras_name_defining_tracks_not_the_most_played(tmp_path):
+    from leitmotif.export import load_history
+
+    # "ever" is played most in March, but as much in every other month; "era" only in March
+    records = [play(f"2024-{m:02d}-{d:02d}T10:00:00Z", "ever") for m in range(1, 13) for d in range(1, 21)]
+    records += [play(f"2024-03-{d:02d}T12:00:00Z", "era") for d in range(1, 16)]
+    history = load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
+    lines = describe_eras(history, [Era("March", "2024-03-01", "2024-04-01")], tracks=4)
+    assert lines[0].endswith("| Song era; Song ever")
+    others = [
+        play(f"2024-03-{d:02d}T{h}:00:00Z", t) for t, h in (("x", 13), ("y", 14), ("z", 15)) for d in range(1, 16)
+    ]
+    history = load_history(write_export(tmp_path / "more", {"Streaming_History_Audio_0.json": records + others}))
+    lines = describe_eras(history, [Era("March", "2024-03-01", "2024-04-01")], tracks=4)
+    assert "Song ever" not in lines[0]

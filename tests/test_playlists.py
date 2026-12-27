@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 
+from leitmotif.client import RateLimited
 from leitmotif.playlists import (
     Era,
     create_era_playlists,
@@ -43,6 +44,9 @@ class FakeSpotify(FakeCatalogue):
 
     def playlist(self, playlist_id, fields=None):
         return {"public": self.public[playlist_id]}
+
+    def current_user_unfollow_playlist(self, playlist_id):
+        del self.public[playlist_id]
 
     def playlist_add_items(self, playlist_id, uris):
         self.added.append(list(uris))
@@ -126,13 +130,23 @@ def test_private_playlist_is_made_private_after_creation():
     assert sp.public["shared"] is True
 
 
-def test_playlist_that_stays_public_raises_before_adding_tracks():
+def test_playlist_that_stays_public_is_deleted_again():
     sp = FakeSpotify(ignore_private=True)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="deleted again"):
         create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
-    assert sp.added == []
+    assert sp.added == [] and sp.public == {}
     create_playlist(sp, ["spotify:track:a"], "y", dry_run=False, require_private=False)
     assert sp.added == [["spotify:track:a"]]
+
+
+def test_public_playlist_that_cannot_be_deleted_is_named(monkeypatch):
+    def failing(playlist_id):
+        raise RateLimited(3600)
+
+    sp = FakeSpotify(ignore_private=True)
+    monkeypatch.setattr(sp, "current_user_unfollow_playlist", failing)
+    with pytest.raises(RuntimeError, match="delete it in the Spotify app: https://open.spotify.com/playlist/x"):
+        create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
 
 
 def test_era_description_is_used_and_saved(history, tmp_path):

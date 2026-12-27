@@ -108,6 +108,16 @@ def test_duplicates_and_versions():
     ]
 
 
+@pytest.mark.parametrize("entries", [[], [track("u:1", type="episode")]])
+def test_playlist_without_tracks_has_no_issues(tmp_path, monkeypatch, entries):
+    monkeypatch.setattr(cleanup, "load_registry", list)
+    monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: {"x": DURATION})
+    h = history(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
+    report = cleanup.cleanup_report(FakeSpotify(entries), h)
+    assert report.empty and list(report.columns) == cleanup.REPORT_COLUMNS
+    assert cleanup.issue_counts(report).empty
+
+
 def test_report(tmp_path, monkeypatch):
     monkeypatch.setattr(cleanup, "load_registry", list)
     monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: {u: None for u in uris} | {"x": DURATION})
