@@ -6,6 +6,7 @@ from leitmotif.playlists.registry import (
     RegisteredPlaylist,
     create_registered_playlist,
     era_source,
+    find_registered,
     load_registry,
     own_playlists,
     refresh_playlists,
@@ -102,7 +103,7 @@ def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
 @pytest.mark.parametrize(
     "start, error",
     [
-        (None, KeyError),  # the era was renamed
+        (None, KeyError),  # the era is gone
         ("2020-01-01", ValueError),  # the era has no plays
     ],
 )
@@ -140,3 +141,62 @@ def test_create_register_and_refresh(tmp_path):
     items = FakePlaylistItems(["spotify:track:alive", "spotify:track:gone"])
     diff = refresh_playlists(items, history, weights=weights, path=registry)["Rediscover"]
     assert (diff.added, diff.removed) == (["spotify:track:rare"], ["spotify:track:alive"])
+
+
+def renamed_era(tmp_path):
+    """An eras file with one renamed era, and the registry with its playlist under the old name."""
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([Era("Better name", "2024-01-01", "2024-02-01"), Era("Next", "2024-02-01", "2024-03-01")], eras_file)
+    old = RegisteredPlaylist("January", "p1", "era", era_source(eras_file, "January"), "2024-01-01", "2024-02-01")
+    other = RegisteredPlaylist("Other", "p2", "era", era_source(eras_file, "Next"))
+    save_registry([old, other], registry)
+    return eras_file, registry, [old, other]
+
+
+def test_refresh_follows_a_renamed_era(tmp_path, history):
+    eras_file, registry, before = renamed_era(tmp_path)
+    assert load_registry(registry) == before
+    weights = history["ms_played"] * 0 + 1.0
+    sp = FakePlaylistItems([])
+    diffs = refresh_playlists(sp, history, weights=weights, path=registry)
+    assert set(diffs["January"].added) == {"spotify:track:a", "spotify:track:b"}
+    assert load_registry(registry) == before  # dry run
+
+    refresh_playlists(sp, history, names=["January"], weights=weights, path=registry, dry_run=False)
+    source = era_source(eras_file, "Better name")
+    assert load_registry(registry) == [
+        RegisteredPlaylist("January", "p1", "era", source, "2024-01-01", "2024-02-01"),
+        before[1],  # not refreshed, so unchanged
+    ]
+
+
+def test_dates_of_an_era_are_added_and_updated_by_a_refresh(tmp_path, history):
+    _, registry, _ = renamed_era(tmp_path)
+    weights = history["ms_played"] * 0 + 1.0
+    refresh_playlists(FakePlaylistItems([]), history, weights=weights, path=registry, dry_run=False)
+    assert [(e.start, e.end) for e in load_registry(registry)][1] == ("2024-02-01", "2024-03-01")
+
+
+def test_a_renamed_era_gets_no_second_playlist(tmp_path, history):
+    eras_file, registry, (old, _) = renamed_era(tmp_path)
+    source = era_source(eras_file, "Better name")
+    assert find_registered(load_registry(registry), "era", source) == old
+    assert find_registered(load_registry(registry), "era", era_source(eras_file, "Unknown")) is None
+    sp = FakeSpotify()
+    with pytest.raises(ValueError, match="Already registered as 'January'"):
+        create_registered_playlist(sp, history, "Better name", "era", source, path=registry, dry_run=False)
+    assert sp.created == []
+    lister = FakeLister()
+    assert register_era_playlists(lister, eras_file, registry)["Better name"] == "already registered"
+
+
+def test_a_crash_while_saving_keeps_the_old_registry(tmp_path, monkeypatch):
+    _, registry, before = renamed_era(tmp_path)
+
+    def crash(self, target):
+        raise OSError("crash")
+
+    monkeypatch.setattr("pathlib.Path.replace", crash)
+    with pytest.raises(OSError):
+        save_registry([], registry)
+    assert load_registry(registry) == before

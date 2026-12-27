@@ -6,20 +6,32 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `id`: the Spotify playlist id;
 - `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
-  for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`.
+  for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`;
+- `start`, `end`: for "era", the era's dates when last looked up. They find the era again after it is renamed in the
+  eras file; `source` then follows at the next refresh.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `writing.create_playlist`).
 """
 
+import datetime as dt
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+import pandas as pd
 import spotipy
 
 from leitmotif import tomlio
+from leitmotif.era_ranking import era_ranking
+from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.paths import DATA_DIR
+from leitmotif.playlists.evergreens import evergreen_ranking
+from leitmotif.playlists.rediscover import rediscover_ranking
+from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
+from leitmotif.playlists.writing import PlaylistDiff, create_playlist, update_playlist
+from leitmotif.scoring import listening_weights
+from leitmotif.songs import playable_releases
 
 REGISTRY_FILE = DATA_DIR / "playlists.toml"
 
@@ -30,6 +42,8 @@ class RegisteredPlaylist:
     id: str
     kind: str
     source: str = ""
+    start: str = ""
+    end: str = ""
 
 
 def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
@@ -38,11 +52,21 @@ def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
         return []
     with open(path, "rb") as f:
         rows = tomllib.load(f).get("playlist", [])
-    return [RegisteredPlaylist(r["name"], r["id"], r["kind"], r.get("source", "")) for r in rows]
+    return [
+        RegisteredPlaylist(
+            r["name"], r["id"], r["kind"], r.get("source", ""), str(r.get("start", "")), str(r.get("end", ""))
+        )
+        for r in rows
+    ]
 
 
 def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE) -> None:
-    rows = [{"name": e.name, "id": e.id, "kind": e.kind} | ({"source": e.source} if e.source else {}) for e in entries]
+    rows = [
+        {"name": e.name, "id": e.id, "kind": e.kind}
+        | ({"source": e.source} if e.source else {})
+        | {key: dt.date.fromisoformat(day) for key, day in (("start", e.start), ("end", e.end)) if day}
+        for e in entries
+    ]
     tomlio.write(
         path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py)."
     )
@@ -71,6 +95,48 @@ def era_source(eras_file: Path, era_name: str) -> str:
     return f"{file}#{era_name}"
 
 
+def _source_file(source: str) -> Path:
+    file = Path(source.partition("#")[0])
+    return file if file.is_absolute() else DATA_DIR / file
+
+
+def current_entry(entry: RegisteredPlaylist) -> RegisteredPlaylist:
+    """`entry` with its era's current name and dates; other kinds are returned as they are.
+
+    The era is found by name or, if that is gone from the eras file, by the dates it had when last looked up. Raises
+    if neither is there.
+    """
+    if entry.kind != "era":
+        return entry
+    file, _, name = entry.source.partition("#")
+    eras = load_eras(_source_file(entry.source))
+    era = next((e for e in eras if e.name == name), None)
+    if era is None:
+        era = next((e for e in eras if (e.start, e.end) == (entry.start, entry.end)), None)
+    if era is None:
+        raise KeyError(f"Era {name!r} is no longer in {_source_file(entry.source)} (playlist {entry.name!r})")
+    return replace(entry, source=f"{file}#{era.name}", start=era.start, end=era.end)
+
+
+def find_registered(entries: list[RegisteredPlaylist], kind: str, source: str) -> RegisteredPlaylist | None:
+    """The entry for `kind` and `source`, also if its era has been renamed since."""
+    for entry in entries:
+        if (entry.kind, entry.source) == (kind, source):
+            return entry
+    if kind != "era":
+        return None
+    file, _, name = source.partition("#")
+    eras = {era.name: era for era in load_eras(_source_file(source))}
+    if name not in eras:
+        return None
+    dates = (eras[name].start, eras[name].end)
+    for entry in entries:
+        entry_file, _, entry_name = entry.source.partition("#")
+        if (entry.kind, entry_file) == (kind, file) and entry_name not in eras and (entry.start, entry.end) == dates:
+            return entry
+    return None
+
+
 def own_playlists(sp: spotipy.Spotify) -> dict[str, list[str]]:
     """The logged-in user's own playlists: name -> ids (names can repeat). Private ones need the
     `playlist-read-private` scope (in `writing.PLAYLIST_SCOPE`)."""
@@ -94,8 +160,6 @@ def register_era_playlists(
     "several playlists with this name: <ids>" (those are left for you to register by id). With `dry_run` (the
     default) the registry isn't written.
     """
-    from leitmotif.eras import load_eras, music_eras_only
-
     entries = load_registry(path)
     known = {e.id for e in entries}
     playlists = own_playlists(sp)
@@ -105,10 +169,13 @@ def register_era_playlists(
         if len(ids) == 1 and ids[0] in known:
             outcome[era.name] = "already registered"
         elif len(ids) == 1:
-            entries = register(entries, RegisteredPlaylist(era.name, ids[0], "era", era_source(eras_file, era.name)))
+            source = era_source(eras_file, era.name)
+            entries = register(entries, RegisteredPlaylist(era.name, ids[0], "era", source, era.start, era.end))
             outcome[era.name] = f"registered {ids[0]}"
         elif ids:
             outcome[era.name] = f"several playlists with this name: {', '.join(ids)}"
+        elif find_registered(entries, "era", era_source(eras_file, era.name)):
+            outcome[era.name] = "already registered"  # the era was renamed, the playlist wasn't
         else:
             outcome[era.name] = "not found"
     if not dry_run:
@@ -116,40 +183,34 @@ def register_era_playlists(
     return outcome
 
 
-def playlist_tracks_for(entry: RegisteredPlaylist, history, weights=None) -> list[str]:
+def playlist_tracks_for(
+    entry: RegisteredPlaylist, history: pd.DataFrame, weights: pd.Series | None = None
+) -> list[str]:
     """The tracks a registered playlist should have now, built the way its `kind` says."""
-    from leitmotif.era_ranking import era_ranking
-    from leitmotif.eras import load_eras
-    from leitmotif.playlists.evergreens import evergreen_ranking
-    from leitmotif.playlists.rediscover import rediscover_ranking
-    from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
-
     if entry.kind == "seasonal":
         if entry.source not in SEASONS:
             raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
         return seasonal_ranking(history, SEASONS[entry.source], weights)["spotify_track_uri"].tolist()
-    file, _, era_name = entry.source.partition("#")
-    path = Path(file) if Path(file).is_absolute() else DATA_DIR / file
+    path = _source_file(entry.source)
     if entry.kind == "rediscover":
         return rediscover_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
     if entry.kind == "evergreens":
         return evergreen_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
     if entry.kind == "era":
-        eras = {era.name: era for era in load_eras(path)}
-        if era_name not in eras:
-            raise KeyError(f"Era {era_name!r} is no longer in {path} (playlist {entry.name!r})")
-        return era_ranking(history, eras[era_name], 100, "score", weights)["spotify_track_uri"].tolist()
+        era_name = current_entry(entry).source.partition("#")[2]
+        era = next(era for era in load_eras(path) if era.name == era_name)
+        return era_ranking(history, era, 100, "score", weights)["spotify_track_uri"].tolist()
     raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
 
 
 def create_registered_playlist(
     sp: spotipy.Spotify,
-    history,
+    history: pd.DataFrame,
     name: str,
     kind: str,
     source: str,
     description: str = "",
-    weights=None,
+    weights: pd.Series | None = None,
     path: Path = REGISTRY_FILE,
     dry_run: bool = True,
     require_private: bool = True,
@@ -160,44 +221,40 @@ def create_registered_playlist(
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     Returns the playlist URL.
     """
-    from leitmotif.playlists.writing import create_playlist
-    from leitmotif.scoring import listening_weights
-    from leitmotif.songs import playable_releases
-
     entries = load_registry(path)
-    for e in entries:
-        if (e.kind, e.source) == (kind, source):
-            raise ValueError(f"Already registered as {e.name!r} ({e.id}); use refresh_playlists")
+    if registered := find_registered(entries, kind, source):
+        raise ValueError(f"Already registered as {registered.name!r} ({registered.id}); use refresh_playlists")
     if weights is None:
         weights = listening_weights(sp, history)
-    uris = playlist_tracks_for(RegisteredPlaylist(name, "", kind, source), history, weights)
+    entry = current_entry(RegisteredPlaylist(name, "", kind, source))
+    uris = playlist_tracks_for(entry, history, weights)
     uris = playable_releases(sp, uris, history)
     url = create_playlist(sp, uris, name, description, dry_run=dry_run, require_private=require_private)
     if url is not None:
         playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
-        save_registry(register(entries, RegisteredPlaylist(name, playlist_id, kind, source)), path)
+        save_registry(register(entries, replace(entry, id=playlist_id)), path)
     return url
 
 
 def refresh_playlists(
     sp: spotipy.Spotify,
-    history,
+    history: pd.DataFrame,
     names: list[str] | None = None,
-    weights=None,
+    weights: pd.Series | None = None,
     path: Path = REGISTRY_FILE,
     dry_run: bool = True,
-) -> dict:
+) -> dict[str, PlaylistDiff]:
     """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
 
     Returns playlist name -> `writing.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify. All
     track lists are built before the first playlist is changed, so one that can't be built leaves every playlist alone.
     Without `weights`, plays are weighted by `scoring.listening_weights`.
-    """
-    from leitmotif.playlists.writing import update_playlist
-    from leitmotif.scoring import listening_weights
-    from leitmotif.songs import playable_releases
 
-    entries = [e for e in load_registry(path) if names is None or e.name in names]
+    A playlist whose era was renamed keeps its own name. Unless it is a dry run, the registry takes over the era's
+    current name and dates.
+    """
+    registered = load_registry(path)
+    entries = [current_entry(e) for e in registered if names is None or e.name in names]
     if names is not None and len(entries) < len(set(names)):
         missing = set(names) - {e.name for e in entries}
         raise KeyError(f"Not in the registry: {sorted(missing)}")
@@ -209,4 +266,9 @@ def refresh_playlists(
         if not uris:
             raise ValueError(f"No tracks for playlist {e.name!r}")
         rebuilt.append((e, uris))
+    if not dry_run:
+        current = {e.id: e for e in entries}
+        updated = [current.get(e.id, e) for e in registered]
+        if updated != registered:
+            save_registry(updated, path)
     return {e.name: update_playlist(sp, e.id, uris, dry_run=dry_run) for e, uris in rebuilt}
