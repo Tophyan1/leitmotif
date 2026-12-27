@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Literal
 
 import pandas as pd
+import requests
 import spotipy
 
 from leitmotif import tomlio
+from leitmotif.client import RateLimited
 from leitmotif.export import filter_by_date, tracks_only
 from leitmotif.paths import DATA_DIR
 from leitmotif.scoring import era_scores, listening_weights
@@ -91,8 +93,8 @@ def create_playlist(
 
     With `dry_run` (the default) nothing is created; returns the playlist URL otherwise. Spotify may create a
     playlist public even when asked for a private one, so a private playlist is set private again after creation;
-    if it still isn't, an error is raised before any track is added, or with `require_private=False` a warning is
-    printed and the playlist is filled anyway (make it private in the Spotify app).
+    if it still isn't, the empty playlist is deleted again and an error is raised, or with `require_private=False` a
+    warning is printed and the playlist is filled anyway (make it private in the Spotify app).
     """
     if not track_uris:
         raise ValueError(f"No tracks for playlist {name!r}")
@@ -103,10 +105,19 @@ def create_playlist(
     if not public:
         sp.playlist_change_details(playlist["id"], public=False)
         if sp.playlist(playlist["id"], fields="public")["public"]:
-            message = f"Playlist {name!r} is still public: {playlist['external_urls']['spotify']}"
+            url = playlist["external_urls"]["spotify"]
             if require_private:
-                raise RuntimeError(message)
-            print(f"Warning: {message} (make it private in the Spotify app)")
+                try:
+                    sp.current_user_unfollow_playlist(playlist["id"])  # Spotify's way to delete your own playlist
+                except (spotipy.SpotifyException, requests.RequestException, RateLimited) as error:
+                    raise RuntimeError(
+                        f"Spotify made {name!r} public, and deleting it failed; delete it in the Spotify app: {url}"
+                    ) from error
+                raise RuntimeError(
+                    f"Spotify made {name!r} public, so it was deleted again. To create it anyway and make it private "
+                    "in the Spotify app, use require_private=False"
+                )
+            print(f"Warning: Playlist {name!r} is still public: {url} (make it private in the Spotify app)")
     for i in range(0, len(track_uris), ADD_BATCH_SIZE):
         sp.playlist_add_items(playlist["id"], track_uris[i : i + ADD_BATCH_SIZE])
     url = playlist["external_urls"]["spotify"]

@@ -186,7 +186,8 @@ def refresh_playlists(
 ) -> dict:
     """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
 
-    Returns playlist name -> `playlists.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify.
+    Returns playlist name -> `playlists.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify. All
+    track lists are built before the first playlist is changed, so one that can't be built leaves every playlist alone.
     Without `weights`, plays are weighted by `scoring.listening_weights`.
     """
     from leitmotif.playlists import update_playlist
@@ -199,8 +200,10 @@ def refresh_playlists(
         raise KeyError(f"Not in the registry: {sorted(missing)}")
     if weights is None and entries:
         weights = listening_weights(sp, history)
-    diffs = {}
+    rebuilt = []
     for e in entries:
         uris = playable_releases(sp, playlist_tracks_for(e, history, weights), history)
-        diffs[e.name] = update_playlist(sp, e.id, uris, dry_run=dry_run)
-    return diffs
+        if not uris:
+            raise ValueError(f"No tracks for playlist {e.name!r}")
+        rebuilt.append((e, uris))
+    return {e.name: update_playlist(sp, e.id, uris, dry_run=dry_run) for e, uris in rebuilt}

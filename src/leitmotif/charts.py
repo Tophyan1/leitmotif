@@ -59,6 +59,8 @@ def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) ->
 
 def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> str:
     """A line per column over the periods, broken where a period is empty."""
+    if shares.dropna(how="all").empty:
+        raise ValueError("No periods to draw")
     highest = shares.max().max()
     top = next(limit for limit in (0.1, 0.25, 0.5, 0.75, 1.0) if highest <= limit)
     parts, x, y, step = _share_axes(shares, top, width, height)

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from leitmotif.client import RateLimited
 from leitmotif.export import load_history, tracks_only
 from leitmotif.paths import HISTORY_DIR
 from leitmotif.playlists import Era, music_eras_only
@@ -137,7 +138,8 @@ def switch(new: Path, history_dir: Path, last_play: dt.date | None) -> Path | No
 def import_export(source: Path, history_dir: Path = HISTORY_DIR, check_only: bool = False, detect=None) -> bool:
     """Check the export in `source` against the one in `history_dir` and switch to it if complete.
 
-    `detect(history)` returns the known and the newly detected eras. Prints a report; returns whether it switched.
+    `detect(history)` returns the known and the newly detected eras; they are only for the report, so reaching
+    Spotify's request limit skips them. Prints a report; returns whether it switched.
     """
     history_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="new-export-", dir=history_dir.parent) as staging:
@@ -170,8 +172,12 @@ def import_export(source: Path, history_dir: Path = HISTORY_DIR, check_only: boo
             print("\nOnly checked, nothing switched.")
             return False
         if detect is not None:
-            known, found = detect(history)
-            _print_eras(known, found)
+            try:
+                known, found = detect(history)
+            except RateLimited as limit:
+                print(f"\nEras not compared: {limit}")
+            else:
+                _print_eras(known, found)
 
         previous = switch(folder, history_dir, old["logged_at"].max().date() if old is not None else None)
         print(f"\nSwitched to the new export: {history_dir}")

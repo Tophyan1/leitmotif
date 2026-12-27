@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from leitmotif.client import RateLimited
 from leitmotif.new_export import ExportError, era_changes, import_export
 from leitmotif.playlists import Era
 
@@ -87,6 +88,15 @@ def test_failure_before_the_switch_changes_nothing(tmp_path, current):
         import_export(zipped(tmp_path, NEWER), current, detect=offline)
     assert contents(current) == before
     assert [f.name for f in current.parent.iterdir()] == ["history"]
+
+
+def test_request_limit_only_skips_the_era_comparison(tmp_path, current, capsys):
+    def limited(history):
+        raise RateLimited(3600)
+
+    assert import_export(zipped(tmp_path, NEWER), current, detect=limited)
+    assert contents(current) == contents(tmp_path / "download")
+    assert "Eras not compared" in capsys.readouterr().out
 
 
 def test_old_export_goes_back_if_the_new_one_cannot_be_moved(tmp_path, current, monkeypatch):

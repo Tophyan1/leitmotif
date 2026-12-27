@@ -152,7 +152,7 @@ def describe_eras(
         weeks = (pd.Timestamp(era.end) - pd.Timestamp(era.start)).days // 7
         part = plays(filter_by_date(history, era.start, era.end), min_ms_played=30_000)
         names = top_artists(part, limit=artists)["master_metadata_album_artist_name"].tolist()
-        top = era_ranking(history, era, limit=tracks, weights=weights)["name"].tolist()
+        top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0)["name"].tolist()
         lines.append(f"{era.start} to {era.end} ({weeks} w): {', '.join(names)} | {'; '.join(top)}")
     return lines
 

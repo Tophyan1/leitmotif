@@ -108,7 +108,8 @@ def playlist_issues(
     originals = items.set_index("position")["name"]
     add(items[version], "version", any_version[version].map(lambda at: f"“{originals[at]}” is at {at}"))
 
-    add(items[~items["playable"]], "unavailable", pd.Series("", index=items.index[~items["playable"]], dtype="object"))
+    unavailable = items[~items["playable"].astype(bool)]  # without tracks the column has no type yet
+    add(unavailable, "unavailable", pd.Series("", index=unavailable.index, dtype="object"))
     columns = ["issue", "position", "name", "artist", "detail", "spotify_track_uri"]
     return pd.concat([part[columns] for part in found], ignore_index=True)
 
