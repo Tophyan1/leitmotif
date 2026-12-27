@@ -1,6 +1,6 @@
 """Check that one Spotify export has every play that other exports have.
 
-Run before deleting older exports, or when a new export arrives:
+Run before deleting older exports (to switch to a new one, use `python -m leitmotif.new_export`):
 
     uv run python scripts/check_export_completeness.py "data/Spotify Extended Streaming History" \\
         --extended "data/Spotify Extended Streaming History - Old" --account "data/Spotify Account Data"
@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from leitmotif.new_export import missing
+
 KEY = ["ts", "item", "ms_played"]
 MIN_PLAY_MS = 30_000
 
@@ -42,14 +44,6 @@ def read_extended(folder: Path) -> pd.DataFrame:
             item = item.fillna(df[column])
     df["item"] = item.fillna("?")
     return df
-
-
-def missing(other: pd.DataFrame, reference: pd.DataFrame, key: list[str]) -> pd.DataFrame:
-    """Rows of `other` (by `key`, counting repeats) that `reference` doesn't have, with a `count` column."""
-    have = reference.groupby(key, dropna=False).size()
-    want = other.groupby(key, dropna=False).size()
-    short = (want - have.reindex(want.index).fillna(0)).clip(lower=0)
-    return short[short > 0].rename("count").reset_index()
 
 
 def describe(name: str, df: pd.DataFrame) -> None:

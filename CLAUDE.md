@@ -74,6 +74,9 @@ The owner is the main user; friends may later clone it and run it with their own
 - `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward
   button before half of the track, compared with your usual share in those months), duplicates, other versions and songs
   unavailable in your country. Read-only; `generated` marks playlists from the registry, where removals don't last.
+- `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
+  `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
+  `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of

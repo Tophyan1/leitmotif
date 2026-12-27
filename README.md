@@ -51,12 +51,24 @@ writes `data/reports/music-history.html`: a timeline of your listening, eras and
 its songs and artists. It uses `data/eras.toml` and, if present, `data/detected-eras.toml`. The page is one file that loads
 nothing from the internet, but it does contain your listening data, so share it only if you mean to.
 
+## A new export
+
+When Spotify sends you a newer export, close anything that uses the current one and run:
+
+```sh
+uv run python -m leitmotif.new_export "path/to/my_spotify_data.zip"
+```
+
+It checks that the new export has every play of the current one, shows what's new (months, tracks, eras) and then switches.
+If a play is missing, it lists what and changes nothing. The previous export is kept next to it under another name; your
+era files and playlists stay as they are. Add `--check` to only check.
+
 ## Scripts
 
 One-off checks that aren't part of the package:
 
 - `scripts/check_export_completeness.py`: does the export in use have every play other exports have? Run it before
-  deleting older exports or when a new one arrives (see the script's docstring for usage). Read-only.
+  deleting older exports (see the script's docstring for usage). Read-only.
 
 ## Package
 
@@ -79,6 +91,7 @@ One-off checks that aren't part of the package:
 - `charts`: small SVG charts for the patterns
 - `cleanup`: what could be cleaned up in your playlists (read-only)
 - `history_page`: your music history as one local web page
+- `new_export`: check a new export and switch to it if it's complete
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)
