@@ -1,7 +1,7 @@
 import pytest
 
+from leitmotif.eras import Era, save_eras
 from leitmotif.export import read_history_files
-from leitmotif.playlists import Era, save_eras
 from leitmotif.rediscover import rediscover_ranking
 from leitmotif.registry import (
     RegisteredPlaylist,

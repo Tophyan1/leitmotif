@@ -21,17 +21,17 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif import tomlio
-from leitmotif.eras import coherent_eras, weekly_profiles
+from leitmotif.era_detection import coherent_eras, weekly_profiles
+from leitmotif.eras import Era, era_overlap, load_eras, music_eras_only, save_eras
 from leitmotif.export import tracks_only
 from leitmotif.paths import DATA_DIR, REPO_ROOT
-from leitmotif.playlists import Era, load_eras, music_eras_only, save_eras
 
 RUNS_DIR = DATA_DIR / "runs" / "era-detection"
 
 
 @dataclass(frozen=True)
 class DetectionParams:
-    """Settings of one era detection run (see `eras.coherent_eras` and `eras.weekly_profiles`).
+    """Settings of one era detection run (see `era_detection.coherent_eras` and `era_detection.weekly_profiles`).
 
     The defaults are the preferred run: blind A/B wins against the previous default and against
     the best artist-based finer split, after a 378-setting sweep.
@@ -168,15 +168,6 @@ def compare_runs(a: Run, b: Run) -> pd.DataFrame:
 
 def _weeks(era: Era) -> int:
     return (dt.date.fromisoformat(era.end) - dt.date.fromisoformat(era.start)).days // 7
-
-
-def era_overlap(a: Era, b: Era) -> float:
-    """Shared days of two periods divided by the days covered by either (0 to 1)."""
-    a0, a1 = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
-    b0, b1 = dt.date.fromisoformat(b.start), dt.date.fromisoformat(b.end)
-    shared = (min(a1, b1) - max(a0, b0)).days
-    either = (max(a1, b1) - min(a0, b0)).days
-    return max(shared, 0) / either if either else 0.0
 
 
 def _shift(a: str, b: str) -> int:

@@ -4,8 +4,8 @@ from urllib3 import HTTPResponse
 
 from leitmotif import first_run
 from leitmotif.client import RateLimited, _ShortRetry, spotify_credentials
+from leitmotif.eras import Era, load_eras
 from leitmotif.first_run import check_setup, keep_eras, song_weights
-from leitmotif.playlists import Era, load_eras
 
 
 def limited(seconds):

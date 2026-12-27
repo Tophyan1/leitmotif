@@ -81,7 +81,9 @@ One-off checks that aren't part of the package:
 - `metadata`: track and artist data from the API, cached in `data/cache/` so each item is fetched once
 - `stats`: rankings, skip rates, end reasons, listening over time, genres
 - `scoring`: how much a track defines a period (its best 7 days of weighted plays × lift over its usual share)
-- `playlists`: eras, era previews, playlist creation (ranked by `scoring` by default)
+- `eras`: eras as named periods, and the files they are saved in
+- `era_ranking`: the top songs of an era (ranked by `scoring` by default)
+- `playlists`: create and update playlists, e.g. one per era
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era
@@ -95,7 +97,7 @@ One-off checks that aren't part of the package:
 - `history_page`: your music history as one local web page
 - `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
-- `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
+- `era_detection`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings
 - `sweep`: screen many detection settings automatically (proxy metrics, finalists)
 - `abtest`: blind A/B judging of two variants in a notebook, answers in `data/ab/`

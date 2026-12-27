@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 
 from leitmotif.charts import GRID, MUTED, SERIES, SURFACE, TEXT, svg_text
-from leitmotif.playlists import Era, music_eras_only
+from leitmotif.eras import Era, music_eras_only
 
 BAND = "#f3f3f1"
 LEFT, RIGHT, TOP, BOTTOM = 44, 16, 34, 30

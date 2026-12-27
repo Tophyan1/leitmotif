@@ -12,14 +12,14 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.era_ranking import era_ranking
+from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras, music_eras_only
 from leitmotif.export import filter_by_date, load_history, tracks_only
 from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
-from leitmotif.playlists import ERAS_FILE, Era, era_ranking, load_eras, music_eras_only
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
 
-DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"
 HISTORY_PAGE = DATA_DIR / "reports" / "music-history.html"
 MIN_GAP_DAYS = 14
 MIN_WEEKLY_PLAYS = 20  # fewer: too little listening to say much, as in era detection

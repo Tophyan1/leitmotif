@@ -19,10 +19,9 @@ from pathlib import Path
 import pandas as pd
 
 from leitmotif.client import RateLimited
+from leitmotif.eras import Era, era_overlap, music_eras_only
 from leitmotif.export import load_history, tracks_only
 from leitmotif.paths import HISTORY_DIR
-from leitmotif.playlists import Era, music_eras_only
-from leitmotif.runs import era_overlap
 
 HISTORY_PATTERN = "Streaming_History_*.json"
 PLAY_KEY = ["logged_at", "item", "ms_played"]
@@ -234,8 +233,7 @@ def _print_eras(known: list[Era], found: list[Era]) -> None:
 
 def _detect(history: pd.DataFrame) -> tuple[list[Era], list[Era]]:
     from leitmotif.client import spotify_client
-    from leitmotif.history_page import DETECTED_ERAS_FILE
-    from leitmotif.playlists import load_eras
+    from leitmotif.eras import DETECTED_ERAS_FILE, load_eras
     from leitmotif.runs import run_detection
     from leitmotif.scoring import listening_weights
 

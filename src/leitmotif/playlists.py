@@ -1,83 +1,21 @@
 """Playlists built from listening history, e.g. one playlist per era of your life."""
 
-import datetime as dt
-import tomllib
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Literal
 
 import pandas as pd
 import requests
 import spotipy
 
-from leitmotif import tomlio
 from leitmotif.client import RateLimited
-from leitmotif.export import filter_by_date, tracks_only
-from leitmotif.paths import DATA_DIR
-from leitmotif.scoring import era_scores, listening_weights
-from leitmotif.songs import merge_releases, playable_releases
-from leitmotif.stats import top_tracks
+from leitmotif.era_ranking import Ranking, era_ranking
+from leitmotif.eras import Era
+from leitmotif.export import filter_by_date
+from leitmotif.scoring import listening_weights
+from leitmotif.songs import playable_releases
 
-ERAS_FILE = DATA_DIR / "eras.toml"
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 # Modify to create and update playlists; read-private to find your own private playlists by name.
 PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private playlist-read-private"
-
-
-ERA_KINDS = ("era", "transition", "quiet")
-
-
-@dataclass(frozen=True)
-class Era:
-    """A named period. `start` is included, `end` is excluded, so consecutive eras share a boundary date.
-
-    `kind` is "era", or for periods between detected eras "transition" (listening that fits no era) or "quiet"
-    (too little listening to tell). `description`, if given, becomes the era playlist's description.
-    """
-
-    name: str
-    start: str
-    end: str
-    kind: str = "era"
-    description: str = ""
-
-    def __post_init__(self) -> None:
-        if self.kind not in ERA_KINDS:
-            raise ValueError(f"Era kind must be one of {ERA_KINDS}, not {self.kind!r}")
-
-
-def load_eras(path: Path = ERAS_FILE) -> list[Era]:
-    """Eras from a TOML file of `[[era]]` tables with `name`, `start`, `end` and optional `kind` and `description`
-    (see eras.example.toml). Dates can be TOML dates (`start = 2024-01-01`) or strings.
-    """
-    with open(path, "rb") as f:
-        eras = tomllib.load(f)["era"]
-    return [
-        Era(
-            name=era["name"],
-            start=str(era["start"]),
-            end=str(era["end"]),
-            kind=era.get("kind", "era"),
-            description=era.get("description", ""),
-        )
-        for era in eras
-    ]
-
-
-def save_eras(eras: list[Era], path: Path, header: str = "") -> None:
-    """Write eras in the format `load_eras` reads (no comments are kept; use `header` for a note on top)."""
-    rows = [
-        {"name": era.name, "start": dt.date.fromisoformat(era.start), "end": dt.date.fromisoformat(era.end)}
-        | ({"kind": era.kind} if era.kind != "era" else {})
-        | ({"description": era.description} if era.description else {})
-        for era in eras
-    ]
-    tomlio.write(path, {"era": rows}, header=header)
-
-
-def music_eras_only(eras: list[Era]) -> list[Era]:
-    """Only the eras proper, without transitions and quiet periods."""
-    return [era for era in eras if era.kind == "era"]
 
 
 def create_playlist(
@@ -173,74 +111,6 @@ def update_playlist(sp: spotipy.Spotify, playlist_id: str, track_uris: list[str]
     for i in range(ADD_BATCH_SIZE, len(track_uris), ADD_BATCH_SIZE):
         sp.playlist_add_items(playlist_id, track_uris[i : i + ADD_BATCH_SIZE])
     return diff
-
-
-Ranking = Literal["score", "streams"]
-KEEP_SHARE = 0.15  # part of an era playlist reserved for the era's most played songs
-
-
-def era_ranking(
-    history: pd.DataFrame,
-    era: Era,
-    limit: int | None = 100,
-    ranking: Ranking = "score",
-    weights: pd.Series | None = None,
-    keep_share: float = KEEP_SHARE,
-) -> pd.DataFrame:
-    """An era's top tracks, best first.
-
-    `ranking="score"` (default) uses `scoring.era_scores`: tracks that define the era rather than evergreens;
-    pass `weights` from `scoring.listening_weights` to count full, deliberate listens more. `"streams"` ranks by
-    raw stream count. A song's releases and edits count together (see `songs`) and appear as the one played most in the era.
-
-    With a `limit`, the era's most played songs (by weighted plays, `keep_share` of the limit: 15 of 100) are always in,
-    also all-time favourites that score low because they are played as much at other times. They take the places of
-    the lowest scores.
-    """
-    if ranking == "streams":
-        return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)
-    if ranking == "score":
-        merged = merge_releases(history)
-        scores = era_scores(merged, era.start, era.end, weights)
-        if limit is not None:
-            kept = scores["weighted"].nlargest(round(limit * keep_share)).index
-            others = scores.index.difference(kept, sort=False)[: limit - len(kept)]
-            scores = scores.loc[kept.union(others)].reset_index(drop=True)  # sorted: best score first
-        return _as_played(scores, history, merged, era)
-    raise ValueError(f"ranking must be 'score' or 'streams', not {ranking!r}")
-
-
-def _as_played(songs: pd.DataFrame, history: pd.DataFrame, merged: pd.DataFrame, era: Era) -> pd.DataFrame:
-    """`songs` (rows by song) with the URI, name and artist of the track played most in the era for each."""
-    played = filter_by_date(tracks_only(history), era.start, era.end)
-    played = pd.DataFrame(
-        {
-            "track": played["spotify_track_uri"].astype("object"),
-            "name": played["master_metadata_track_name"],
-            "artist": played["master_metadata_album_artist_name"],
-            "song": merged.loc[played.index, "spotify_track_uri"].astype("object"),
-        }
-    )
-    tracks = played.groupby(["song", "track"]).agg(
-        plays=("name", "size"), name=("name", "first"), artist=("artist", "first")
-    )
-    tracks = tracks.reset_index().assign(main=lambda x: x["song"] == x["track"])  # wins a tie
-    tracks = tracks.sort_values(["plays", "main"], ascending=False, kind="stable").drop_duplicates("song")
-    tracks = tracks.set_index("song").reindex(songs["spotify_track_uri"].astype("object"))
-    return songs.assign(
-        spotify_track_uri=tracks["track"].to_numpy(), name=tracks["name"].array, artist=tracks["artist"].array
-    )
-
-
-def era_top_tracks(
-    history: pd.DataFrame,
-    eras: list[Era],
-    limit: int | None = 100,
-    ranking: Ranking = "score",
-    weights: pd.Series | None = None,
-) -> dict[str, pd.DataFrame]:
-    """Top tracks per era, keyed by era name: the preview of what `create_era_playlists` would add."""
-    return {era.name: era_ranking(history, era, limit, ranking, weights) for era in eras}
 
 
 def create_era_playlists(
