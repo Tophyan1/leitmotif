@@ -84,7 +84,7 @@ def test_public_playlist_that_cannot_be_deleted_is_named(monkeypatch):
 
     sp = FakeSpotify(ignore_private=True)
     monkeypatch.setattr(sp, "current_user_unfollow_playlist", failing)
-    with pytest.raises(RuntimeError, match="delete it in the Spotify app: https://open.spotify.com/playlist/x"):
+    with pytest.raises(RuntimeError, match=r"delete it in the Spotify app: https://open.spotify.com/playlist/x"):
         create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
 
 

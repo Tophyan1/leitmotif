@@ -116,10 +116,13 @@ One-off checks that aren't part of the package:
 ## Development
 
 ```sh
-uv run pytest
-uv run mypy   # type checks
+uv run pytest         # add --cov for coverage; CI needs at least 90 %
+uv run pytest -m "not slow"   # without running the notebook
+uv run mypy           # type checks
+uv run ruff check     # lint
 ```
 
 Pre-commit runs ruff, mypy, nbstripout (notebook outputs are never committed), gitleaks and basic file checks.
 GitHub runs the same checks (except gitleaks) and the tests on every pull request.
+The tests also run the getting-started notebook with a made-up export. Dependabot suggests updates once a month.
 Design decisions are recorded in `docs/adr/`.

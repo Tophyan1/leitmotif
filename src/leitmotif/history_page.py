@@ -34,7 +34,7 @@ def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
     music = tracks_only(history)
     first, last = music["ts"].min().floor("D"), music["ts"].max().floor("D") + pd.Timedelta(days=1)
     found, cursor = [], first
-    edges = sorted((_day(era.start), _day(era.end)) for era in eras) + [(last, last)]
+    edges = [*sorted((_day(era.start), _day(era.end)) for era in eras), (last, last)]
     for start, end in edges:
         weeks = (start - cursor).days / 7
         plays = int(((music["ts"] >= cursor) & (music["ts"] < start)).sum())
