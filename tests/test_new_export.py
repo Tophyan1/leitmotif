@@ -1,0 +1,145 @@
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from leitmotif.new_export import ExportError, era_changes, import_export
+from leitmotif.playlists import Era
+
+from .conftest import RECORDS, play, write_export
+
+AUDIO = "Streaming_History_Audio_2024.json"
+NEWER = [*RECORDS, play("2024-03-05T10:00:00Z", "d"), play("2024-03-06T10:00:00Z", "a")]
+
+
+@pytest.fixture
+def current(tmp_path):
+    return write_export(tmp_path / "data" / "history", {AUDIO: RECORDS})
+
+
+def contents(folder):
+    return {f.name: f.read_bytes() for f in folder.iterdir()}
+
+
+def zipped(tmp_path, records, name=AUDIO):
+    folder = write_export(tmp_path / "download", {name: records})
+    path = tmp_path / "my_spotify_data.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.write(folder / name, f"Spotify Extended Streaming History/{name}")
+    return path
+
+
+def test_complete_export_is_switched_in_and_the_old_one_kept(tmp_path, current, capsys):
+    old, source = contents(current), zipped(tmp_path, NEWER)
+    assert import_export(source, current)
+    assert contents(current) == contents(tmp_path / "download")
+    assert contents(current.with_name("history - until 2024-02-02")) == old
+    assert source.exists()
+    assert sorted(f.name for f in current.parent.iterdir()) == ["history", "history - until 2024-02-02"]
+    output = capsys.readouterr().out
+    assert "2 plays" in output and "1 tracks" in output and "2024-03" in output
+
+
+def test_folder_source_stays_and_kept_exports_are_never_overwritten(tmp_path, current):
+    kept = write_export(current.with_name("history - until 2024-02-02"), {"mine.json": []})
+    source = write_export(tmp_path / "download", {AUDIO: NEWER})
+    assert import_export(source, current)
+    assert (source / AUDIO).exists()
+    assert list(contents(kept)) == ["mine.json"]
+    assert current.with_name("history - until 2024-02-02 (2)").is_dir()
+
+
+@pytest.mark.parametrize(
+    "records",
+    [
+        NEWER[1:],  # a play is gone
+        [*NEWER[:3], play("2024-01-04T10:00:00Z", "b", ms=1_000), *NEWER[4:]],  # a play is shorter
+    ],
+)
+def test_incomplete_export_changes_nothing(tmp_path, current, records):
+    before = contents(current)
+    with pytest.raises(ExportError, match="1 of the current export's 7 plays are missing"):
+        import_export(zipped(tmp_path, records), current)
+    assert contents(current) == before
+    assert [f.name for f in current.parent.iterdir()] == ["history"]
+
+
+def test_repeated_plays_are_counted(tmp_path):
+    current = write_export(tmp_path / "data" / "history", {AUDIO: [*RECORDS, RECORDS[0]]})
+    with pytest.raises(ExportError, match="1 of the current"):
+        import_export(zipped(tmp_path, NEWER), current)
+
+
+def test_same_export_or_check_only_changes_nothing(tmp_path, current):
+    before = contents(current)
+    assert not import_export(current, current)
+    assert not import_export(zipped(tmp_path, NEWER), current, check_only=True)
+    assert contents(current) == before
+    assert [f.name for f in current.parent.iterdir()] == ["history"]
+
+
+def test_failure_before_the_switch_changes_nothing(tmp_path, current):
+    def offline(history):
+        raise ConnectionError
+
+    before = contents(current)
+    with pytest.raises(ConnectionError):
+        import_export(zipped(tmp_path, NEWER), current, detect=offline)
+    assert contents(current) == before
+    assert [f.name for f in current.parent.iterdir()] == ["history"]
+
+
+def test_old_export_goes_back_if_the_new_one_cannot_be_moved(tmp_path, current, monkeypatch):
+    before, rename = contents(current), Path.rename
+
+    def failing(self, target):
+        if self.name == "export":
+            raise PermissionError("in use")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", failing)
+    with pytest.raises(PermissionError):
+        import_export(zipped(tmp_path, NEWER), current)
+    assert contents(current) == before
+
+
+def test_first_export_needs_no_current_one(tmp_path):
+    history = tmp_path / "data" / "history"
+    assert import_export(zipped(tmp_path, RECORDS), history)
+    assert (history / AUDIO).exists()
+
+
+def test_wrong_files_are_explained(tmp_path, current):
+    with pytest.raises(ExportError, match="Account data"):
+        import_export(zipped(tmp_path, [], "StreamingHistory_music_0.json"), current)
+    with pytest.raises(ExportError, match="Not a zip or folder"):
+        import_export(tmp_path / "nothing.zip", current)
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / AUDIO).write_text("[{", encoding="utf-8")
+    with pytest.raises(ExportError, match="Can't read"):
+        import_export(broken, current)
+    double = write_export(tmp_path / "double" / "a", {AUDIO: RECORDS}).parent
+    write_export(double / "b", {AUDIO: RECORDS})
+    with pytest.raises(ExportError, match="more than one export"):
+        import_export(double, current)
+
+
+def test_era_changes():
+    known = [
+        Era("One", "2024-01-01", "2024-04-01"),
+        Era("Two", "2024-04-01", "2024-08-01"),
+        Era("Three", "2024-08-01", "2024-09-01"),
+    ]
+    found = [
+        Era("a", "2024-01-01", "2024-04-01"),
+        Era("b", "2024-04-01", "2024-09-01"),
+        Era("gap", "2024-09-01", "2024-10-01", kind="quiet"),
+        Era("c", "2024-10-01", "2025-01-01"),
+    ]
+    assert era_changes(known, known) == []
+    assert era_changes(known, found) == [
+        "moved: Two: 2024-04-01 to 2024-08-01 is now 2024-04-01 to 2024-09-01",
+        "gone:  Three (2024-08-01 to 2024-09-01)",
+        "new:   2024-10-01 to 2025-01-01",
+    ]
