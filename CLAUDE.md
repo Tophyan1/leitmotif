@@ -32,7 +32,8 @@ The owner is the main user; friends may later clone it and run it with their own
   the artist's remixes); `playable_releases(sp, uris, history)` swaps unavailable tracks before a playlist is written.
   Era detection (`eras.weekly_profiles`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
-  `.spotify_token_cache`.
+  `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute. Quota (since July 2026, unpublished)
+  counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
@@ -77,6 +78,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
+- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached when `RateLimited`), `keep_eras` (never
+  overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 
 - `eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
@@ -92,7 +95,7 @@ The owner is the main user; friends may later clone it and run it with their own
   Judging notebook: `notebooks/personal/ab_judging.ipynb`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `playlists.save_eras` writes `Era`s with their `kind`.
 
-Notebooks: `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
+Notebooks: `notebooks/getting_started.ipynb` (for a friend's first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
 
 Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);

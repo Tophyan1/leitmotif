@@ -116,10 +116,10 @@ def create_playlist(
 
 def playlist_track_uris(sp: spotipy.Spotify, playlist_id: str) -> list[str]:
     """The track URIs of a playlist, in order (episodes and removed tracks left out)."""
-    uris = []
-    page = sp.playlist_items(playlist_id, fields="items(track(uri,type)),next", additional_types=("track",))
+    uris = []  # each entry's song is its "item"; "track" is the deprecated name
+    page = sp.playlist_items(playlist_id, fields="items(item(uri,type)),next", additional_types=("track",))
     while page:
-        uris += [item["track"]["uri"] for item in page["items"] if item.get("track") and item["track"].get("uri")]
+        uris += [entry["item"]["uri"] for entry in page["items"] if (entry.get("item") or {}).get("uri")]
         page = sp.next(page) if page.get("next") else None
     return uris
 

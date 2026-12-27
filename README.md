@@ -6,32 +6,34 @@ Everything runs locally, with your own export and your own Spotify app.
 
 ## Setup
 
-1. **Install** [uv](https://docs.astral.sh/uv/), then from the repo root:
+You need [uv](https://docs.astral.sh/uv/), your Extended streaming history and, for your own Spotify app, a Premium account.
+
+1. **Request your export now:** Spotify → Account → Privacy settings → **Extended streaming history** (not "Account data").
+   It can take days to weeks, and you get an email when it's ready.
+2. **Install**, from the repo root:
 
    ```sh
    uv sync
-   uv run pre-commit install
+   uv run pre-commit install   # only if you'll change the code
    ```
 
-2. **Get your export.** In Spotify, request your **Extended streaming history** (Account → Privacy
-   settings; it takes a few days). Extract it so the files sit in:
+3. **Open the getting-started notebook** and follow it from the top:
 
+   ```sh
+   uv run jupyter lab notebooks/getting_started.ipynb
    ```
-   data/Spotify Extended Streaming History/Streaming_History_Audio_*.json
-   ```
 
-   `data/` is git-ignored: your listening data never leaves your machine.
+It imports the export, helps you create the Spotify app, shows your first stats, finds the eras in your listening and
+previews playlists. Nothing changes on Spotify unless you set `dry_run=False` yourself.
 
-3. **Create a Spotify app** at <https://developer.spotify.com/dashboard> (Web API). Copy `.env.example`
-   to `.env` and fill in its client ID and secret. For playlists, also add the `SPOTIFY_REDIRECT_URI`
-   from `.env` (default `http://127.0.0.1:8888/callback`) to the app's Redirect URIs.
+`data/` and `.env` are git-ignored: your listening data and keys stay on your machine. Spotify's API only gets the IDs of
+songs and artists to look up, and the playlists you create.
 
-4. **For era playlists**, copy `eras.example.toml` to `data/eras.toml` and fill in your own eras.
-
-5. Open the notebooks with `uv run jupyter lab`, or point your IDE at `.venv`.
+Besides the eras found in your listening, you can write down your own: copy `eras.example.toml` to `data/eras.toml`.
 
 ## Notebooks
 
+- `notebooks/getting_started.ipynb`: the first run with your own export, step by step
 - `notebooks/stats.ipynb`: top tracks, artists and genres, skips, listening over time, listening patterns (hours, devices,
   shuffle, skipping)
 - `notebooks/era_playlists.ipynb`: preview and create one playlist per era, hand-entered or found in the data (dry
@@ -91,6 +93,7 @@ One-off checks that aren't part of the package:
 - `charts`: small SVG charts for the patterns
 - `cleanup`: what could be cleaned up in your playlists (read-only)
 - `history_page`: your music history as one local web page
+- `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
 - `eras`: music eras found in the listening data (`coherent_eras`), independent of hand-entered ones
 - `runs`: saved era detection runs in `data/runs/era-detection/`, to compare settings

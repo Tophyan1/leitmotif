@@ -1,21 +1,61 @@
 """Spotify Web API clients, configured from the environment or `.env`."""
 
+import datetime as dt
 import os
 
+import requests
 import spotipy
 from dotenv import load_dotenv
+from requests.adapters import HTTPAdapter
 from spotipy.cache_handler import CacheFileHandler, MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
+from spotipy.util import Retry
 
 from leitmotif.paths import REPO_ROOT
 
 DEFAULT_REDIRECT_URI = "http://127.0.0.1:8888/callback"
 TOKEN_CACHE = REPO_ROOT / ".spotify_token_cache"
+MAX_WAIT_S = 60  # wait this long when Spotify says to slow down; give up if it asks for more
+
+
+class RateLimited(RuntimeError):
+    """Spotify accepts no more requests for a while (`seconds`), e.g. because the app's quota is used up."""
+
+    def __init__(self, seconds: int) -> None:
+        self.seconds = seconds
+        self.until = dt.datetime.now() + dt.timedelta(seconds=seconds)
+        super().__init__(f"Spotify's request limit is reached; try again after {self.until:%Y-%m-%d %H:%M}")
+
+
+class _ShortRetry(Retry):
+    """Spotipy's retries, but without sleeping through a long wait, which can take hours."""
+
+    def increment(self, method=None, url=None, response=None, *args, **kwargs):
+        wait = response.headers.get("Retry-After", "") if response is not None else ""
+        if response is not None and response.status == 429 and wait.isdigit() and int(wait) > MAX_WAIT_S:
+            raise RateLimited(int(wait))
+        return super().increment(method, url, response, *args, **kwargs)
+
+
+def _session() -> requests.Session:
+    """Like the session spotipy makes itself, with `_ShortRetry`."""
+    retry = _ShortRetry(
+        total=3,
+        connect=None,
+        read=False,
+        status=3,
+        allowed_methods=frozenset(["GET", "POST", "PUT", "DELETE"]),
+        backoff_factor=0.3,
+        status_forcelist=spotipy.Spotify.default_retry_codes,
+    )
+    session = requests.Session()
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
 
 
 def spotify_credentials() -> tuple[str, str]:
-    """SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from the environment or `.env`."""
-    load_dotenv(REPO_ROOT / ".env")
+    """SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from `.env` or, if not there, the environment."""
+    load_dotenv(REPO_ROOT / ".env", override=True)  # so a corrected .env counts without a restart
     return os.environ["SPOTIFY_CLIENT_ID"], os.environ["SPOTIFY_CLIENT_SECRET"]
 
 
@@ -25,6 +65,7 @@ def spotify_client(scope: str | None = None) -> spotipy.Spotify:
     Without `scope`: app-only access (client credentials), enough for public catalogue data.
     With `scope` (e.g. "playlist-modify-private"): user login via OAuth. The redirect URI comes from
     SPOTIFY_REDIRECT_URI and must be registered in the Spotify app; the token is cached in the repo root.
+    Raises `RateLimited` instead of waiting when Spotify asks for more than a minute.
     """
     client_id, client_secret = spotify_credentials()
     if scope is None:
@@ -40,4 +81,4 @@ def spotify_client(scope: str | None = None) -> spotipy.Spotify:
             scope=scope,
             cache_handler=CacheFileHandler(cache_path=str(TOKEN_CACHE)),
         )
-    return spotipy.Spotify(auth_manager=auth)
+    return spotipy.Spotify(auth_manager=auth, requests_session=_session())
