@@ -3,13 +3,12 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
 
-from leitmotif.eras import Era
 from leitmotif.obsessions import biggest_per_period, obsessions
 from leitmotif.scoring import best_windows
 from leitmotif.songs import song_titles
 from leitmotif.timeline import obsession_timeline
 
-from .conftest import history_from, names, play, plays
+from .conftest import era, history_from, names, play, plays
 
 
 @pytest.fixture
@@ -58,7 +57,7 @@ def test_best_windows_keeps_the_earliest_of_equal_windows(history):
 def test_timeline_is_valid_svg_with_every_song_and_era(tmp_path):
     records = [r | {"master_metadata_track_name": "Rock & <Roll>"} for r in plays("a", 1, 7)]
     found = obsessions(history_from(tmp_path, [*records, *plays("b", 5, 8)]))
-    eras = [Era("Era 01 · One & only", "2024-01-01", "2024-04-01"), Era("Gap", "2024-04-01", "2024-05-01", "quiet")]
+    eras = [era("Era 01 · One & only", "2024-01-01", "2024-04-01"), era("Gap", "2024-04-01", "2024-05-01", "quiet")]
     svg = ET.fromstring(obsession_timeline(found, eras))
     titles = [t.text for t in svg.iter("{http://www.w3.org/2000/svg}title")]
     assert len(titles) == 3  # one era, two songs

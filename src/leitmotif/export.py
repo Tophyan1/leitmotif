@@ -1,5 +1,6 @@
 """Loading the Spotify Extended Streaming History export."""
 
+import datetime as dt
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -7,6 +8,8 @@ from pathlib import Path
 import pandas as pd
 
 from leitmotif.paths import HISTORY_DIR
+
+Date = str | dt.date  # a string can also have a time
 
 COLUMN_TYPES = {
     "ts": "string",
@@ -82,7 +85,7 @@ def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     return history[history["content_type"] == "track"]
 
 
-def filter_by_date(history: pd.DataFrame, start: str | None, end: str | None, tz: str = "UTC") -> pd.DataFrame:
+def filter_by_date(history: pd.DataFrame, start: Date | None, end: Date | None, tz: str = "UTC") -> pd.DataFrame:
     """Rows with `start <= ts < end`, dates read in time zone `tz`. A missing bound means unbounded."""
     ts = history["ts"].dt.tz_convert(tz)
     mask = pd.Series(True, index=history.index)

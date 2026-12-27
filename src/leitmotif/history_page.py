@@ -5,6 +5,7 @@
 The page is a single file that loads nothing from the internet; the data stays on your computer.
 """
 
+import datetime as dt
 import json
 from importlib import resources
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.era_ranking import era_ranking
-from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras, music_eras_only
+from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, EraKind, load_eras, music_eras_only
 from leitmotif.export import filter_by_date, load_history, tracks_only
 from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
@@ -37,8 +38,8 @@ def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
         weeks = (start - cursor).days / 7
         plays = int(((music["ts"] >= cursor) & (music["ts"] < start)).sum())
         if weeks * 7 >= MIN_GAP_DAYS and plays >= MIN_WEEKLY_PLAYS:
-            kind = "transition" if plays / weeks >= MIN_WEEKLY_PLAYS else "quiet"
-            found.append(Era(kind.capitalize(), f"{cursor:%Y-%m-%d}", f"{start:%Y-%m-%d}", kind))
+            kind: EraKind = "transition" if plays / weeks >= MIN_WEEKLY_PLAYS else "quiet"
+            found.append(Era(kind.capitalize(), cursor.date(), start.date(), kind))
         cursor = max(cursor, end)
     return found
 
@@ -122,8 +123,8 @@ def _period(
     return {
         "name": era.name,
         "kind": era.kind,
-        "start": era.start,
-        "end": era.end,
+        "start": era.start.isoformat(),
+        "end": era.end.isoformat(),
         "description": era.description,
         "plays": len(music),
         "hours": round(hours, 1),
@@ -159,7 +160,7 @@ def _text(value: Any) -> str:
     return "Unknown" if pd.isna(value) else str(value)
 
 
-def _day(date: str) -> pd.Timestamp:
+def _day(date: dt.date) -> pd.Timestamp:
     return pd.Timestamp(date, tz="UTC")
 
 

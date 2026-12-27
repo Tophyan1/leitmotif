@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 
 import pandas as pd
@@ -6,6 +7,11 @@ import pytest
 from leitmotif.detection.runs import DetectionParams
 from leitmotif.eras import Era
 from leitmotif.export import load_history, read_history_files
+
+
+def era(name, start, end, kind="era", description=""):
+    """An `Era` with its dates as strings."""
+    return Era(name, dt.date.fromisoformat(start), dt.date.fromisoformat(end), kind, description)
 
 
 def play(ts, track=None, ms=200_000, skipped=False, reason_end="trackdone", episode=None, artist="Artist A"):
@@ -53,9 +59,9 @@ def write_export(folder, files):
 
 
 WINTER_SPRING_GAP = [
-    Era("Winter", "2024-01-01", "2024-02-01"),
-    Era("Spring", "2024-03-01", "2024-04-01"),
-    Era("Gap", "2024-04-01", "2024-05-01", kind="quiet"),
+    era("Winter", "2024-01-01", "2024-02-01"),
+    era("Spring", "2024-03-01", "2024-04-01"),
+    era("Gap", "2024-04-01", "2024-05-01", kind="quiet"),
 ]
 SMALL = DetectionParams(bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, by="artist", weighted=False)
 

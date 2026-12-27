@@ -4,11 +4,10 @@ import pandas as pd
 import pytest
 
 from leitmotif.era_ranking import era_ranking
-from leitmotif.eras import Era
 from leitmotif.export import read_history_files
 from leitmotif.songs import merge_releases, same_songs
 
-from .conftest import play, write_export
+from .conftest import era, play, write_export
 
 
 def songs(*tracks, versions=False):
@@ -101,7 +100,7 @@ def history(tmp_path):
 def test_merged_plays_get_the_most_played_name_and_rank_higher(history):
     merged = merge_releases(history)
     assert merged.groupby("spotify_track_uri").size().to_dict() == {"spotify:track:b": 8, "spotify:track:long": 10}
-    ranking = era_ranking(history, Era("January", "2024-01-01", "2024-02-01"), ranking="streams")
+    ranking = era_ranking(history, era("January", "2024-01-01", "2024-02-01"), ranking="streams")
     assert ranking["master_metadata_track_name"].tolist() == ["Tune - Extended Mix", "B"]
 
 

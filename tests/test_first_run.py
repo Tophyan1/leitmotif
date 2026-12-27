@@ -4,8 +4,10 @@ from urllib3 import HTTPResponse
 
 from leitmotif import first_run
 from leitmotif.client import RateLimited, _ShortRetry, spotify_credentials
-from leitmotif.eras import Era, load_eras
+from leitmotif.eras import load_eras
 from leitmotif.first_run import check_setup, keep_eras, song_weights
+
+from .conftest import era
 
 
 def limited(seconds):
@@ -78,8 +80,8 @@ def test_corrected_env_file_counts_without_a_restart(tmp_path, monkeypatch):
 
 def test_kept_eras_are_never_overwritten(tmp_path):
     path = tmp_path / "eras.toml"
-    assert not keep_eras([Era("gap", "2024-01-01", "2024-02-01", kind="quiet")], path)
+    assert not keep_eras([era("gap", "2024-01-01", "2024-02-01", kind="quiet")], path)
     assert not path.exists()
-    assert keep_eras([Era("Found", "2024-01-01", "2024-06-01")], path)
-    assert not keep_eras([Era("Other", "2024-01-01", "2024-06-01")], path)
+    assert keep_eras([era("Found", "2024-01-01", "2024-06-01")], path)
+    assert not keep_eras([era("Other", "2024-01-01", "2024-06-01")], path)
     assert [era.name for era in load_eras(path)] == ["Found"]

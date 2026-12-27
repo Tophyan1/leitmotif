@@ -17,6 +17,7 @@ private (the API can't set that, see `writing.create_playlist`).
 
 import datetime as dt
 import tomllib
+from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -25,7 +26,7 @@ import spotipy
 
 from leitmotif import tomlio
 from leitmotif.era_ranking import era_ranking
-from leitmotif.eras import load_eras, music_eras_only
+from leitmotif.eras import as_date, load_eras, music_eras_only
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.evergreens import evergreen_ranking
 from leitmotif.playlists.long_obsessions import long_obsessions
@@ -45,8 +46,8 @@ class RegisteredPlaylist:
     id: str
     kind: str
     source: str = ""
-    start: str = ""
-    end: str = ""
+    start: dt.date | None = None
+    end: dt.date | None = None
 
 
 def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
@@ -57,7 +58,12 @@ def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
         rows = tomllib.load(f).get("playlist", [])
     return [
         RegisteredPlaylist(
-            r["name"], r["id"], r["kind"], r.get("source", ""), str(r.get("start", "")), str(r.get("end", ""))
+            name=r["name"],
+            id=r["id"],
+            kind=r["kind"],
+            source=r.get("source", ""),
+            start=as_date(r["start"]) if "start" in r else None,
+            end=as_date(r["end"]) if "end" in r else None,
         )
         for r in rows
     ]
@@ -67,7 +73,7 @@ def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE)
     rows = [
         {"name": e.name, "id": e.id, "kind": e.kind}
         | ({"source": e.source} if e.source else {})
-        | {key: dt.date.fromisoformat(day) for key, day in (("start", e.start), ("end", e.end)) if day}
+        | {key: day for key, day in (("start", e.start), ("end", e.end)) if day}
         for e in entries
     ]
     tomlio.write(
@@ -255,18 +261,18 @@ def refresh_playlists(
 ) -> dict[str, PlaylistDiff]:
     """Rebuild registered playlists in place from the current data; `names` limits which (default: all).
 
-    Returns playlist name -> `writing.PlaylistDiff`. With `dry_run` (the default) nothing changes on Spotify. All
-    track lists are built before the first playlist is changed, so one that can't be built leaves every playlist alone.
+    Returns playlist name -> `writing.PlaylistDiff`; playlists with the same name have their id added to it.
+    With `dry_run` (the default) nothing changes on Spotify. All track lists are built before the first playlist is
+    changed, so one that can't be built leaves every playlist alone.
     Without `weights`, plays are weighted by `scoring.listening_weights`.
 
     A playlist whose era was renamed keeps its own name. Unless it is a dry run, the registry takes over the era's
     current name and dates.
     """
     registered = load_registry(path)
-    entries = [current_entry(e) for e in registered if names is None or e.name in names]
-    if names is not None and len(entries) < len(set(names)):
-        missing = set(names) - {e.name for e in entries}
+    if names is not None and (missing := set(names) - {e.name for e in registered}):
         raise KeyError(f"Not in the registry: {sorted(missing)}")
+    entries = [current_entry(e) for e in registered if names is None or e.name in names]
     if weights is None and entries:
         weights = listening_weights(sp, history)
     merged = merge_releases(history) if any(e.kind == "era" for e in entries) else None
@@ -281,4 +287,8 @@ def refresh_playlists(
         updated = [current.get(e.id, e) for e in registered]
         if updated != registered:
             save_registry(updated, path)
-    return {e.name: update_playlist(sp, e.id, uris, dry_run=dry_run) for e, uris in rebuilt}
+    uses = Counter(e.name for e in entries)
+    return {
+        e.name if uses[e.name] == 1 else f"{e.name} ({e.id})": update_playlist(sp, e.id, uris, dry_run=dry_run)
+        for e, uris in rebuilt
+    }

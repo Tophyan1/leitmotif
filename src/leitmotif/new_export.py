@@ -212,7 +212,8 @@ def _describe_gaps(gaps: pd.DataFrame, old: pd.DataFrame) -> str:
     examples: list[Any] = list(gaps.head(5).itertuples())
     for play in examples:
         name = names[(play.logged_at, play.item, play.ms_played)]
-        text += f"\n  {play.logged_at:%Y-%m-%d %H:%M}  {play.item if pd.isna(name) else name}, {play.ms_played / 1000:.0f} s"
+        what = play.item if pd.isna(name) else name
+        text += f"\n  {play.logged_at:%Y-%m-%d %H:%M}  {what}, {play.ms_played / 1000:.0f} s"
     return text
 
 

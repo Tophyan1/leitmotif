@@ -9,7 +9,7 @@ import spotipy
 from leitmotif.client import RateLimited
 from leitmotif.era_ranking import Ranking, era_ranking
 from leitmotif.eras import Era
-from leitmotif.export import filter_by_date
+from leitmotif.export import filter_by_date, tracks_only
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
@@ -136,7 +136,7 @@ def create_era_playlists(
     merged = merge_releases(history) if ranking == "score" else None
     urls = {}
     for era in eras:
-        streams = filter_by_date(history, era.start, era.end)
+        streams = filter_by_date(tracks_only(history), era.start, era.end)
         description = era.description or f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
         uris = era_ranking(history, era, limit, ranking, weights, merged=merged)["spotify_track_uri"].tolist()
         uris = playable_releases(sp, uris, history)

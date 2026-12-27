@@ -32,7 +32,7 @@ build-backend = "uv_build"
 line-length = 120
 
 [tool.ruff.lint]
-extend-select = ["I"]
+extend-select = ["I", "E501"]  # the formatter leaves long docstrings and comments alone
 
 [tool.mypy]
 files = ["src"]

@@ -4,10 +4,9 @@ from pathlib import Path
 import pytest
 
 from leitmotif.client import RateLimited
-from leitmotif.eras import Era
 from leitmotif.new_export import ExportError, era_changes, import_export
 
-from .conftest import RECORDS, play, write_export
+from .conftest import RECORDS, era, play, write_export
 
 AUDIO = "Streaming_History_Audio_2024.json"
 NEWER = [*RECORDS, play("2024-03-05T10:00:00Z", "d"), play("2024-03-06T10:00:00Z", "a")]
@@ -137,15 +136,15 @@ def test_wrong_files_are_explained(tmp_path, current):
 
 def test_era_changes():
     known = [
-        Era("One", "2024-01-01", "2024-04-01"),
-        Era("Two", "2024-04-01", "2024-08-01"),
-        Era("Three", "2024-08-01", "2024-09-01"),
+        era("One", "2024-01-01", "2024-04-01"),
+        era("Two", "2024-04-01", "2024-08-01"),
+        era("Three", "2024-08-01", "2024-09-01"),
     ]
     found = [
-        Era("a", "2024-01-01", "2024-04-01"),
-        Era("b", "2024-04-01", "2024-09-01"),
-        Era("gap", "2024-09-01", "2024-10-01", kind="quiet"),
-        Era("c", "2024-10-01", "2025-01-01"),
+        era("a", "2024-01-01", "2024-04-01"),
+        era("b", "2024-04-01", "2024-09-01"),
+        era("gap", "2024-09-01", "2024-10-01", kind="quiet"),
+        era("c", "2024-10-01", "2025-01-01"),
     ]
     assert era_changes(known, known) == []
     assert era_changes(known, found) == [

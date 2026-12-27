@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 
-from leitmotif.eras import Era, save_eras
+from leitmotif.eras import save_eras
 from leitmotif.playlists.evergreens import evergreen_ranking
 from leitmotif.playlists.registry import RegisteredPlaylist, playlist_tracks_for
 
-from .conftest import WINTER_SPRING_GAP, history_from, names, play, plays
+from .conftest import WINTER_SPRING_GAP, era, history_from, names, play, plays
 
-ERAS = [*WINTER_SPRING_GAP, Era("Autumn", "2024-10-01", "2024-11-01")]
+ERAS = [*WINTER_SPRING_GAP, era("Autumn", "2024-10-01", "2024-11-01")]
 
 
 @pytest.fixture

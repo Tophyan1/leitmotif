@@ -40,8 +40,8 @@ def song_releases(history: pd.DataFrame) -> pd.DataFrame:
 
 
 def discovery_rate(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
-    """Per period: `New to you`, the share of plays within 90 days of discovering the song; `Discovered`, the songs first
-    played then; and `Kept`, the share of those you played again more than 90 days later.
+    """Per period: `New to you`, the share of plays within 90 days of discovering the song; `Discovered`, the songs
+    first played then; and `Kept`, the share of those you played again more than 90 days later.
 
     Periods with fewer than `min_plays` plays are empty, and so are those starting in the first 12 months of regular
     listening. `Kept` leaves out songs discovered in the history's last 180 days.
