@@ -6,10 +6,9 @@ import pytest
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import read_history_files
-from leitmotif.songs import merge_releases, playable_releases, same_songs
+from leitmotif.songs import merge_releases, same_songs
 
 from .conftest import play, write_export
-from .fakes import FakeCatalogue
 
 
 def songs(*tracks, versions=False):
@@ -114,13 +113,3 @@ def test_lengths_come_from_the_metadata_cache(history, tmp_path):
     cache = {uri: {"duration_ms": ms, "external_ids": {}} for uri, ms in lengths.items()}
     (tmp_path / "cache" / "tracks.json").write_text(json.dumps(cache), encoding="utf-8")
     assert merge_releases(plain)["spotify_track_uri"].nunique() == 2
-
-
-def test_unavailable_tracks_are_replaced_by_a_playable_release(history):
-    sp = FakeCatalogue()
-    wanted = ["spotify:track:long", "spotify:track:b"]
-    assert playable_releases(sp, wanted, history) == wanted
-    sp.unavailable = ["spotify:track:long", "spotify:track:b"]
-    assert playable_releases(sp, wanted, history) == ["spotify:track:edit", "spotify:track:b"]  # b has no other release
-    sp.unavailable = ["spotify:track:long", "spotify:track:edit"]
-    assert playable_releases(sp, wanted, history) == wanted

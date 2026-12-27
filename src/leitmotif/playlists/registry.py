@@ -28,10 +28,11 @@ from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.evergreens import evergreen_ranking
 from leitmotif.playlists.rediscover import rediscover_ranking
+from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 from leitmotif.playlists.writing import PlaylistDiff, create_playlist, update_playlist
 from leitmotif.scoring import listening_weights
-from leitmotif.songs import merge_releases, playable_releases
+from leitmotif.songs import merge_releases
 
 REGISTRY_FILE = DATA_DIR / "playlists.toml"
 

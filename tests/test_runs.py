@@ -1,5 +1,8 @@
 import datetime as dt
 import tomllib
+from dataclasses import replace
+
+import pandas as pd
 
 from leitmotif import tomlio
 from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
@@ -44,6 +47,19 @@ def test_run_is_saved_listed_and_reloaded(tmp_path):
     other = run_detection(history, None, DetectionParams(**(vars(SMALL) | {"min_weeks": 5})), tmp_path / "runs")
     assert list_runs(tmp_path / "runs")["run"].nunique() == 2
     assert other.id != run.id
+
+
+def test_runs_with_other_weights_have_their_own_id(tmp_path):
+    history = taste_history(tmp_path)
+    weights = pd.Series(1.0, index=history.index)
+    other_weights = weights.where(weights.index > 0, 0.5)
+
+    def run_id(weights, weighted=True):
+        return run_detection(history, weights, replace(SMALL, weighted=weighted), tmp_path / "runs").id
+
+    assert run_id(weights) == run_id(weights.copy())
+    assert len({run_id(weights), run_id(other_weights), run_id(None)}) == 3
+    assert run_id(weights, weighted=False) == run_id(other_weights, weighted=False)  # weights not used
 
 
 def test_compare_runs_matches_eras(tmp_path):

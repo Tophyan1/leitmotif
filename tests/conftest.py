@@ -88,7 +88,7 @@ def taste_history(tmp_path, silent_weeks=6):
 
 @pytest.fixture(autouse=True)
 def no_personal_cache(tmp_path, monkeypatch):
-    """Tests never read the real metadata cache."""
+    """Tests never read or write the real metadata cache."""
     monkeypatch.setattr("leitmotif.metadata.CACHE_DIR", tmp_path / "cache")
 
 
