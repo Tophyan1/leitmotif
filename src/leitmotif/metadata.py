@@ -144,7 +144,7 @@ def _cached_fetch[T](
         print(f"{label}: fetching {len(missing)} not in cache ({len(batches)} requests)")
     try:
         for batch in batches:
-            cache.update(zip(batch, fetch(batch)))
+            cache.update(zip(batch, fetch(batch), strict=True))
     finally:
         if batches:
             write_text(cache_file, json.dumps(cache, ensure_ascii=False))

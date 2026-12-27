@@ -34,4 +34,4 @@ jobs:
           SKIP: gitleaks # only looks at staged changes, and nothing is staged here
       - name: Tests
         if: ${{ !cancelled() }}
-        run: uv run pytest
+        run: uv run pytest --cov

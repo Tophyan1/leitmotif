@@ -49,8 +49,11 @@ def test_another_release_of_a_song_is_not_a_discovery(tmp_path, released):
 def test_a_short_first_play_is_not_a_discovery(tmp_path):
     history = history_from(
         tmp_path,
-        [play("2024-01-01T10:00:00Z", "a", ms=29_999), play("2024-02-01T10:00:00Z", "a")]
-        + [play("2024-01-01T11:00:00Z", "b", ms=5_000)],
+        [
+            play("2024-01-01T10:00:00Z", "a", ms=29999),
+            play("2024-02-01T10:00:00Z", "a"),
+            play("2024-01-01T11:00:00Z", "b", ms=5000),
+        ],
     )
     songs = song_releases(history)
     assert songs["name"].tolist() == ["Song a"]

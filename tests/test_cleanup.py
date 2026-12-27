@@ -120,7 +120,7 @@ def test_playlist_without_tracks_has_no_issues(tmp_path, monkeypatch, entries):
 
 def test_report(tmp_path, monkeypatch):
     monkeypatch.setattr(cleanup, "load_registry", list)
-    monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: {u: None for u in uris} | {"x": DURATION})
+    monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: dict.fromkeys(uris) | {"x": DURATION})
     h = history(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
     sp = FakeSpotify([track("spotify:track:a", "", "", is_playable=False), track("u:2", "Fine")])
     report = cleanup.cleanup_report(sp, h)
