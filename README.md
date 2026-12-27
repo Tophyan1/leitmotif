@@ -35,7 +35,7 @@ Besides the eras found in your listening, you can write down your own: copy `era
 
 - `notebooks/getting_started.ipynb`: the first run with your own export, step by step
 - `notebooks/stats.ipynb`: top tracks, artists and genres, skips, listening over time, listening patterns (hours, devices,
-  shuffle, skipping)
+  shuffle, skipping), new songs and the age of your music
 - `notebooks/era_playlists.ipynb`: preview and create one playlist per era, hand-entered or found in the data (dry
   run by default)
 - `notebooks/playlist_cleanup.ipynb`: songs you keep skipping, duplicates and unavailable songs in your playlists
@@ -88,6 +88,7 @@ One-off checks that aren't part of the package:
 - `timeline`: a chart of the obsessions over your eras
 - `skips`: what counts as a skip (the forward button before half of the track)
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
+- `discovery`: how much of your listening is new to you, and how old the music was when you played it
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
 - `history_page`: your music history as one local web page

@@ -62,19 +62,19 @@ def skip_shares(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) ->
     music = tracks_only(history)
     skipped = early_skips(music)
     shuffle = music["shuffle"].fillna(False).astype(bool)
-    period = _period(music, freq)
+    period = period_starts(music, freq)
     rates = {}
     for name, part in {"All plays": shuffle | True, "Shuffle on": shuffle, "Shuffle off": ~shuffle}.items():
         grouped = skipped[part].groupby(period[part])
         rates[name] = grouped.mean().where(grouped.size() >= min_plays)
-    return _every_period(pd.DataFrame(rates), freq)
+    return every_period(pd.DataFrame(rates), freq)
 
 
 def _shares(music: pd.DataFrame, label: pd.Series, order: list[str], freq: str, by: By, min_plays: int) -> pd.DataFrame:
-    period = _period(music, freq)
+    period = period_starts(music, freq)
     amounts = _amounts(music, by).groupby([period, label]).sum().unstack(fill_value=0)
     shares = amounts.div(amounts.sum(axis=1), axis=0)[period.value_counts().reindex(amounts.index) >= min_plays]
-    return _every_period(shares[[name for name in order if name in shares]], freq)
+    return every_period(shares[[name for name in order if name in shares]], freq)
 
 
 def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
@@ -83,14 +83,14 @@ def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
     return music["ms_played"] / 3_600_000 if by == "time" else pd.Series(1, index=music.index)
 
 
-def _period(music: pd.DataFrame, freq: str) -> pd.Series:
+def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:
     """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
     started = play_starts(music).dt.tz_localize(None)
     offset = pd.tseries.frequencies.to_offset(freq)
     return started.dt.normalize().map(offset.rollback).rename("period")
 
 
-def _every_period(table: pd.DataFrame, freq: str) -> pd.DataFrame:
+def every_period(table: pd.DataFrame, freq: str) -> pd.DataFrame:
     """From the first to the last period with data, with the ones between without data as empty rows."""
     table = table.dropna(how="all")
     if table.empty:

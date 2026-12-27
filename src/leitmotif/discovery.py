@@ -1,0 +1,118 @@
+"""How much of your listening is new to you, and how old the music was when you played it.
+
+Songs are counted, not tracks (ADR 0008), and only plays of at least 30 seconds. Release dates come from the metadata
+cache (`scoring.listening_weights` fills it); nothing is fetched here. The year in the ISRC is no help where Spotify's
+date is that of a re-release: some labels put the same year in all their codes.
+"""
+
+import pandas as pd
+
+from leitmotif.localtime import play_starts
+from leitmotif.metadata import cached_recordings
+from leitmotif.patterns import every_period, period_starts
+from leitmotif.scoring import FULL_LISTEN_MS
+from leitmotif.songs import merge_releases
+
+NEW_DAYS = 90  # a song is new to you this long after its first play
+JUDGED_AFTER_DAYS = 180  # whether you kept a song is only judged this long after its first play
+WARM_UP_MONTHS = 12  # at first every song looks new
+REGULAR_PLAYS = (
+    20  # a month, as in the history page: the first one with this many starts the warm-up, not a few stray plays
+)
+AGES = ["Under 1 year", "1 to 10 years", "Over 10 years"]
+
+
+def song_releases(history: pd.DataFrame) -> pd.DataFrame:
+    """Per song: when you `discovered` it (its first play of at least 30 seconds), when it was `released` (the earliest
+    date among its releases you played; empty if unknown) and its `plays`, most played first."""
+    songs = (
+        _song_plays(history)
+        .groupby("spotify_track_uri")
+        .agg(
+            name=("master_metadata_track_name", "first"),
+            artist=("master_metadata_album_artist_name", "first"),
+            discovered=("discovered", "first"),
+            released=("released", "first"),
+            plays=("started", "size"),
+        )
+    )
+    return songs.sort_values("plays", ascending=False, kind="stable").reset_index()
+
+
+def discovery_rate(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
+    """Per period: `New to you`, the share of plays within 90 days of discovering the song; `Discovered`, the songs first
+    played then; and `Kept`, the share of those you played again more than 90 days later.
+
+    Periods with fewer than `min_plays` plays are empty, and so are those starting in the first 12 months of regular
+    listening. `Kept` leaves out songs discovered in the history's last 180 days.
+    """
+    plays = _song_plays(history)
+    period = period_starts(plays, freq)
+    since = plays["started"] - plays["discovered"]
+    songs = pd.DataFrame(
+        {
+            "period": period.groupby(plays["spotify_track_uri"]).min(),
+            "discovered": plays.groupby("spotify_track_uri")["discovered"].first(),
+            "kept": (since > pd.Timedelta(days=NEW_DAYS)).groupby(plays["spotify_track_uri"]).any(),
+        }
+    )
+    judged = songs[songs["discovered"] <= plays["started"].max() - pd.Timedelta(days=JUDGED_AFTER_DAYS)]
+    size = period.value_counts().sort_index()
+    table = pd.DataFrame(
+        {
+            "New to you": (since <= pd.Timedelta(days=NEW_DAYS)).groupby(period).mean(),
+            "Discovered": songs.groupby("period").size().reindex(size.index, fill_value=0).astype("Int64"),
+            "Kept": judged.groupby("period")["kept"].mean().reindex(size.index),
+        }
+    )
+    shown = (size >= min_plays) & (size.index >= _warmed_up(plays))
+    return every_period(table[shown], freq)
+
+
+def release_ages(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
+    """Per period: the share of plays per age of the song when you played it, of the plays whose release date is known,
+    and `Known date`, the share of all plays that is.
+
+    A song played before its release date (Spotify has some wrong) counts as under 1 year. Periods with fewer than
+    `min_plays` plays with a known date are empty.
+    """
+    plays = _song_plays(history)
+    period = period_starts(plays, freq)
+    known = plays["released"].notna()
+    age = pd.Series(AGES[2], index=plays.index)
+    for name, years in [(AGES[1], 10), (AGES[0], 1)]:
+        age[plays["started"] < plays["released"] + pd.DateOffset(years=years)] = name
+    counts = age[known].groupby([period[known], age[known]]).size().unstack(fill_value=0)
+    counts = counts.reindex(columns=AGES, fill_value=0)
+    total = counts.sum(axis=1)
+    shares = counts.div(total, axis=0).assign(**{"Known date": known.groupby(period).mean().reindex(total.index)})
+    return every_period(shares[total >= min_plays].rename_axis(columns=None), freq)
+
+
+def release_decades(history: pd.DataFrame) -> pd.DataFrame:
+    """Plays, hours and share of plays per decade the songs were released in; "Unknown" for those without a date."""
+    plays = _song_plays(history)
+    year = plays["released"].dt.year
+    decade = (year // 10 * 10).map(lambda y: "Unknown" if pd.isna(y) else f"{y:.0f}s").rename("decade")
+    table = plays.groupby(decade).agg(plays=("ms_played", "size"), hours=("ms_played", "sum"))
+    return table.assign(hours=table["hours"] / 3_600_000, share=table["plays"] / len(plays))
+
+
+def _song_plays(history: pd.DataFrame) -> pd.DataFrame:
+    """Plays of at least 30 seconds, one URI per song, with `started`, and the song's `discovered` and `released`."""
+    merged = merge_releases(history)
+    song = merged["spotify_track_uri"]
+    played = history.loc[merged.index, "spotify_track_uri"].astype("object")
+    released = cached_recordings()["release_date"].reindex(played).set_axis(merged.index)
+    merged = merged.assign(
+        started=play_starts(merged).dt.tz_localize(None), released=released.groupby(song).transform("min")
+    )
+    plays = merged[merged["ms_played"] >= FULL_LISTEN_MS]
+    return plays.assign(discovered=plays.groupby("spotify_track_uri")["started"].transform("min"))
+
+
+def _warmed_up(plays: pd.DataFrame) -> pd.Timestamp:
+    """When 12 months of regular listening have passed; never if there was no regular listening."""
+    months = period_starts(plays, "MS").value_counts()
+    regular = months.index[months >= REGULAR_PLAYS]
+    return regular.min() + pd.DateOffset(months=WARM_UP_MONTHS) if len(regular) else pd.Timestamp.max

@@ -61,6 +61,10 @@ The owner is the main user; friends may later clone it and run it with their own
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
+- `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
+  `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
+  discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
+  `metadata.cached_recordings`; fetches nothing.
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
   `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
