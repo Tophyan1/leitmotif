@@ -14,10 +14,9 @@ from itertools import pairwise
 from typing import Any
 
 import pandas as pd
-import spotipy
 
 from leitmotif.export import tracks_only
-from leitmotif.metadata import BATCH_SIZE, cached_recordings
+from leitmotif.metadata import cached_recordings
 
 MAX_LENGTH_DIFFERENCE = 15.0  # seconds
 _FEATURING = r"\s*[(\[]\s*(?:feat|ft|featuring)\b[^)\]]*[)\]]|\s+-?\s*(?:feat\.|ft\.|featuring\s)(?:(?!\s-\s)[^(\[])*"
@@ -109,41 +108,15 @@ def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFram
     """
     music = tracks_only(history)
     uris = music["spotify_track_uri"].astype("object")
-    main = uris.map(same_songs(_played_tracks(music), versions))
+    main = uris.map(same_songs(played_tracks(music), versions))
     merged = music.assign(spotify_track_uri=main.astype("string"))
     for column in ["master_metadata_track_name", "master_metadata_album_artist_name"]:
         merged[column] = main.map(music[column].groupby(uris).first()).astype("string")
     return merged
 
 
-def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFrame) -> list[str]:
-    """`uris` with each track Spotify can't play in your country replaced by the most played release of the same song
-    that it can. Songs without one keep their track, as it may come back. `sp` must be logged in."""
-    unavailable = [uri for uri, playable in _playable(sp, uris).items() if not playable]
-    if not unavailable:
-        return uris
-    tracks = _played_tracks(tracks_only(history)).sort_values("plays", ascending=False, kind="stable")
-    song = same_songs(tracks)
-    others = {
-        uri: [u for u in tracks.index[song.reindex(tracks.index) == song[uri]] if u not in uris]
-        for uri in unavailable
-        if uri in song.index
-    }
-    playable = _playable(sp, [u for group in others.values() for u in group])
-    swaps = {uri: next((u for u in group if playable[u]), uri) for uri, group in others.items()}
-    return list(dict.fromkeys(swaps.get(uri, uri) for uri in uris))
-
-
-def _playable(sp: spotipy.Spotify, uris: list[str]) -> dict[str, bool]:
-    found: dict[str, bool] = {}
-    for i in range(0, len(uris), BATCH_SIZE):
-        batch = uris[i : i + BATCH_SIZE]
-        tracks = sp.tracks(batch, market="from_token")["tracks"]
-        found |= {uri: bool(t) and t.get("is_playable") is not False for uri, t in zip(batch, tracks, strict=True)}
-    return found
-
-
-def _played_tracks(music: pd.DataFrame) -> pd.DataFrame:
+def played_tracks(music: pd.DataFrame) -> pd.DataFrame:
+    """Title, artist, plays, and the cached length and ISRC of each track in `music`: the input of `same_songs`."""
     tracks = music.groupby(music["spotify_track_uri"].astype("object")).agg(
         name=("master_metadata_track_name", "first"),
         artist=("master_metadata_album_artist_name", "first"),

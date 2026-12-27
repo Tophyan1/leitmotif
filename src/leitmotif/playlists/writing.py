@@ -10,8 +10,9 @@ from leitmotif.client import RateLimited
 from leitmotif.era_ranking import Ranking, era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import filter_by_date
+from leitmotif.playlists.releases import playable_releases
 from leitmotif.scoring import listening_weights
-from leitmotif.songs import merge_releases, playable_releases
+from leitmotif.songs import merge_releases
 
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 # Modify to create and update playlists; read-private to find your own private playlists by name.

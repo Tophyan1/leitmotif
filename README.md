@@ -97,6 +97,7 @@ One-off checks that aren't part of the package:
 
 - `writing`: create and update playlists, e.g. one per era
 - `registry`: which playlists this toolkit made, to update them in place
+- `releases`: swaps tracks unavailable in your country for another release of the same song
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era
 - `seasonal`: songs that come back in the same season or month, e.g. every summer

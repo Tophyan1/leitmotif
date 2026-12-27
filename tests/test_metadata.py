@@ -1,4 +1,4 @@
-from leitmotif.metadata import artist_uris, get_tracks
+from leitmotif.metadata import artist_uris, get_artists, get_tracks
 
 
 class FakeSpotify:
@@ -11,6 +11,9 @@ class FakeSpotify:
             "tracks": [None if u.endswith("missing") else {"uri": u, "artists": [{"uri": "artist:1"}]} for u in uris]
         }
 
+    def artists(self, uris):
+        return {"artists": [{"uri": u} for u in uris]}
+
 
 def test_fetches_only_uncached_and_persists(tmp_path):
     sp = FakeSpotify()
@@ -21,6 +24,12 @@ def test_fetches_only_uncached_and_persists(tmp_path):
     second = get_tracks(sp, ["spotify:track:1", "spotify:track:2"], cache_dir=tmp_path)
     assert sp.requests == [["spotify:track:1", "spotify:track:missing"], ["spotify:track:2"]]
     assert set(second) == {"spotify:track:1", "spotify:track:2"}
+
+
+def test_the_default_cache_is_not_the_real_one_in_tests(tmp_path):
+    get_tracks(FakeSpotify(), ["spotify:track:1"])
+    get_artists(FakeSpotify(), ["spotify:artist:1"])
+    assert sorted(f.name for f in (tmp_path / "cache").iterdir()) == ["artists.json", "tracks.json"]
 
 
 def test_batches_of_50(tmp_path):

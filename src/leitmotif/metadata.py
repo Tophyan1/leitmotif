@@ -17,19 +17,19 @@ from leitmotif.paths import CACHE_DIR
 BATCH_SIZE = 50  # API maximum for /tracks and /artists
 
 
-def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path = CACHE_DIR) -> dict[str, dict | None]:
+def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, dict | None]:
     """Track objects for the given URIs, fetching only those not cached yet."""
-    return _cached_fetch(uris, cache_dir / "tracks.json", lambda batch: sp.tracks(batch)["tracks"], "tracks")
+    return _cached_fetch(uris, _cache_file("tracks", cache_dir), lambda batch: sp.tracks(batch)["tracks"], "tracks")
 
 
-def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path = CACHE_DIR) -> dict[str, dict | None]:
+def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, dict | None]:
     """Artist objects for the given URIs, fetching only those not cached yet."""
-    return _cached_fetch(uris, cache_dir / "artists.json", lambda batch: sp.artists(batch)["artists"], "artists")
+    return _cached_fetch(uris, _cache_file("artists", cache_dir), lambda batch: sp.artists(batch)["artists"], "artists")
 
 
 def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:
     """`duration_ms` and `isrc` (the recording's code) per URI, of the tracks in the cache; fetches nothing."""
-    cache_file = (cache_dir or CACHE_DIR) / "tracks.json"
+    cache_file = _cache_file("tracks", cache_dir)
     return _recordings(cache_file, cache_file.stat().st_mtime_ns if cache_file.exists() else None)
 
 
@@ -100,6 +100,11 @@ def _cached_fetch(
         if batches:
             _write_cache(cache_file, cache)
     return {u: cache[u] for u in wanted if u in cache}
+
+
+def _cache_file(name: str, cache_dir: Path | None) -> Path:
+    # CACHE_DIR is looked up here, not as a parameter's default, so tests can point it elsewhere
+    return (cache_dir or CACHE_DIR) / f"{name}.json"
 
 
 def _read_cache(cache_file: Path) -> dict[str, dict | None]:

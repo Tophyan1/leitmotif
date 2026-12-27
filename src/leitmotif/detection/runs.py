@@ -2,11 +2,11 @@
 
 Each run is a folder `data/runs/era-detection/<run id>/` with:
 
-- `params.toml`: the detection settings, the data it ran on and the code version;
+- `params.toml`: the detection settings, the data it ran on (with a hash of the play weights) and the code version;
 - `eras.toml`: the eras found, plus transitions and quiet periods between them (same format as `data/eras.toml`);
 - `summary.toml`: numbers describing the result.
 
-The run id is a hash of settings, data and code version, so re-running the same thing overwrites the same folder.
+The run id is a hash of settings, data, weights and code version, so re-running the same thing overwrites the same folder.
 """
 
 import datetime as dt
@@ -25,6 +25,7 @@ from leitmotif.detection.coherent_eras import coherent_eras, weekly_profiles
 from leitmotif.eras import Era, era_overlap, load_eras, music_eras_only, save_eras
 from leitmotif.export import tracks_only
 from leitmotif.paths import DATA_DIR, REPO_ROOT
+from leitmotif.scoring import weights_for
 
 RUNS_DIR = DATA_DIR / "runs" / "era-detection"
 
@@ -85,6 +86,7 @@ def run_detection(
         "first_play": music["ts"].min().date(),
         "last_play": music["ts"].max().date(),
         "music_plays": len(music),
+        "weights": _weights_hash(music, weights if params.weighted else None),
     }
     params_dict = vars(params).copy()
     code = _code_version()
@@ -172,6 +174,14 @@ def _weeks(era: Era) -> int:
 
 def _shift(a: str, b: str) -> int:
     return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days // 7
+
+
+def _weights_hash(music: pd.DataFrame, weights: pd.Series | None) -> str:
+    """Tells runs with other play weights apart, e.g. from before more track lengths were cached; "none" without."""
+    if weights is None:
+        return "none"
+    used = weights_for(music, weights).astype("float64").round(6)
+    return hashlib.sha256(used.to_numpy().tobytes()).hexdigest()[:10]
 
 
 def _run_id(params: dict[str, Any], data: dict[str, Any], code: dict[str, Any]) -> str:

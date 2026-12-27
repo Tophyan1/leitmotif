@@ -32,7 +32,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
-  the artist's remixes); `playable_releases(sp, uris, history)` swaps unavailable tracks before a playlist is written.
+  the artist's remixes); `played_tracks(music)` makes its input table.
   Era detection (`detection.coherent_eras`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute. Quota (since July 2026, unpublished)
@@ -76,6 +76,8 @@ The owner is the main user; friends may later clone it and run it with their own
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
+- `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
+  same song before a playlist is written.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
   an era renamed in its file is found by the dates kept in the registry (`current_entry`, `find_registered`);
@@ -100,7 +102,7 @@ The owner is the main user; friends may later clone it and run it with their own
   A/B choice; with `include_gaps`, the periods between are returned as `Era`s of
   kind "transition" or "quiet").
 - `runs.py`: `DetectionParams`, `run_detection` saves each run to `data/runs/era-detection/<id>/` (`params.toml`,
-  `eras.toml`, `summary.toml`; id = hash of settings, data, commit); `load_run`, `list_runs`, `compare_runs`.
+  `eras.toml`, `summary.toml`; id = hash of settings, data, play weights, commit); `load_run`, `list_runs`, `compare_runs`.
 - `sweep.py`: `run_metrics` (coherence, distinctness, specificity, stability), `sweep(grid)`, `finalists`,
   `visibly_different`.
 - `abtest.py`: `ABTest(experiment)`: `add_pair(context, {variant: lines})` with random sides, `judge()` widget,
