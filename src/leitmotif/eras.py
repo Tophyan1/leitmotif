@@ -1,16 +1,18 @@
-"""Eras: named periods of your life, written by hand or found in the listening (see `detection`), and the files they are in."""
+"""Eras: named periods of your life, written by hand or found in the listening (see `detection`), and their files."""
 
 import datetime as dt
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Literal, get_args
 
 from leitmotif import tomlio
 from leitmotif.paths import DATA_DIR
 
 ERAS_FILE = DATA_DIR / "eras.toml"  # your own
 DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"  # found by `coherent_eras.coherent_eras`
-ERA_KINDS = ("era", "transition", "quiet")
+EraKind = Literal["era", "transition", "quiet"]
+ERA_KINDS: tuple[EraKind, ...] = get_args(EraKind)
 
 
 @dataclass(frozen=True)
@@ -22,14 +24,29 @@ class Era:
     """
 
     name: str
-    start: str
-    end: str
-    kind: str = "era"
+    start: dt.date
+    end: dt.date
+    kind: EraKind = "era"
     description: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in ERA_KINDS:
             raise ValueError(f"Era kind must be one of {ERA_KINDS}, not {self.kind!r}")
+        for day in (self.start, self.end):
+            if type(day) is not dt.date:  # timestamps are dates too, but don't compare with them
+                raise TypeError(f"Dates of era {self.name!r} must be datetime.date, not {day!r}")
+        if self.start >= self.end:
+            raise ValueError(f"Era {self.name!r} must end after it starts, not {self.start} to {self.end}")
+
+    @property
+    def days(self) -> int:
+        """Length in days."""
+        return (self.end - self.start).days
+
+
+def as_date(value: Any) -> dt.date:
+    """A date from a TOML file, written as a date or as a string like "2024-01-01"."""
+    return dt.date.fromisoformat(str(value))
 
 
 def load_eras(path: Path = ERAS_FILE) -> list[Era]:
@@ -41,8 +58,8 @@ def load_eras(path: Path = ERAS_FILE) -> list[Era]:
     return [
         Era(
             name=era["name"],
-            start=str(era["start"]),
-            end=str(era["end"]),
+            start=as_date(era["start"]),
+            end=as_date(era["end"]),
             kind=era.get("kind", "era"),
             description=era.get("description", ""),
         )
@@ -53,7 +70,7 @@ def load_eras(path: Path = ERAS_FILE) -> list[Era]:
 def save_eras(eras: list[Era], path: Path, header: str = "") -> None:
     """Write eras in the format `load_eras` reads (no comments are kept; use `header` for a note on top)."""
     rows = [
-        {"name": era.name, "start": dt.date.fromisoformat(era.start), "end": dt.date.fromisoformat(era.end)}
+        {"name": era.name, "start": era.start, "end": era.end}
         | ({"kind": era.kind} if era.kind != "era" else {})
         | ({"description": era.description} if era.description else {})
         for era in eras
@@ -68,8 +85,6 @@ def music_eras_only(eras: list[Era]) -> list[Era]:
 
 def era_overlap(a: Era, b: Era) -> float:
     """Shared days of two periods divided by the days covered by either (0 to 1)."""
-    a0, a1 = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
-    b0, b1 = dt.date.fromisoformat(b.start), dt.date.fromisoformat(b.end)
-    shared = (min(a1, b1) - max(a0, b0)).days
-    either = (max(a1, b1) - min(a0, b0)).days
-    return max(shared, 0) / either if either else 0.0
+    shared = (min(a.end, b.end) - max(a.start, b.start)).days
+    either = (max(a.end, b.end) - min(a.start, b.start)).days
+    return max(shared, 0) / either

@@ -1,13 +1,16 @@
+from dataclasses import replace
+
 import pandas as pd
 import pytest
 
 from leitmotif.client import RateLimited
-from leitmotif.eras import Era, load_eras, save_eras
+from leitmotif.eras import load_eras, save_eras
 from leitmotif.playlists.writing import create_era_playlists, create_playlist, playlist_diff, update_playlist
 
+from .conftest import era
 from .fakes import FakePlaylistItems, FakeSpotify
 
-ERAS = [Era("January", "2024-01-01", "2024-02-01"), Era("February", "2024-02-01", "2024-03-01")]
+ERAS = [era("January", "2024-01-01", "2024-02-01"), era("February", "2024-02-01", "2024-03-01")]
 
 
 def test_dry_run_creates_nothing():
@@ -37,9 +40,15 @@ def test_create_era_playlists(history):
     assert sp.added == [["spotify:track:a", "spotify:track:b"], ["spotify:track:c"]]
 
 
+def test_era_description_counts_only_music(history):
+    sp = FakeSpotify()
+    create_era_playlists(sp, history, ERAS[:1], dry_run=False, ranking="streams")
+    assert sp.created == [("January", "Start date: 2024-01-01 | End date: 2024-02-01 | Streams: 4")]  # not the episode
+
+
 def test_eras_with_the_same_name_keep_their_own_songs(history):
     sp = FakeSpotify()
-    eras = [Era("Same", era.start, era.end) for era in ERAS]
+    eras = [replace(e, name="Same") for e in ERAS]
     create_era_playlists(sp, history, eras, dry_run=False, weights=pd.Series(1.0, index=history.index))
     assert [set(uris) for uris in sp.added] == [{"spotify:track:a", "spotify:track:b"}, {"spotify:track:c"}]
 
@@ -80,7 +89,7 @@ def test_public_playlist_that_cannot_be_deleted_is_named(monkeypatch):
 
 
 def test_era_description_is_used_and_saved(history, tmp_path):
-    eras = [Era("Era 01 · January", "2024-01-01", "2024-02-01", description="Jan 2024 · a and b")]
+    eras = [era("Era 01 · January", "2024-01-01", "2024-02-01", description="Jan 2024 · a and b")]
     sp = FakeSpotify()
     create_era_playlists(sp, history, eras + ERAS[1:], dry_run=False, ranking="streams")
     assert sp.created[0] == ("Era 01 · January", "Jan 2024 · a and b")

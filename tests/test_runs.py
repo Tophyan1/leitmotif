@@ -23,7 +23,7 @@ def test_toml_roundtrip():
 def test_coherent_eras_with_gaps_marks_quiet_and_transition(tmp_path):
     profiles = weekly_profiles(taste_history(tmp_path), by="artist")
     eras = coherent_eras(profiles, bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1, include_gaps=True)
-    assert [(e.kind, e.start, e.end) for e in eras] == [
+    assert [(e.kind, str(e.start), str(e.end)) for e in eras] == [
         ("era", "2024-01-01", "2024-02-26"),
         ("quiet", "2024-02-26", "2024-04-08"),
         ("era", "2024-04-08", "2024-06-03"),

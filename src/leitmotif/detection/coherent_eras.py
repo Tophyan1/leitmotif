@@ -10,7 +10,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from leitmotif.eras import Era
+from leitmotif.eras import Era, EraKind
 from leitmotif.export import tracks_only
 from leitmotif.scoring import weights_for
 
@@ -110,15 +110,13 @@ def coherent_eras(
     return eras
 
 
-def _period(weeks: pd.DatetimeIndex, i: int, j: int, week_end: pd.Timestamp, kind: str) -> Era:
+def _period(weeks: pd.DatetimeIndex, i: int, j: int, week_end: pd.Timestamp, kind: EraKind) -> Era:
     start = weeks[i]
     end = weeks[j] if j < len(weeks) else week_end
     label = f"{start:%Y-%m} to {weeks[j - 1]:%Y-%m}"
-    return Era(
-        name=label if kind == "era" else f"{kind} {label}", start=f"{start:%Y-%m-%d}", end=f"{end:%Y-%m-%d}", kind=kind
-    )
+    return Era(label if kind == "era" else f"{kind} {label}", start.date(), end.date(), kind)
 
 
 def _gap(weeks: pd.DatetimeIndex, usable: np.ndarray, i: int, j: int, week_end: pd.Timestamp) -> Era:
-    kind = "quiet" if (~usable[i:j]).mean() > 0.5 else "transition"
+    kind: EraKind = "quiet" if (~usable[i:j]).mean() > 0.5 else "transition"
     return _period(weeks, i, j, week_end, kind)

@@ -5,7 +5,7 @@ A song's obsession is its best 7 days: the week with the most weighted plays (se
 
 import pandas as pd
 
-from leitmotif.export import filter_by_date
+from leitmotif.export import Date, filter_by_date
 from leitmotif.scoring import best_windows, weights_for
 from leitmotif.songs import merge_releases
 
@@ -16,8 +16,8 @@ MIN_BURST = 7.0  # weighted plays in the best week: once a day
 def obsessions(
     history: pd.DataFrame,
     weights: pd.Series | None = None,
-    start: str | None = None,
-    end: str | None = None,
+    start: Date | None = None,
+    end: Date | None = None,
     min_burst: float = MIN_BURST,
     limit: int | None = None,
     days: int = OBSESSION_DAYS,
@@ -26,9 +26,10 @@ def obsessions(
     """Each song's best `days` days between `start` (included) and `end` (excluded), biggest first.
 
     `burst` is the weighted plays in that window, `streams` all plays in it, `start` and `end` its first and last
-    day (UTC; at most the last day with a play), and `share` its part of all weighted listening in those days. `weights` are per-play weights aligned
-    with `history` (default: 1 per play). A longer window, e.g. `days=90`, finds songs played steadily rather than
-    binged; raise `min_burst` with it. `versions` counts remixes and edits as the same song.
+    day (UTC; at most the last day with a play), and `share` its part of all weighted listening in those days.
+    `weights` are per-play weights aligned with `history` (default: 1 per play). A longer window, e.g. `days=90`,
+    finds songs played steadily rather than binged; raise `min_burst` with it. `versions` counts remixes and edits
+    as the same song.
     """
     music = merge_releases(history, versions)
     weight = weights_for(music, weights)

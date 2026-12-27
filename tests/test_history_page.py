@@ -3,11 +3,10 @@ import re
 
 import pytest
 
-from leitmotif.eras import Era
 from leitmotif.export import read_history_files
 from leitmotif.history_page import history_data, history_page, periods_between, write_history_page
 
-from .conftest import play, write_export
+from .conftest import era, play, write_export
 
 
 @pytest.fixture
@@ -29,28 +28,28 @@ def daily(month, plays_a_day, track="a", days=28):
 
 def test_periods_between_eras(load):
     history = load(*daily(1, 4), *daily(2, 4), *daily(3, 1), *daily(4, 4))
-    eras = [Era("One", "2024-01-01", "2024-02-01"), Era("Two", "2024-03-01", "2024-03-02")]
-    assert [(p.kind, p.start, p.end) for p in periods_between(history, eras)] == [
+    eras = [era("One", "2024-01-01", "2024-02-01"), era("Two", "2024-03-01", "2024-03-02")]
+    assert [(p.kind, str(p.start), str(p.end)) for p in periods_between(history, eras)] == [
         ("transition", "2024-02-01", "2024-03-01"),
         ("quiet", "2024-03-02", "2024-04-29"),
     ]
-    eras = [Era("One", "2024-01-01", "2024-03-01"), Era("Two", "2024-04-01", "2025-01-01")]
+    eras = [era("One", "2024-01-01", "2024-03-01"), era("Two", "2024-04-01", "2025-01-01")]
     assert [p.kind for p in periods_between(history, eras)] == ["quiet"]
 
 
 def test_periods_between_skips_short_empty_and_overlapped_ones(load):
     history = load(*daily(1, 4), *daily(4, 4))
-    short = [Era("One", "2024-01-01", "2024-01-15"), Era("Two", "2024-01-22", "2024-05-01")]
+    short = [era("One", "2024-01-01", "2024-01-15"), era("Two", "2024-01-22", "2024-05-01")]
     assert periods_between(history, short) == []
-    empty = [Era("One", "2024-01-01", "2024-02-01"), Era("Two", "2024-04-01", "2024-05-01")]
+    empty = [era("One", "2024-01-01", "2024-02-01"), era("Two", "2024-04-01", "2024-05-01")]
     assert periods_between(history, empty) == []
-    nested = [Era("Long", "2024-01-01", "2024-05-01"), Era("Inside", "2024-01-05", "2024-01-10")]
+    nested = [era("Long", "2024-01-01", "2024-05-01"), era("Inside", "2024-01-05", "2024-01-10")]
     assert periods_between(history, nested) == []
 
 
 def test_history_data(load):
     history = load(play("2022-05-01T10:00:00Z", "stray"), *daily(1, 2, "a"), *daily(2, 1, "b"))
-    data = history_data(history, {"Eras": [Era("January", "2024-01-01", "2024-02-01", description="Cold")]})
+    data = history_data(history, {"Eras": [era("January", "2024-01-01", "2024-02-01", description="Cold")]})
     assert data["chart_start"] == "2024-01-01" and data["first"] == "2022-05-01"
     assert data["totals"]["plays"] == 85 and data["totals"]["songs"] == 3
     assert len(data["months"]) == 22  # months without plays are there too
@@ -62,7 +61,7 @@ def test_history_data(load):
 
 
 def test_an_era_without_plays_is_empty(load):
-    data = history_data(load(*daily(1, 1)), {"Eras": [Era("Before", "2020-01-01", "2021-01-01")]})
+    data = history_data(load(*daily(1, 1)), {"Eras": [era("Before", "2020-01-01", "2021-01-01")]})
     period = data["era_sets"][0]["periods"][0]
     assert (period["plays"], period["songs"], period["artists"]) == (0, [], [])
 
@@ -70,7 +69,7 @@ def test_an_era_without_plays_is_empty(load):
 def test_page_keeps_titles_from_breaking_out_of_the_data(load, tmp_path):
     history = load(*daily(1, 1, "</script><script>alert(1)</script>"))
     path = write_history_page(
-        history, {"Eras": [Era("All", "2024-01-01", "2024-02-01")]}, path=tmp_path / "r" / "h.html"
+        history, {"Eras": [era("All", "2024-01-01", "2024-02-01")]}, path=tmp_path / "r" / "h.html"
     )
     page = path.read_text(encoding="utf-8")
     assert "<script>alert" not in page and "__HISTORY_DATA__" not in page

@@ -6,7 +6,8 @@ Each run is a folder `data/runs/era-detection/<run id>/` with:
 - `eras.toml`: the eras found, plus transitions and quiet periods between them (same format as `data/eras.toml`);
 - `summary.toml`: numbers describing the result.
 
-The run id is a hash of settings, data, weights and code version, so re-running the same thing overwrites the same folder.
+The run id is a hash of settings, data, weights and code version, so re-running the same thing overwrites the same
+folder.
 """
 
 import datetime as dt
@@ -98,7 +99,7 @@ def run_detection(
 
 def summarize(eras: list[Era]) -> dict[str, Any]:
     """Basic numbers about a run: how many eras, and how much of the listened time they cover."""
-    weeks = {kind: sum(_weeks(e) for e in eras if e.kind == kind) for kind in ("era", "transition", "quiet")}
+    weeks = {kind: sum(e.days // 7 for e in eras if e.kind == kind) for kind in ("era", "transition", "quiet")}
     listened = weeks["era"] + weeks["transition"]
     return {
         "eras": sum(e.kind == "era" for e in eras),
@@ -168,12 +169,8 @@ def compare_runs(a: Run, b: Run) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _weeks(era: Era) -> int:
-    return (dt.date.fromisoformat(era.end) - dt.date.fromisoformat(era.start)).days // 7
-
-
-def _shift(a: str, b: str) -> int:
-    return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days // 7
+def _shift(a: dt.date, b: dt.date) -> int:
+    return (b - a).days // 7
 
 
 def _weights_hash(music: pd.DataFrame, weights: pd.Series | None) -> str:

@@ -42,7 +42,10 @@ def test_coherent_eras_finds_each_taste_and_skips_silence(tmp_path):
     ]
     history = load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
     eras = coherent_eras(weekly_profiles(history, by="artist"), bar=0.5, min_weeks=4, smooth_weeks=1, min_plays=1)
-    assert [(era.start, era.end) for era in eras] == [("2024-01-01", "2024-02-26"), ("2024-03-25", "2024-05-20")]
+    assert [(str(e.start), str(e.end)) for e in eras] == [
+        ("2024-01-01", "2024-02-26"),
+        ("2024-03-25", "2024-05-20"),
+    ]
 
 
 def test_coherent_eras_need_min_weeks(tmp_path):

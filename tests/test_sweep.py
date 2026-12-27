@@ -2,9 +2,8 @@ import pandas as pd
 
 from leitmotif.detection.runs import Run, list_runs
 from leitmotif.detection.sweep import finalists, run_metrics, sweep, visibly_different
-from leitmotif.eras import Era
 
-from .conftest import SMALL, taste_history
+from .conftest import SMALL, era, taste_history
 
 
 def test_run_metrics_on_two_clean_tastes(tmp_path):
@@ -57,8 +56,8 @@ def test_visibly_different():
     def run(*eras):
         return Run(path=None, params={}, data={}, code={}, eras=list(eras))
 
-    a = run(Era("a", "2024-01-01", "2024-04-01"))
-    nearly = run(Era("b", "2024-01-01", "2024-03-25"))
-    shifted = run(Era("c", "2024-02-15", "2024-06-01"))
+    a = run(era("a", "2024-01-01", "2024-04-01"))
+    nearly = run(era("b", "2024-01-01", "2024-03-25"))
+    shifted = run(era("c", "2024-02-15", "2024-06-01"))
     assert not visibly_different(a, nearly)
     assert visibly_different(a, shifted)

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import spotipy
 
-from leitmotif.export import filter_by_date, tracks_only
+from leitmotif.export import Date, filter_by_date, tracks_only
 from leitmotif.metadata import get_tracks, tracks_frame
 
 FULL_LISTEN_MS = 30_000  # used as completion when a track's duration is unknown: Spotify's stream threshold
@@ -88,8 +88,8 @@ def weights_for(music: pd.DataFrame, weights: pd.Series | None) -> pd.Series:
 
 def era_scores(
     history: pd.DataFrame,
-    start: str | None,
-    end: str | None,
+    start: Date | None,
+    end: Date | None,
     weights: pd.Series | None = None,
     pseudocount: float = 5.0,
     max_lift: float = 10.0,

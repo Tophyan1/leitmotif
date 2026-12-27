@@ -47,7 +47,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (same, durations from the API), `weights_for(music, weights)` (use it wherever a function takes `weights`: 1 per play
   without them, raises if they don't cover the plays), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
-- `eras.py`: `Era` (optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
+- `eras.py`: `Era` (`start` and `end` are `datetime.date`; optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
   `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`.
 - `era_ranking.py`: `era_ranking` / `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played
   of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
