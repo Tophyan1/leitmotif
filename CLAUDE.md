@@ -15,8 +15,11 @@ The owner is the main user; friends may later clone it and run it with their own
 ## Environment
 
 - **uv** (`pyproject.toml`, `uv.lock`, Python 3.13): `uv run …`, `uv add …`. Tests: `uv run pytest`.
-- Pre-commit: ruff (lint + format, line length 120), nbstripout, gitleaks, file checks. If a hook modifies files,
+- Pre-commit: ruff (lint + format, line length 120), mypy, nbstripout, gitleaks, file checks. If a hook modifies files,
   re-stage and commit again.
+- Types: `uv run mypy` checks `src/` with `pandas-stubs`. Rows from `itertuples()` go in a `list[Any]`, as the stubs can't
+  know their columns.
+- CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests, on every pull request and on `main`.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 
 ## Architecture (`src/leitmotif/`)

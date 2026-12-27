@@ -16,9 +16,12 @@ dev = [
     "ipykernel>=7.4.0",
     "ipywidgets>=8.1.9",
     "jupyter>=1.1.1",
+    "mypy>=2.5.0",
+    "pandas-stubs>=3.1.2.261202",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "types-requests>=2.33.0.20261030",
 ]
 
 [build-system]
@@ -30,3 +33,13 @@ line-length = 120
 
 [tool.ruff.lint]
 extend-select = ["I"]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["spotipy.*", "ipywidgets.*"]  # no type hints published
+ignore_missing_imports = true

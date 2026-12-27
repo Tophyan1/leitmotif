@@ -49,7 +49,7 @@ class ABTest:
             raise ValueError("A trial compares exactly two variants")
         names = list(variants)
         self._random.shuffle(names)
-        trial = {
+        trial: dict[str, Any] = {
             "id": uuid.uuid4().hex[:8],
             "context": context,
             "question": question,

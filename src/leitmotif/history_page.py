@@ -118,6 +118,7 @@ def _period(
     ranked = pd.DataFrame()
     if len(music):
         ranked = era_ranking(history, era, limit=songs, weights=weights, keep_share=0, merged=merged)
+    rows: list[Any] = list(ranked.itertuples(index=False))
     return {
         "name": era.name,
         "kind": era.kind,
@@ -132,12 +133,13 @@ def _period(
         ],
         "songs": [
             {"name": _text(r.name), "artist": _text(r.artist), "uri": r.spotify_track_uri, "plays": int(r.streams)}
-            for r in ranked.itertuples(index=False)
+            for r in rows
         ],
     }
 
 
 def _obsessions(found: pd.DataFrame) -> list[dict[str, Any]]:
+    rows: list[Any] = list(found.itertuples(index=False))
     return [
         {
             "name": _text(r.name),
@@ -149,7 +151,7 @@ def _obsessions(found: pd.DataFrame) -> list[dict[str, Any]]:
             "plays": int(r.streams),
             "share": round(r.share, 4),
         }
-        for r in found.itertuples(index=False)
+        for r in rows
     ]
 
 

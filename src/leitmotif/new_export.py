@@ -10,11 +10,15 @@ playlists aren't touched.
 
 import argparse
 import datetime as dt
+import io
 import shutil
 import sys
 import tempfile
 import zipfile
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
+from typing import IO, Any
 
 import pandas as pd
 
@@ -25,6 +29,7 @@ from leitmotif.paths import HISTORY_DIR
 
 HISTORY_PATTERN = "Streaming_History_*.json"
 PLAY_KEY = ["logged_at", "item", "ms_played"]
+Files = dict[str, Callable[[], IO[bytes]]]  # name -> opens the file for reading
 
 
 class ExportError(Exception):
@@ -33,18 +38,23 @@ class ExportError(Exception):
 
 def unpack(source: Path, target: Path) -> None:
     """Copy the history files of a zip or folder, at any depth, directly into the folder `target`."""
+    files: Files
     if source.is_dir():
-        files = {str(f.relative_to(source)): f.open for f in source.rglob("*.json")}
+        files = {str(f.relative_to(source)): partial(_open_file, f) for f in source.rglob("*.json")}
         _copy_history(files, source, target)
     elif zipfile.is_zipfile(source):
         with zipfile.ZipFile(source) as archive:
-            files = {i.filename: lambda _mode, i=i: archive.open(i) for i in archive.infolist() if not i.is_dir()}
+            files = {i.filename: partial(archive.open, i) for i in archive.infolist() if not i.is_dir()}
             _copy_history(files, source, target)
     else:
         raise ExportError(f"Not a zip or folder: {source}")
 
 
-def _copy_history(files: dict, source: Path, target: Path) -> None:
+def _open_file(path: Path) -> IO[bytes]:
+    return path.open("rb")
+
+
+def _copy_history(files: Files, source: Path, target: Path) -> None:
     names = [Path(name).name for name in files]
     history = [(Path(name).name, name) for name in files if Path(name).match(HISTORY_PATTERN)]
     if not history:
@@ -54,7 +64,7 @@ def _copy_history(files: dict, source: Path, target: Path) -> None:
     if len({name for name, _ in history}) < len(history):
         raise ExportError(f"{source} has more than one export in it; give the folder of one")
     for name, path in history:  # only the file name is used, so nothing can land outside `target`
-        with files[path]("rb") as src, open(target / name, "wb") as dst:
+        with files[path]() as src, open(target / name, "wb") as dst:
             shutil.copyfileobj(src, dst)
 
 
@@ -199,7 +209,8 @@ def _describe_gaps(gaps: pd.DataFrame, old: pd.DataFrame) -> str:
     if count > len(old) / 2:
         text += "\nThat is most of them: is it another account's export, or only a part of one?"
     names = old.drop_duplicates(PLAY_KEY).set_index(PLAY_KEY)["master_metadata_track_name"]
-    for play in gaps.head(5).itertuples():
+    examples: list[Any] = list(gaps.head(5).itertuples())
+    for play in examples:
         name = names[(play.logged_at, play.item, play.ms_played)]
         text += f"\n  {play.logged_at:%Y-%m-%d %H:%M}  {play.item if pd.isna(name) else name}, {play.ms_played / 1000:.0f} s"
     return text
@@ -247,7 +258,8 @@ def main() -> None:
     parser.add_argument("export", type=Path, help="Spotify's zip, or the folder extracted from it")
     parser.add_argument("--check", action="store_true", help="only check and report, don't switch")
     args = parser.parse_args()
-    sys.stdout.reconfigure(errors="replace")  # song names the console can't show
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # song names the console can't show
     try:
         first = not HISTORY_DIR.exists()  # nothing to compare eras with, and maybe no Spotify app yet
         switched = import_export(args.export, check_only=args.check, detect=None if first else _detect)

@@ -22,6 +22,7 @@ def plays_by_hour(history: pd.DataFrame, rows: Literal["weekday", "year"] = "wee
     """Table of music plays (or hours played) per weekday or year × hour of the day, in local time."""
     music = tracks_only(history)
     local = local_times(music)["local"]
+    index: list[str] | range
     if rows == "weekday":
         row, index = local.dt.day_of_week.map(dict(enumerate(WEEKDAYS))), WEEKDAYS
     elif rows == "year":
