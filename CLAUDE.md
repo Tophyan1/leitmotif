@@ -84,13 +84,16 @@ The owner is the main user; friends may later clone it and run it with their own
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
   an era renamed in its file is found by the dates kept in the registry (`current_entry`, `find_registered`);
   `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered ones and returns their diffs;
-  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal") and registers it (dry run by default).
+  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal",
+  "obsessions") and registers it (dry run by default).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
   (ADR 0005).
 - `evergreens.py`: `evergreen_ranking(history, eras, weights)`: staying power × log(1 + all weighted plays), staying
   power = √(share of all eras × share of eras since its first), an era counting from 3 weighted plays; in ≥ 25 % of all
   eras, played in the export's last 12 months, ≤ 2 per artist, 75 songs (ADR 0006).
+- `long_obsessions.py`: `long_obsessions(history, weights)`: songs with ≥ 30 weighted plays in their best 90 days
+  (versions merged), in time order; no limit.
 - `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
   yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
 - `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward

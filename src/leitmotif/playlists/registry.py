@@ -4,9 +4,10 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 
 - `name`: the playlist's name when registered (Spotify's copy may be renamed in the app; `id` is what counts);
 - `id`: the Spotify playlist id;
-- `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens";
+- `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens", "obsessions";
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
   for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`;
+  "obsessions" has none;
 - `start`, `end`: for "era", the era's dates when last looked up. They find the era again after it is renamed in the
   eras file; `source` then follows at the next refresh.
 
@@ -27,6 +28,7 @@ from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.evergreens import evergreen_ranking
+from leitmotif.playlists.long_obsessions import long_obsessions
 from leitmotif.playlists.rediscover import rediscover_ranking
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
@@ -196,6 +198,8 @@ def playlist_tracks_for(
         if entry.source not in SEASONS:
             raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
         return seasonal_ranking(history, SEASONS[entry.source], weights)["spotify_track_uri"].tolist()
+    if entry.kind == "obsessions":
+        return long_obsessions(history, weights)["spotify_track_uri"].tolist()
     path = _source_file(entry.source)
     if entry.kind == "rediscover":
         return rediscover_ranking(history, load_eras(path), weights)["spotify_track_uri"].tolist()
@@ -213,7 +217,7 @@ def create_registered_playlist(
     history: pd.DataFrame,
     name: str,
     kind: str,
-    source: str,
+    source: str = "",
     description: str = "",
     weights: pd.Series | None = None,
     path: Path = REGISTRY_FILE,
