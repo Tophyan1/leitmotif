@@ -3,6 +3,7 @@
 import pytest
 
 from leitmotif import patterns
+from leitmotif.charts import heatmap
 from leitmotif.detection.runs import load_run, run_detection
 from leitmotif.history_page import history_data
 from leitmotif.localtime import local_times
@@ -29,6 +30,7 @@ def test_nothing_to_rediscover(podcasts):
 def test_hours_are_empty(podcasts):
     by_weekday = patterns.plays_by_hour(podcasts)
     assert by_weekday.shape == (7, 24) and by_weekday.to_numpy().sum() == 0
+    assert "Not enough listening" in heatmap(by_weekday)
     assert patterns.plays_by_hour(podcasts, rows="year").empty
     assert list(local_times(podcasts.iloc[:0])) == ["started", "country", "zone", "local"]
 

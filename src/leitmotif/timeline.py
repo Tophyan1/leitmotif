@@ -5,7 +5,20 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.charts import BOTTOM, GRID, LEFT, MUTED, RIGHT, SERIES, SURFACE, TEXT, TOP, svg, svg_text
+from leitmotif.charts import (
+    BOTTOM,
+    GRID,
+    LEFT,
+    MUTED,
+    RIGHT,
+    SERIES,
+    SURFACE,
+    TEXT,
+    TOP,
+    nothing_to_show,
+    svg,
+    svg_text,
+)
 from leitmotif.eras import Era, music_eras_only
 
 BAND = "#f3f3f1"
@@ -22,7 +35,7 @@ def obsession_timeline(
     dot or era band.
     """
     if found.empty:
-        raise ValueError("No obsessions to draw")
+        return nothing_to_show(width)
     found = found.sort_values("burst", ascending=False, kind="stable")
     eras = music_eras_only(eras or [])
     dates = [*found["start"], *found["end"], *(pd.Timestamp(d, tz="UTC") for era in eras for d in (era.start, era.end))]

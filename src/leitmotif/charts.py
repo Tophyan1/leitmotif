@@ -14,6 +14,8 @@ LEFT, RIGHT, TOP, BOTTOM = 44, 16, 34, 30
 
 def heatmap(table: pd.DataFrame, value: str = "{:.0f} plays", width: int = 900) -> str:
     """A cell per value of a rows × hours table, darker for more; `value` formats it for the hover text."""
+    if not table.to_numpy().any():
+        return nothing_to_show(width)
     left, top, height = 84, 8, 28
     hours = [int(hour) for hour in table.columns]
     size = (width - left - RIGHT) / len(table.columns)
@@ -43,6 +45,8 @@ def heatmap(table: pd.DataFrame, value: str = "{:.0f} plays", width: int = 900) 
 
 def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) -> str:
     """A column per period, split by share; empty periods stay blank. "Other" is grey."""
+    if shares.dropna(how="all").empty:
+        return nothing_to_show(width)
     parts, x, y, step = _share_axes(shares, 1.0, width, height)
     colors = _colors(shares)
     filled = shares.dropna(how="all")
@@ -63,7 +67,7 @@ def stacked_shares(shares: pd.DataFrame, width: int = 900, height: int = 280) ->
 def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> str:
     """A line per column over the periods, broken where a period is empty."""
     if shares.dropna(how="all").empty:
-        raise ValueError("No periods to draw")
+        return nothing_to_show(width)
     highest = shares.max().max()
     top = next(limit for limit in (0.1, 0.25, 0.5, 0.75, 1.0) if highest <= limit)
     parts, x, y, step = _share_axes(shares, top, width, height)
@@ -85,6 +89,13 @@ def share_lines(shares: pd.DataFrame, width: int = 900, height: int = 280) -> st
     return svg(parts, width, height, "Rates per period: " + ", ".join(shares.columns))
 
 
+def nothing_to_show(width: int) -> str:
+    """What the charts are without data, so that a notebook goes on."""
+    message = "Not enough listening to show here"
+    parts = [f'<rect width="{width}" height="60" fill="{SURFACE}"/>', svg_text(width / 2, 34, message, MUTED, "middle")]
+    return svg(parts, width, 60, message)
+
+
 def svg_text(x: float, y: float, text: str, color: str, anchor: str) -> str:
     return f'<text x="{x:.1f}" y="{y:.1f}" fill="{color}" text-anchor="{anchor}">{escape(text)}</text>' if text else ""
 
@@ -93,8 +104,6 @@ def _share_axes(
     shares: pd.DataFrame, top: float, width: int, height: int
 ) -> tuple[list[str], Callable[[pd.Timestamp], float], Callable[[float], float], float]:
     """Background, legend and axes; and the functions placing a period (left edge) and a share, and a period's width."""
-    if shares.empty:
-        raise ValueError("No periods to draw")
     step, bottom = (width - LEFT - RIGHT) / len(shares), height - BOTTOM
     position = {period: i for i, period in enumerate(shares.index)}
 
