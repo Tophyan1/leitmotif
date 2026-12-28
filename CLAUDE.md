@@ -58,6 +58,12 @@ The owner is the main user; friends may later clone it and run it with their own
 - `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
   plays, share of that week's listening); `biggest_per_period(found, "M" | "Y", n)`.
   `days=90, versions=True, min_burst=30` finds songs played steadily for months.
+- `lookup.py`: `artist_profiles` / `song_profiles(history, eras, weights)`: one row per artist or song with ≥ 5 plays (of
+  ≥ 30 s; only `skip_share` and the best 90 days count shorter ones): rank, first and last play, hours per year, plays by
+  local hour, share per era. `find(profiles, text)` ignores case and accents; the page's search has its own copy of that
+  rule (`plain`).
+- `pictures.py`: `artist_pictures(sp, history)`: artist name → profile picture as a `data:` address (160 px WebP, cached in
+  `data/cache/artist-pictures/`), embedded in the history page so it still loads nothing. Never raises for network trouble.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
   dependency.
 - `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
@@ -71,7 +77,7 @@ The owner is the main user; friends may later clone it and run it with their own
   `metadata.cached_recordings`; fetches nothing.
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
-  `textContent`). `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
+  `textContent`). Its search uses `lookup.py`'s profiles, with shares of the "Detected eras" only. `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
 - `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.

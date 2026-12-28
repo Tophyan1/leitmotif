@@ -56,6 +56,7 @@ class Artist(TypedDict):
     genres: NotRequired[list[str]]
     popularity: NotRequired[int | None]
     followers: NotRequired[dict[str, Any] | None]
+    images: NotRequired[list[dict[str, Any]] | None]
 
 
 def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, Track | None]:
@@ -66,6 +67,11 @@ def get_tracks(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None 
 def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None = None) -> dict[str, Artist | None]:
     """Artist objects for the given URIs, fetching only those not cached yet."""
     return _cached_fetch(uris, _cache_file("artists", cache_dir), lambda batch: sp.artists(batch)["artists"], "artists")
+
+
+def cached_tracks(cache_dir: Path | None = None) -> dict[str, Track | None]:
+    """The track objects in the cache; fetches nothing."""
+    return _read_cache(_cache_file("tracks", cache_dir))
 
 
 def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:
@@ -151,9 +157,13 @@ def _cached_fetch[T](
     return {u: cache[u] for u in wanted if u in cache}
 
 
+def cache_folder(cache_dir: Path | None = None) -> Path:
+    """`cache_dir`, or else the usual one."""
+    return cache_dir or CACHE_DIR  # looked up here, not as a parameter's default, so tests can point it elsewhere
+
+
 def _cache_file(name: str, cache_dir: Path | None) -> Path:
-    # CACHE_DIR is looked up here, not as a parameter's default, so tests can point it elsewhere
-    return (cache_dir or CACHE_DIR) / f"{name}.json"
+    return cache_folder(cache_dir) / f"{name}.json"
 
 
 def _read_cache(cache_file: Path) -> dict[str, Any]:

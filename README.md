@@ -50,8 +50,10 @@ uv run python -m leitmotif.history_page
 ```
 
 writes `data/reports/music-history.html`: a timeline of your listening, eras and obsessions, and a chapter per era with
-its songs and artists. It uses `data/eras.toml` and, if present, `data/detected-eras.toml`. The page is one file that loads
-nothing from the internet, but it does contain your listening data, so share it only if you mean to.
+its songs and artists. Search it for any artist or song you played at least 5 times to see your history with it: rank, first
+and last play, best 90 days, hours per year, time of day and share per detected era. Artists have their profile
+picture; the first time, building the page downloads those from Spotify. It uses `data/eras.toml` and, if present,
+`data/detected-eras.toml`. The page is one file that loads nothing from the internet, but it does contain your listening data, so share it only if you mean to.
 
 ## A new export
 
@@ -84,7 +86,9 @@ One-off checks that aren't part of the package:
 - `eras`: eras as named periods, and the files they are saved in
 - `era_ranking`: the top songs of an era (ranked by `scoring` by default)
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
+- `pictures`: artists' profile pictures, downloaded once and kept small in `data/cache/`
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
+- `lookup`: your history with one artist or song (`artist_profiles`, `song_profiles`, `find`)
 - `timeline`: a chart of the obsessions over your eras
 - `skips`: what counts as a skip (the forward button before half of the track)
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
