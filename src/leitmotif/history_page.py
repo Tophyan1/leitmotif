@@ -1,4 +1,5 @@
-"""Your music history as one web page: eras, their artists and songs, obsessions, and the periods in between.
+"""Your music history as one web page: eras, their artists and songs, obsessions, the periods in between, and a search
+for your history with any artist or song.
 
     uv run python -m leitmotif.history_page
 
@@ -17,12 +18,15 @@ from leitmotif.client import spotify_client
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, EraKind, load_eras, music_eras_only
 from leitmotif.export import ARTIST, MS_PER_HOUR, filter_by_date, load_history, tracks_only
+from leitmotif.lookup import artist_profiles, song_profiles
 from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
+from leitmotif.pictures import artist_pictures
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
 
 HISTORY_PAGE = DATA_DIR / "reports" / "music-history.html"
+DETECTED_ERAS = "Detected eras"
 MIN_GAP_DAYS = 14
 MIN_WEEKLY_PLAYS = 20  # fewer: too little listening to say much, as in era detection
 MIN_PLAYS = 20  # in a month to start the chart, or in a period to show it: fewer are only stray plays
@@ -51,10 +55,13 @@ def history_data(
     weights: pd.Series | None = None,
     songs: int = 10,
     artists: int = 6,
+    pictures: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Everything the page shows, ready for JSON. `era_sets` maps a label (e.g. "Detected eras") to its eras.
 
-    Dates are ISO strings; the `end` of a period is excluded, that of an obsession is its last day.
+    Dates are ISO strings; the `end` of a period is excluded, that of an obsession is its last day. The shares per
+    era in `lookup` are of the "Detected eras" only. `pictures` maps artists to their picture
+    (see `pictures.artist_pictures`).
     """
     music = tracks_only(history)
     if music.empty:
@@ -94,6 +101,7 @@ def history_data(
             "short": _obsessions(obsessions(history, weights, min_burst=7)),
             "long": _obsessions(obsessions(history, weights, min_burst=30, days=90, versions=True)),
         },
+        "lookup": _lookup(history, merged, era_sets, weights, pictures or {}),
     }
 
 
@@ -105,11 +113,16 @@ def history_page(data: dict[str, Any]) -> str:
 
 
 def write_history_page(
-    history: pd.DataFrame, era_sets: dict[str, list[Era]], weights: pd.Series | None = None, path: Path = HISTORY_PAGE
+    history: pd.DataFrame,
+    era_sets: dict[str, list[Era]],
+    weights: pd.Series | None = None,
+    path: Path = HISTORY_PAGE,
+    pictures: dict[str, str] | None = None,
 ) -> Path:
-    """Build the page and write it to `path` (default: git-ignored `data/reports/music-history.html`)."""
+    """Build the page and write it to `path` (default: git-ignored `data/reports/music-history.html`). `pictures` of
+    artists come from `pictures.artist_pictures`."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(history_page(history_data(history, era_sets, weights)), encoding="utf-8")
+    path.write_text(history_page(history_data(history, era_sets, weights, pictures=pictures)), encoding="utf-8")
     return path
 
 
@@ -159,6 +172,60 @@ def _obsessions(found: pd.DataFrame) -> list[dict[str, Any]]:
     ]
 
 
+def _lookup(
+    history: pd.DataFrame,
+    merged: pd.DataFrame,
+    era_sets: dict[str, list[Era]],
+    weights: pd.Series | None,
+    pictures: dict[str, str],
+) -> dict[str, Any]:
+    """The search's artists and songs, most played first, kept short as there are thousands.
+
+    `era_set` is the index of the era set that `eras` (a share per era, in time order) is about, if there is one.
+    An artist's `songs` are [index in the list of songs, or the title of a song that isn't in it; plays]. `releases`
+    maps the other URIs of a song to the one it is listed under.
+    """
+    eras = era_sets.get(DETECTED_ERAS, [])
+    artists = artist_profiles(history, eras, weights, merged=merged)
+    songs = song_profiles(history, eras, weights, merged=merged)
+    index = {uri: i for i, uri in enumerate(songs["spotify_track_uri"])}
+    uris = pd.DataFrame({"played": tracks_only(history)["spotify_track_uri"], "listed": merged["spotify_track_uri"]})
+    uris = uris[(uris["played"] != uris["listed"]) & uris["listed"].isin(index.keys())].drop_duplicates("played")
+    artist_rows: list[Any] = list(artists.itertuples(index=False))
+    song_rows: list[Any] = list(songs.itertuples(index=False))
+    return {
+        "era_set": list(era_sets).index(DETECTED_ERAS) if DETECTED_ERAS in era_sets else None,
+        "artists": [
+            _profile(r)
+            | {"songs": [[index.get(uri, _text(title)), plays] for uri, title, plays in r.songs]}
+            | ({"picture": pictures[r.name]} if r.name in pictures else {})
+            for r in artist_rows
+        ],
+        "songs": [
+            _profile(r) | {"artist": _text(r.artist), "uri": r.spotify_track_uri, "skips": round(r.skip_share, 3)}
+            for r in song_rows
+        ],
+        "releases": dict(zip(uris["played"], uris["listed"], strict=True)),
+    }
+
+
+def _profile(row: Any) -> dict[str, Any]:
+    first_year, last_year = min(row.hours_by_year), max(row.hours_by_year)
+    return {
+        "name": _text(row.name),
+        "rank": int(row.rank),
+        "plays": int(row.plays),
+        "hours": round(row.hours, 1),
+        "first": f"{row.first:%Y-%m-%d}",
+        "last": f"{row.last:%Y-%m-%d}",
+        "best": [f"{row.best_start:%Y-%m-%d}", f"{row.best_end:%Y-%m-%d}", round(row.best_plays, 1)],
+        "year": first_year,  # of the first of `years`: hours per year
+        "years": [round(row.hours_by_year.get(year, 0.0), 1) for year in range(first_year, last_year + 1)],
+        "clock": row.plays_by_hour,
+        "eras": [round(share, 4) for _, share in row.era_shares],
+    }
+
+
 def _text(value: Any) -> str:
     return "Unknown" if pd.isna(value) else str(value)
 
@@ -169,7 +236,7 @@ def _day(date: dt.date) -> pd.Timestamp:
 
 def saved_era_sets() -> dict[str, list[Era]]:
     """The detected and your own eras, as far as their files exist, for `history_data`."""
-    files = {"Detected eras": DETECTED_ERAS_FILE, "Life eras": ERAS_FILE}
+    files = {DETECTED_ERAS: DETECTED_ERAS_FILE, "Life eras": ERAS_FILE}
     return {label: load_eras(file) for label, file in files.items() if file.exists()}
 
 
@@ -178,7 +245,9 @@ def main() -> None:
     if not era_sets:
         raise SystemExit(f"No eras yet: add {ERAS_FILE} (see eras.example.toml) or detect them first")
     history = load_history()
-    path = write_history_page(history, era_sets, listening_weights(spotify_client(), history))
+    sp = spotify_client()
+    weights = listening_weights(sp, history)
+    path = write_history_page(history, era_sets, weights, pictures=artist_pictures(sp, history))
     print(f"Written: {path}")
 
 

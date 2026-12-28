@@ -60,6 +60,39 @@ def test_history_data(load):
     assert data["obsessions"]["short"][0]["name"] == "Song a"
 
 
+def test_lookup(load):
+    history = load(*daily(1, 2, "a"), *daily(2, 1, "b"), play("2025-02-01T10:00:00Z", "c"))
+    january = era("January", "2024-01-01", "2024-02-01")
+    lookup = history_data(history, {"Life eras": [january], "Detected eras": [january]})["lookup"]
+    assert lookup["era_set"] == 1 and lookup["releases"] == {}
+    artist, song = lookup["artists"][0], lookup["songs"][1]
+    assert (artist["name"], artist["plays"], artist["eras"]) == ("Artist A", 85, [1.0])
+    assert artist["songs"] == [[0, 56], [1, 28], ["Song c", 1]]  # c has too few plays for an entry of its own
+    assert (artist["year"], artist["years"]) == (2024, [4.7, 0.1])
+    assert (song["name"], song["uri"], song["skips"], song["eras"]) == ("Song b", "spotify:track:b", 0.0, [0.0])
+
+
+def test_pictures_go_with_their_artist(load):
+    history = load(*daily(1, 2, "a"))
+    artists = history_data(history, {}, pictures={"Artist A": "data:x", "Other": "data:y"})["lookup"]["artists"]
+    assert [artist["picture"] for artist in artists] == ["data:x"]
+    assert "picture" not in history_data(history, {})["lookup"]["artists"][0]
+
+
+def test_lookup_without_detected_eras_or_countries(load):
+    records = [{**record, "conn_country": None} for record in daily(1, 1)]
+    lookup = history_data(load(*records), {"Life eras": [era("All", "2024-01-01", "2024-02-01")]})["lookup"]
+    assert lookup["era_set"] is None
+    assert lookup["songs"][0]["eras"] == [] and lookup["songs"][0]["clock"] == []
+
+
+def test_lookup_knows_the_other_releases_of_a_song(load):
+    same = [{**record, "master_metadata_track_name": "Song a"} for record in daily(2, 1, "b", days=6)]
+    lookup = history_data(load(*daily(1, 1, "a"), *same), {"Eras": []})["lookup"]
+    assert lookup["releases"] == {"spotify:track:b": "spotify:track:a"}
+    assert [song["plays"] for song in lookup["songs"]] == [34]
+
+
 def test_an_era_without_plays_is_empty(load):
     data = history_data(load(*daily(1, 1)), {"Eras": [era("Before", "2020-01-01", "2021-01-01")]})
     period = data["era_sets"][0]["periods"][0]
@@ -79,5 +112,5 @@ def test_page_keeps_titles_from_breaking_out_of_the_data(load, tmp_path):
 
 def test_page_loads_nothing_from_the_internet():
     page = history_page({})
-    assert "default-src 'none'" in page
+    assert "default-src 'none'; img-src data:;" in page
     assert not re.search(r"""(src|@import|url\()\s*=?\s*["']?https?:""", page)

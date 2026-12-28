@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Music history</title>
 <style>
 :root {
@@ -66,6 +66,31 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 6px 16px 6px 0; border-bottom: 1px solid var(--rule); }
 th { font-weight: 600; }
 .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+#search { display: grid; gap: 8px; max-width: 560px; margin-bottom: 40px; }
+#search label { font-weight: 600; }
+#query { font: inherit; font-size: 17px; width: 100%; padding: 9px 12px; color: inherit; background: var(--page); border: 1px solid var(--muted); border-radius: 6px; }
+#results { display: grid; gap: 16px; }
+#results:empty { display: none; }
+#results li { display: block; padding: 0; }
+#results button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 6px 12px; border-radius: 6px; }
+#results button:hover, #results button:focus-visible { background: var(--band); }
+#results h3 { padding: 0 12px; margin: 8px 0 4px; }
+#results .by { grid-column: 1 / -1; font-size: 13px; }
+#entry[hidden] { display: none; }
+#results button.pictured { grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; }
+.picture { display: block; object-fit: cover; background: var(--band); border-radius: 4px; }
+#results .picture { width: 40px; height: 40px; }
+#entry .picture { width: 128px; height: 128px; border-radius: 8px; }
+#entry h2 { overflow-wrap: anywhere; }
+#entry .actions { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+#entry .actions > * { text-decoration: underline; }
+#entry .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+#entry dt { color: var(--muted); }
+#entry dd { margin: 0; }
+#entry .chart { display: block; width: 100%; height: auto; font: 12px system-ui, sans-serif; }
+#entry .chart g:hover .column { fill: var(--text); }
 details { border-top: 1px solid var(--rule); padding: 20px 0; }
 summary { cursor: pointer; font-weight: 600; }
 details > :not(summary) { margin-top: 12px; }
@@ -91,13 +116,22 @@ footer { padding: 8px 0 64px; max-width: 70ch; font-size: 14px; }
   </div>
   <div class="scroll"><svg id="timeline" role="group" aria-label="Timeline of listening, obsessions and eras"></svg></div>
   <p class="muted" id="hint" style="margin: 8px 0 40px"></p>
+  <section id="search" role="search">
+    <label for="query">Find an artist or song</label>
+    <input id="query" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+    <p class="muted" id="found" role="status"></p>
+    <div id="results"></div>
+  </section>
+  <article class="chapter" id="entry" tabindex="-1" aria-labelledby="entry-name" hidden></article>
   <div id="chapters"></div>
   <details><summary id="all-title"></summary><div class="scroll"><table id="all"></table></div></details>
   <details><summary>Listening per month</summary><div class="scroll"><table id="months"></table></div></details>
   <footer class="muted">
     <p>“Defining songs” are played a lot in one week of the period and more than at other times, so all-time favourites
     don't top every list. An obsession's size is its weighted plays: full plays you started yourself count more than
-    skipped or shuffled ones. All days are in UTC. This page loads nothing from the internet; song titles link to Spotify.</p>
+    skipped or shuffled ones. The search has artists and songs with at least 5 plays; there, a play counts from 30 seconds, while the totals and
+    chapters count every play. All days are in UTC, hours of the day in local time. This page loads nothing from the
+    internet; songs too rarely played for the search link to Spotify.</p>
   </footer>
 </main>
 <div id="tip" hidden></div>
@@ -133,7 +167,28 @@ function svg(tag, attributes = {}, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-const song = (s) => el("a", { href: `https://open.spotify.com/track/${encodeURIComponent(s.uri.split(":").pop())}`, target: "_blank", rel: "noopener noreferrer" }, s.name);
+// An artist's picture, decorative as the name is next to it; in a list, an empty square keeps the names aligned
+const picture = (a) => (a.picture ? el("img", { class: "picture", src: a.picture, alt: "" }) : el("span", { class: "picture" }));
+const spotify = (uri, text) => el("a", { href: `https://open.spotify.com/track/${encodeURIComponent(uri.split(":").pop())}`, target: "_blank", rel: "noopener noreferrer" }, text);
+
+const lookup = data.lookup;
+const releases = new Map(Object.entries(lookup.releases));
+const songsByUri = new Map(lookup.songs.map((s) => [s.uri, s]));
+const artistsByName = new Map(lookup.artists.map((a) => [a.name, a]));
+function opens(entry, text) {
+  const button = el("button", { type: "button", class: "link" }, text);
+  button.addEventListener("click", () => openEntry(entry, button));
+  return button;
+}
+// A song or artist opens its entry; without one (too few plays) a song links to Spotify and an artist is just text
+function song(s) {
+  const entry = songsByUri.get(releases.get(s.uri) ?? s.uri);
+  return entry ? opens(entry, s.name) : spotify(s.uri, s.name);
+}
+function artist(name) {
+  const entry = artistsByName.get(name);
+  return entry ? opens(entry, name) : el("span", {}, name);
+}
 
 function dates(p) {
   const start = Math.max(time(p.start), time(data.chart_start));
@@ -243,11 +298,7 @@ function drawTimeline() {
       const fits = [`${p.number} ${shortName(p)}`, String(p.number)].find((t) => textWidth(t) < w - 10);
       if (fits) g.append(svg("text", { x: x0 + 6, y: top + 19, fill: "var(--text)" }, fits));
       tip(g, [shortName(p), dates(p), `${count(p.hours, "hour")}, ${count(p.plays, "play")}`]);
-      const open = () => {
-        if (state.set !== s) { state.set = s; document.querySelector(`#era-choice input[value="${s}"]`).checked = true; drawChapters(); }
-        $(p.id).scrollIntoView();
-        $(p.id).focus({ preventScroll: true });
-      };
+      const open = () => openChapter(s, p.id);
       g.addEventListener("click", open);
       g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
       nodes.push(g);
@@ -276,20 +327,143 @@ function chapter(p) {
   const top = Math.max(...p.artists.map((a) => a.hours), 0.1);
   const lists = el("div", { class: "lists" });
   lists.append(list("Defining songs", p.songs.slice(0, between ? 4 : undefined).map((s) =>
-    el("li", {}, song(s), el("span", { class: "value" }, count(s.plays, "play")), el("span", { class: "by" }, s.artist)))));
+    el("li", {}, song(s), el("span", { class: "value" }, count(s.plays, "play")), el("span", { class: "by" }, artist(s.artist))))));
   const side = el("div", { class: "side" });
   lists.append(side);
   side.append(list("Most time with", p.artists.slice(0, between ? 4 : undefined).map((a) =>
-    el("li", {}, el("span", {}, a.name), el("span", { class: "value" }, `${a.hours < 1 ? "under 1 hour" : count(a.hours, "hour")}, ${percent(a.share)}`),
+    el("li", {}, artist(a.name), el("span", { class: "value" }, `${a.hours < 1 ? "under 1 hour" : count(a.hours, "hour")}, ${percent(a.share)}`),
       between ? "" : el("span", { class: "bar", style: `width:${(a.hours / top) * 100}%` })))));
   const found = data.obsessions[state.obsessions].filter((o) => o.start >= p.start && o.start < p.end);
   if (found.length) {
     const section = list(`Obsessions that began here (${kinds[state.obsessions].about})`, found.slice(0, 6).map((o) =>
-      el("li", {}, song(o), el("span", { class: "value" }, count(o.plays, "play")), el("span", { class: "by" }, `${o.artist}, from ${format(time(o.start), { day: "numeric", month: "short" })}`))));
+      el("li", {}, song(o), el("span", { class: "value" }, count(o.plays, "play")), el("span", { class: "by" }, artist(o.artist), `, from ${format(time(o.start), { day: "numeric", month: "short" })}`))));
     if (found.length > 6) section.append(el("p", { class: "muted" }, `And ${found.length - 6} more in the full list below.`));
     side.append(section);
   }
   return el("article", { class: between ? "chapter between" : "chapter", id: p.id, tabindex: -1 }, info, lists);
+}
+
+// Lower case without accents, as in lookup.py
+const letters = { "ø": "o", "ł": "l", "đ": "d", "ı": "i", "æ": "ae", "œ": "oe", "ß": "ss" };
+const plain = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[øłđıæœß]/g, (c) => letters[c]);
+for (const e of [...lookup.artists, ...lookup.songs]) {
+  e.key = plain(e.name);
+  e.words = e.artist ? `${e.key} ${plain(e.artist)}` : e.key;
+}
+function matches(entries, wanted) {
+  const words = wanted.split(/\s+/);
+  const found = entries.filter((e) => words.every((w) => e.words.includes(w)));
+  return [...found.filter((e) => e.key.startsWith(wanted)), ...found.filter((e) => !e.key.startsWith(wanted))];
+}
+const SHOWN = 6;
+function search() {
+  const wanted = plain($("query").value).trim();
+  $("results").replaceChildren();
+  $("found").textContent = "";
+  if (!wanted) return;
+  const groups = [["Artists", matches(lookup.artists, wanted)], ["Songs", matches(lookup.songs, wanted)]].filter(([, found]) => found.length);
+  $("found").textContent = groups.map(([, found]) => count(found.length, found[0].artist === undefined ? "artist" : "song")).join(" and ") || "Nothing with at least 5 plays matches";
+  $("results").replaceChildren(...groups.map(([title, found]) => {
+    const section = list(title, found.slice(0, SHOWN).map((e) => {
+      const button = el("button", { type: "button" }, el("span", {}, e.name), el("span", { class: "value muted" }, count(e.plays, "play")));
+      if (e.artist !== undefined) button.append(el("span", { class: "by muted" }, e.artist));
+      else if (found.some((a) => a.picture)) { button.className = "pictured"; button.prepend(picture(e)); }
+      button.addEventListener("click", () => { $("query").value = ""; search(); openEntry(e, $("query")); });
+      return el("li", {}, button);
+    }));
+    if (found.length > SHOWN) section.append(el("p", { class: "muted", style: "padding: 4px 12px" }, `And ${found.length - SHOWN} more: type more to narrow it down.`));
+    return section;
+  }));
+}
+$("query").addEventListener("input", search);
+$("search").addEventListener("keydown", (e) => {
+  const buttons = [...$("results").querySelectorAll("button")];
+  const at = buttons.indexOf(document.activeElement);
+  if (e.key === "Escape") { $("query").value = ""; search(); $("query").focus(); }
+  else if (e.key === "Enter" && at < 0 && buttons.length) buttons[0].click();
+  else if (e.key === "ArrowDown" && at + 1 < buttons.length) buttons[at + 1].focus();
+  else if (e.key === "ArrowUp" && at >= 0) (buttons[at - 1] ?? $("query")).focus();
+  else return;
+  e.preventDefault();
+});
+
+// One column per value; `lines` are the tooltip's lines for each, `ticks` the labels under some of them
+function columns(title, values, ticks, lines) {
+  const width = 360, top = 18, bottom = 96, slot = Math.min(width / values.length, 40), most = Math.max(...values);
+  const chart = svg("svg", { class: "chart", viewBox: `0 0 ${width} 116`, role: "img", "aria-label": `${title}: ${lines.map((l) => `${l[1]} ${l[0]}`).join(", ")}` });
+  chart.append(svg("line", { x1: 0, x2: slot * values.length, y1: bottom, y2: bottom, stroke: "var(--rule)" }));
+  values.forEach((value, i) => {
+    const tall = most ? (value / most) * (bottom - top) : 0, x = i * slot, w = Math.min(slot - 2, 24), left = x + (slot - w) / 2, r = Math.min(4, tall, w / 2);
+    const g = svg("g");
+    g.append(svg("rect", { x, y: 0, width: slot, height: bottom, fill: "transparent" }));
+    if (tall) g.append(svg("path", { class: "column", fill: "var(--accent)", d: `M${left} ${bottom}V${bottom - tall + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${bottom}z` }));
+    tip(g, lines[i]);
+    chart.append(g);
+    if (ticks[i]) chart.append(svg("text", { x: Math.max(x + slot / 2, 17), y: 112, fill: "var(--muted)", "text-anchor": "middle" }, ticks[i]));
+  });
+  const peak = values.indexOf(most), middle = (peak + 0.5) * slot, anchor = middle < 40 ? "start" : middle > width - 40 ? "end" : "middle";
+  if (most) chart.append(svg("text", { x: anchor === "middle" ? middle : anchor === "start" ? peak * slot : (peak + 1) * slot, y: bottom - (bottom - top) - 5, fill: "var(--text)", "text-anchor": anchor }, lines[peak][0]));
+  return el("section", {}, el("h3", {}, title), chart);
+}
+const shortHours = (h) => (h < 10 ? `${h.toLocaleString("en", { maximumFractionDigits: 1 })} ${h === 1 ? "hour" : "hours"}` : count(h, "hour"));
+const clock = (h) => `${String(h).padStart(2, "0")}:00`;
+
+let opener;
+function openEntry(e, from) {
+  if (!$("entry").contains(from)) opener = from;
+  drawEntry(e);
+  $("tip").hidden = true;
+  $("entry").scrollIntoView();
+  $("entry").focus({ preventScroll: true });
+}
+function closeEntry() {
+  $("entry").hidden = true;
+  const back = opener?.isConnected ? opener : $("query");
+  back.focus({ preventScroll: true });
+  back.scrollIntoView({ block: "center" });
+}
+function drawEntry(e) {
+  const isSong = e.artist !== undefined, all = isSong ? lookup.songs : lookup.artists;
+  const facts = el("dl", { class: "facts" });
+  const fact = (name, value) => facts.append(el("dt", {}, name), el("dd", {}, value));
+  fact("Rank", `No. ${number(e.rank)}${all.filter((o) => o.rank === e.rank).length > 1 ? " (shared)" : ""} of your ${isSong ? "songs" : "artists"}`);
+  fact("Listened", `${count(e.plays, "play")}, ${shortHours(e.hours)}`);
+  fact("First play", day(e.first));
+  fact("Last play", day(e.last));
+  fact("Best 90 days", `${day(e.best[0])} – ${day(e.best[1])}, ${count(e.best[2], "weighted play")}`);
+  if (isSong) fact("Skipped", `${percent(e.skips)} of the time`);
+  const close = el("button", { type: "button" }, "Close");
+  close.addEventListener("click", closeEntry);
+  const actions = el("div", { class: "actions" });
+  if (isSong) actions.append(spotify(e.uri, "Open in Spotify"));
+  actions.append(close);
+  const info = el("div", { class: "about" }, el("h2", { id: "entry-name" }, e.name), el("p", { class: "muted" }, ...(isSong ? ["Song by ", artist(e.artist)] : ["Artist"])), facts, actions);
+  if (e.picture) info.prepend(picture(e));
+
+  const lists = el("div", { class: "lists" }), left = el("div", { class: "side" }), right = el("div", { class: "side" });
+  const every = Math.ceil(e.years.length / 6);
+  left.append(columns("Hours per year", e.years, e.years.map((_, i) => (i % every ? "" : String(e.year + i))), e.years.map((h, i) => [shortHours(h), String(e.year + i)])));
+  if (e.clock.length) left.append(columns("Plays by hour of the day", e.clock, e.clock.map((_, h) => (h % 6 ? "" : clock(h))), e.clock.map((n, h) => [count(n, "play"), `${clock(h)}–${clock((h + 1) % 24)}`])));
+  if (!isSong) right.append(list("Most played songs", e.songs.map(([s, plays]) =>
+    el("li", {}, typeof s === "number" ? opens(lookup.songs[s], lookup.songs[s].name) : el("span", {}, s), el("span", { class: "value" }, count(plays, "play"))))));
+  if (e.eras.some((share) => share > 0)) {
+    const eras = numbered(data.era_sets[lookup.era_set]).filter((p) => p.kind === "era"), most = Math.max(...e.eras);
+    right.append(list("Share of your listening per era", eras.map((p, i) => [p, e.eras[i]]).filter(([, share]) => share > 0).map(([p, share]) => {
+      const button = el("button", { type: "button", class: "link" }, `${p.number} ${shortName(p)}`);
+      button.addEventListener("click", () => openChapter(lookup.era_set, p.id));
+      return el("li", {}, button, el("span", { class: "value" }, share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`), el("span", { class: "bar", style: `width:${(share / most) * 100}%` }));
+    })));
+  }
+  lists.append(left);
+  if (right.childElementCount) lists.append(right);
+  $("entry").replaceChildren(info, lists);
+  $("entry").hidden = false;
+}
+
+function openChapter(set, id) {
+  if (state.set !== set) { state.set = set; document.querySelector(`#era-choice input[value="${set}"]`).checked = true; drawChapters(); }
+  $(id).scrollIntoView();
+  $(id).focus({ preventScroll: true });
 }
 
 let watcher;
@@ -300,7 +474,7 @@ function drawChapters() {
     for (const e of entries) if (e.isIntersecting) state.current = e.target.id;
     mark();
   }, { rootMargin: "-30% 0px -65% 0px" });
-  document.querySelectorAll(".chapter").forEach((c) => watcher.observe(c));
+  document.querySelectorAll("#chapters .chapter").forEach((c) => watcher.observe(c));
   state.current = null;
   mark();
 }
@@ -316,7 +490,7 @@ function drawObsessions() {
   $("all-title").textContent = `${kinds[state.obsessions].title} (${found.length})`;
   $("hint").textContent = `Each dot is a song in its ${kinds[state.obsessions].about}. Select an era to jump to its chapter.`;
   table($("all"), [["Song"], ["Artist"], ["From"], ["Weighted plays", true], ["Plays", true], ["Share of listening", true]],
-    found.map((o) => [song(o), o.artist, day(o.start), number(o.burst), number(o.plays), percent(o.share)]));
+    found.map((o) => [song(o), artist(o.artist), day(o.start), number(o.burst), number(o.plays), percent(o.share)]));
 }
 
 function choice(id, options, selected, change) {

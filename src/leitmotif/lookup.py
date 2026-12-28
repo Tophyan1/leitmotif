@@ -1,0 +1,185 @@
+"""Your history with one artist or song: how much and when you played it, its best months, and the eras it was part of.
+
+    songs = song_profiles(history, eras, weights)
+    find(songs, "around the world")
+
+A play counts from 30 seconds; only the skips look at shorter ones too.
+"""
+
+import unicodedata
+from typing import Any
+
+import pandas as pd
+
+from leitmotif.eras import Era, music_eras_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, filter_by_date, tracks_only
+from leitmotif.localtime import country_zones, local_times
+from leitmotif.scoring import FULL_LISTEN_MS, best_windows, weights_for
+from leitmotif.skips import early_skips
+from leitmotif.songs import merge_releases
+
+BEST_DAYS = 90  # as for long obsessions
+MIN_PLAYS = 5  # fewer: hardly a history, and most artists and songs are played only once or twice
+TOP_SONGS = 10
+PROFILE_COLUMNS = [
+    "rank",
+    "plays",
+    "hours",
+    "first",
+    "last",
+    "best_start",
+    "best_end",
+    "best_plays",
+    "hours_by_year",
+    "plays_by_hour",
+    "era_shares",
+]
+# Letters that aren't a plain letter plus an accent, so Unicode doesn't take them apart. The page has the same list.
+_PLAIN_LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ı": "i", "æ": "ae", "œ": "oe", "ß": "ss"})  # noqa: RUF001
+
+
+def artist_profiles(
+    history: pd.DataFrame,
+    eras: list[Era],
+    weights: pd.Series | None = None,
+    min_plays: int = MIN_PLAYS,
+    merged: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """One row per artist with at least `min_plays` plays, most played first. Artists are the export's album artists, so
+    a song counts for the artist it was released by, not for the guests on it.
+
+    Columns: `name`; `rank` by plays, then hours; `plays` and `hours`; `first` and `last` day (UTC); the best 90 days
+    (`best_start`, `best_end` and `best_plays`, its weighted plays); `hours_by_year` (year → hours); `plays_by_hour`
+    (24 counts in local time, empty if no play has a known country); `era_shares` ((era, share of your listening time
+    then) per era, in time order) and `songs` (the 10 most played, as (URI, title, plays)).
+
+    `weights` are per-play weights aligned with `history` (default: 1 per play); `merged` is `merge_releases(history)`,
+    if already made.
+    """
+    music = tracks_only(history)
+    merged = merge_releases(history) if merged is None else merged
+    profiles = _profiles(music, music[ARTIST], eras, weights, min_plays)
+
+    listened = _listened(merged).assign(by=music[ARTIST].astype("object"))  # the title of the merged song
+    songs = listened.groupby(["by", listened["spotify_track_uri"].astype("object")]).agg(
+        title=(TITLE, "first"), plays=("ts", "size"), ms=("ms_played", "sum")
+    )
+    songs = songs.sort_values(["plays", "ms"], ascending=False, kind="stable").reset_index()
+    top = {
+        artist: list(zip(group["spotify_track_uri"], group["title"], group["plays"].tolist(), strict=True))
+        for artist, group in songs.groupby("by").head(TOP_SONGS).groupby("by")
+    }
+    profiles.insert(0, "name", profiles.index.astype("object"))
+    profiles["songs"] = pd.Series(top, dtype="object").reindex(profiles.index)
+    return profiles.reset_index(drop=True)
+
+
+def song_profiles(
+    history: pd.DataFrame,
+    eras: list[Era],
+    weights: pd.Series | None = None,
+    min_plays: int = MIN_PLAYS,
+    merged: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """One row per song (see `songs.same_songs`) with at least `min_plays` plays, most played first.
+
+    Columns as in `artist_profiles`, but instead of `songs` it has `spotify_track_uri`, `artist` and `skip_share`: the
+    share of all its plays, short ones included, that you skipped (see `skips.early_skips`).
+    """
+    music = tracks_only(history)
+    merged = merge_releases(history) if merged is None else merged
+    uris = merged["spotify_track_uri"].astype("object")
+    profiles = _profiles(music, uris, eras, weights, min_plays)
+    about = merged.groupby(uris).agg(name=(TITLE, "first"), artist=(ARTIST, "first")).reindex(profiles.index)
+    skipped = early_skips(music).groupby(uris).mean()  # by the length of the release played
+    profiles = about.join(profiles).assign(skip_share=skipped.reindex(profiles.index))
+    return profiles.rename_axis("spotify_track_uri").reset_index()
+
+
+def find(profiles: pd.DataFrame, text: str) -> pd.DataFrame:
+    """The artists or songs of `profiles` with every word of `text` in their name (or the song's artist), ignoring case
+    and accents. Names that start with `text` come first, then the most played."""
+    names = profiles["name"].fillna("").map(plain)
+    searched = names + " " + profiles["artist"].fillna("").map(plain) if "artist" in profiles else names
+    wanted = plain(text).strip()
+    found = pd.Series(bool(wanted), index=profiles.index)
+    for word in wanted.split():
+        found &= searched.str.contains(word, regex=False)
+    starts = names[found].str.startswith(wanted)
+    return profiles.loc[starts.sort_values(ascending=False, kind="stable").index].reset_index(drop=True)
+
+
+def plain(text: str) -> str:
+    """`text` in lower case and without accents, to compare names."""
+    letters = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in letters if not unicodedata.combining(c)).translate(_PLAIN_LETTERS)
+
+
+def _listened(music: pd.DataFrame) -> pd.DataFrame:
+    return music[music["ms_played"] >= FULL_LISTEN_MS]
+
+
+def _profiles(
+    music: pd.DataFrame, item: pd.Series, eras: list[Era], weights: pd.Series | None, min_plays: int
+) -> pd.DataFrame:
+    """What artists and songs have in common, by `item`: the artist or song of each play in `music`."""
+    item = item.astype("object").rename("item")
+    plays = _listened(music).assign(item=item)
+    totals = plays.groupby("item").agg(
+        plays=("ts", "size"), ms=("ms_played", "sum"), first=("ts", "min"), last=("ts", "max")
+    )
+    totals = totals.sort_values(["plays", "ms"], ascending=False, kind="stable")
+    place = pd.Series(range(1, len(totals) + 1), index=totals.index)
+    totals["rank"] = place.groupby([totals["plays"], totals["ms"]]).transform("min")  # equals share a rank
+    totals = totals[totals["plays"] >= min_plays]
+    if totals.empty:
+        return pd.DataFrame(columns=PROFILE_COLUMNS, index=totals.index)
+
+    weighted = music.assign(weight=weights_for(music, weights), spotify_track_uri=item)
+    best = best_windows(weighted[item.isin(totals.index)], BEST_DAYS).reindex(totals.index)
+    last_day = music["ts"].max().floor("D")
+
+    kept = plays[plays["item"].isin(totals.index)]
+    hours = kept["ms_played"] / MS_PER_HOUR
+    by_year = hours.groupby([kept["item"], kept["ts"].dt.year]).sum()
+    years: dict[str, dict[int, float]] = {name: {} for name in totals.index}
+    rows: list[Any] = list(by_year.items())
+    for (name, year), amount in rows:
+        years[name][int(year)] = float(amount)
+
+    return pd.DataFrame(
+        {
+            "rank": totals["rank"],
+            "plays": totals["plays"],
+            "hours": totals["ms"] / MS_PER_HOUR,
+            "first": totals["first"].dt.floor("D"),
+            "last": totals["last"].dt.floor("D"),
+            "best_start": best["start"],
+            "best_end": (best["start"] + pd.Timedelta(days=BEST_DAYS - 1)).clip(upper=last_day),
+            "best_plays": best["burst"],
+            "hours_by_year": pd.Series(years),
+            "plays_by_hour": _plays_by_hour(music, kept, totals.index),
+            "era_shares": _era_shares(plays, eras, totals.index),
+        },
+        index=totals.index,
+    )[PROFILE_COLUMNS]
+
+
+def _plays_by_hour(music: pd.DataFrame, kept: pd.DataFrame, items: pd.Index) -> pd.Series:
+    if not music["conn_country"].isin(country_zones().keys()).any():
+        return pd.Series([[] for _ in items], index=items)
+    hour = local_times(music)["local"].reindex(kept.index).dt.hour
+    table = kept.groupby(["item", hour]).size().unstack(fill_value=0)
+    table = table.reindex(index=items, columns=range(24), fill_value=0)
+    return pd.Series(table.to_numpy().tolist(), index=items)
+
+
+def _era_shares(plays: pd.DataFrame, eras: list[Era], items: pd.Index) -> pd.Series:
+    shares: list[list[tuple[str, float]]] = [[] for _ in items]
+    for era in sorted(music_eras_only(eras), key=lambda e: e.start):
+        inside = filter_by_date(plays, era.start, era.end)
+        total = inside["ms_played"].sum()
+        share = inside.groupby("item")["ms_played"].sum().reindex(items, fill_value=0) / (total or 1)
+        for row, value in zip(shares, share, strict=True):
+            row.append((era.name, float(value)))
+    return pd.Series(shares, index=items)
