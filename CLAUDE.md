@@ -34,7 +34,7 @@ The owner is the main user; friends may later clone it and run it with their own
   end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
   end excluded).
 - `export.py` also has the names shared by every module: `TITLE`, `ARTIST` (columns) and `MS_PER_HOUR`, and
-  `counted(plays)`: the plays of ≥ 30 s; use it wherever only plays that count matter.
+  `counted(plays)`: the plays of ≥ 30 s (ADR 0012); use it wherever only plays that count matter.
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
@@ -45,6 +45,7 @@ The owner is the main user; friends may later clone it and run it with their own
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
+  Don't delete or refetch `artists.json`: Spotify now gives some artists fewer genres than when it was saved, or none.
 - `skips.py`: `early_skips(music, durations=None)`: what counts as a skip, for every feature (ADR 0010): `fwdbtn` before half
   of the track, or before 30 s if its length isn't known. Don't use the export's `skipped`.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
