@@ -3,7 +3,7 @@ import pytest
 
 from leitmotif.export import filter_by_date, history_files, load_history, read_history_files, tracks_only
 
-from .conftest import play, write_export
+from .conftest import history_from, play, write_export
 
 
 def test_history_files_audio_only_unless_video_asked(export_dir):
@@ -71,3 +71,38 @@ def test_late_offline_plays_get_their_real_date(tmp_path):
         "Song implausible": "01-10 10:00",
     }
     assert (history["logged_at"] == pd.Timestamp(logged)).sum() == 5
+
+
+@pytest.mark.parametrize("value", [-1, 10**18, -(10**18), 1e30, "?"])
+def test_an_impossible_offline_timestamp_is_ignored(tmp_path, value):
+    records = [play("2024-01-01T10:00:00Z", "a") | {"offline": True, "offline_timestamp": value}]
+    history = history_from(tmp_path, records)
+    assert history["ts"].tolist() == [pd.Timestamp("2024-01-01T10:00:00Z")]
+    assert history["offline_timestamp"].isna().all()
+
+
+def test_a_fractional_offline_timestamp_is_rounded(tmp_path):
+    start = pd.Timestamp("2024-01-01T08:00:00Z")
+    late = {"offline": True, "offline_timestamp": start.timestamp() + 0.4}
+    history = history_from(tmp_path, [play("2024-01-10T10:00:00Z", "a", ms=60_000) | late])
+    assert history["ts"].tolist() == [start + pd.Timedelta(minutes=1)]
+
+
+@pytest.mark.parametrize(
+    ("damage", "message"),
+    [
+        ({"ms_played": None}, "Entry 2 of second.json has no readable ms_played"),
+        ({"ts": "yesterday"}, "Entry 2 of second.json has no readable ts: 'yesterday'"),
+        ({"ts": None}, "Entry 2 of second.json has no readable ts"),
+    ],
+)
+def test_an_unreadable_play_is_named(tmp_path, damage, message):
+    good, bad = play("2024-01-01T10:00:00Z", "a"), play("2024-01-02T10:00:00Z", "b") | damage
+    write_export(tmp_path, {"first.json": [good] * 3, "second.json": [good, bad]})
+    files = [tmp_path / "first.json", tmp_path / "second.json"]
+    with pytest.raises(ValueError, match=message) as error:
+        read_history_files(files)
+    assert "more like it" not in str(error.value)
+    write_export(tmp_path, {"second.json": [good, bad, bad, bad]})
+    with pytest.raises(ValueError, match="and 2 more like it"):
+        read_history_files(files)

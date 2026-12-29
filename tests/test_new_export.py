@@ -132,6 +132,9 @@ def test_wrong_files_are_explained(tmp_path, current):
     (broken / AUDIO).write_text("[{", encoding="utf-8")
     with pytest.raises(ExportError, match="Can't read"):
         import_export(broken, current)
+    damaged = write_export(tmp_path / "damaged", {AUDIO: [*RECORDS, RECORDS[0] | {"ms_played": None}]})
+    with pytest.raises(ExportError, match=f"Can't read the new export: Entry 8 of {AUDIO}"):
+        import_export(damaged, current)
     double = write_export(tmp_path / "double" / "a", {AUDIO: RECORDS}).parent
     write_export(double / "b", {AUDIO: RECORDS})
     with pytest.raises(ExportError, match="more than one export"):
