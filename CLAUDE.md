@@ -101,10 +101,11 @@ The owner is the main user; friends may later clone it and run it with their own
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
-- `models.py`: what pages receive (pydantic); `overview.py` builds it. No statistics in `web/`: they go in the modules above.
+- `models.py`: what pages receive (pydantic); `overview.py`, `eras.py` (cards, an era's story and defining songs) and `timeline.py`
+  (obsessions) build it. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, formats), `charts.js`,
-  `periods.js` (strip and menu), one file per page. Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

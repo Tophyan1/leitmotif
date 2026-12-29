@@ -10,12 +10,14 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from leitmotif.periods import PeriodError
+from leitmotif.web.eras import eras_page
 from leitmotif.web.library import Library
-from leitmotif.web.models import History, Overview
+from leitmotif.web.models import Eras, History, Overview, Timeline
 from leitmotif.web.overview import history_choices, overview_of
+from leitmotif.web.timeline import timeline_of
 
 STATIC = Path(__file__).parent / "static"
-PAGES = ["/"]
+PAGES = ["/", "/timeline", "/eras"]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -56,6 +58,14 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/overview")
     def overview(period: str = "all") -> Overview:
         return overview_of(library, period)
+
+    @app.get("/api/timeline")
+    def timeline(period: str = "all") -> Timeline:
+        return timeline_of(library, period)
+
+    @app.get("/api/eras")
+    def eras(period: str = "all") -> Eras:
+        return eras_page(library, period)
 
     @app.get("/covers/{album}")
     def cover(album: str) -> FileResponse:

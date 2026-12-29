@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from leitmotif import eras
 from leitmotif.web import __main__ as command
 from leitmotif.web.app import create_app
+from leitmotif.web.eras import _covers
 from leitmotif.web.library import Library
+from leitmotif.web.models import Song
 
 from .conftest import era, history_from, play, plays
 from .test_pictures import Web, jpeg
@@ -122,6 +124,66 @@ def test_a_play_belongs_to_the_period_it_started_in(tmp_path):
 def test_without_countries_there_are_no_local_hours(tmp_path):
     client = site(history_from(tmp_path, [r | {"conn_country": None} for r in plays("a", 1, 28)]))
     assert overview(client, "2024")["week"] is None
+
+
+def test_only_eras_have_a_story(client):
+    assert overview(client, "2023")["era"] is None
+    story = overview(client, "era:detected:2024-01-01")["era"]
+    assert (story["set_label"], story["number"], story["count"]) == ("Detected eras", 2, 2)
+    assert story["story"] == "Mostly B."
+    assert [(song["name"], song["plays"]) for song in story["defining"]] == [("Song b", 48)]
+
+
+def test_an_era_can_have_a_description_or_no_music(tmp_path, history):
+    file = tmp_path / "eras.toml"
+    described = era("Described", "2023-01-01", "2023-02-01", description="Mostly rain")
+    eras.save_eras([described, era("Silent", "2023-06-01", "2023-07-01")], file)
+    client = site(history, {"life": file})
+    assert overview(client, "era:life:2023-01-01")["era"]["story"] == "Mostly rain"
+    assert overview(client, "era:life:2023-06-01")["era"] is None
+    cards = client.get("/api/eras").json()["sets"][0]["eras"]
+    assert [(card["label"], card["covers"]) for card in cards] == [("Described", []), ("Silent", [])]
+    assert cards[0]["hours"] > 0 and cards[1]["hours"] == 0
+
+
+def test_the_story_names_up_to_three_artists(tmp_path):
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2024-01-01", "2024-02-01")], file)
+    records = [r for n, artist in enumerate("ABCD") for r in plays(artist.lower(), 1, 28 - n, artist)]
+    page = overview(site(history_from(tmp_path, records), {"life": file}), "era:life:2024-01-01")
+    assert page["era"]["story"] == "Mostly A, B and C."
+
+
+def test_defining_songs_count_plays_like_the_rest_of_the_page(tmp_path):
+    """Under 30 seconds isn't a play, and one after midnight still belongs to the day it started."""
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2024-01-01", "2024-02-01")], file)
+    late = [play("2024-02-01T00:01:00Z", "a", ms=180_000, artist="A"), play("2024-01-30T10:00:00Z", "a", ms=5_000)]
+    page = overview(site(history_from(tmp_path, plays("a", 1, 28, "A") + late), {"life": file}), "era:life:2024-01-01")
+    assert page["era"]["defining"][0]["plays"] == page["songs"][0]["plays"] == 29
+
+
+def test_the_timeline(tmp_path):
+    binge = [play(f"2024-03-0{day}T{hour}:00:00Z", "b", artist="B") for day in (4, 5, 6) for hour in (10, 11, 12)]
+    client = site(history_from(tmp_path, plays("a", 1, 28, "A") + binge + plays("c", 5, 3, "C")))
+    found = client.get("/api/timeline").json()
+    assert [(one["name"], one["first"], one["plays"]) for one in found["week"]] == [
+        ("Song b", "2024-03-04", 9),
+        ("Song a", "2024-01-01", 7),
+    ]
+    assert (found["first"], found["last"]) == ("2024-01-01", "2024-05-03")
+    assert [(one["name"], one["plays"]) for one in found["quarter"]] == [("Song a", 28)]
+    assert found["week"][0]["share"] == 1 and found["week"][0]["last"] == "2024-03-10"
+    march = client.get("/api/timeline", params={"period": "2024-03"}).json()
+    assert [one["name"] for one in march["week"]] == ["Song b"]
+    assert client.get("/api/timeline", params={"period": "x"}).status_code == 404
+
+
+def test_a_mosaic_shows_each_song_once():
+    names = ["Song", "Song - DJ Edit", "Other", "None", "Same album"]
+    covers = ["/1", "/2", "/3", None, "/3"]
+    songs = [Song(name=n, artist="A", uri=n, plays=1, cover=c) for n, c in zip(names, covers, strict=True)]
+    assert _covers(songs, 9) == ["/1", "/3"]
 
 
 def test_other_websites_cannot_read_it(client):

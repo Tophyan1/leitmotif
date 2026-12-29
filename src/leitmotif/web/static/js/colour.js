@@ -1,8 +1,11 @@
 // The page's colour comes from the cover at the top.
+import { useEffect } from "./lib.js";
+
+const PLAIN = "hsl(200 12% 22%)";
 const known = new Map();
 
 /** A dark tone of the picture's most striking colour, that white text is readable on. */
-export function toneOf(image) {
+function toneOf(image) {
   if (known.has(image.src)) return known.get(image.src);
   const size = 40;
   const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
@@ -27,4 +30,16 @@ export function toneOf(image) {
   known.set(image.src, tone);
   return tone;
 }
-export const setTone = (tone) => document.documentElement.style.setProperty("--tone", tone);
+const setTone = (tone) => document.documentElement.style.setProperty("--tone", tone);
+
+/** Gives the page the colour of this cover; a plain one without a cover, or if it can't be loaded. */
+export function useTone(cover) {
+  useEffect(() => {
+    if (!cover) return setTone(PLAIN);
+    const image = new Image();
+    image.onload = () => setTone(toneOf(image));
+    image.onerror = () => setTone(PLAIN);
+    image.src = cover;
+    return () => (image.onload = image.onerror = null);
+  }, [cover]);
+}
