@@ -18,24 +18,29 @@ export function Columns({ title, items, unit }) {
 }
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const clock = (hour) => `${String(hour).padStart(2, "0")}:00`;
+export const clock = (hour) => `${String(hour).padStart(2, "0")}:00`;
 
-/** Plays per weekday and hour, darker for more. */
-export function Week({ title, week }) {
-  const most = Math.max(...week.flat(), 1);
-  const plays = (n) => `${n} ${n === 1 ? "play" : "plays"}`;
-  return html`<figure class="chart">
-    <figcaption><h2>${title}</h2></figcaption>
-    <div class="week" aria-hidden="true">
-      ${week.map((row, d) => [
-        html`<span class="weekday">${WEEKDAYS[d].slice(0, 3)}</span>`,
-        ...row.map((n, hour) => html`<span class="hour" style=${{ "--share": `${(n / most) * 100}%` }} data-tip=${`${WEEKDAYS[d]} ${clock(hour)}–${clock((hour + 1) % 24)}: ${plays(n)}`}></span>`),
+/** Plays per hour of the day in rows, darker for more: `{ name, short, plays, most }`, where `most` is as dark as it gets. */
+export function Hours({ title, note, rows, large }) {
+  const tip = (row, n, hour) => `${row.name} ${clock(hour)}–${clock((hour + 1) % 24)}: ${n} ${n === 1 ? "play" : "plays"}`;
+  return html`<figure class=${large ? "chart large" : "chart"}>
+    <figcaption><h2>${title}</h2>${note && html`<p class="note">${note}</p>`}</figcaption>
+    <div class="week">
+      ${rows.map((row) => [
+        html`<span class="weekday">${row.short}</span>`,
+        ...row.plays.map((n, hour) => html`<span class="hour" aria-hidden="true" style=${{ "--share": `${(n / (row.most || 1)) * 100}%` }} data-tip=${tip(row, n, hour)}></span>`),
       ])}
       <span></span>
-      ${week[0].map((_, hour) => html`<span class="tick">${hour % 6 ? "" : clock(hour)}</span>`)}
+      ${rows[0].plays.map((_, hour) => html`<span class="tick" aria-hidden="true">${hour % 6 ? "" : clock(hour)}</span>`)}
     </div>
-    <${AsTable} head=${["", ...week[0].map((_, hour) => clock(hour))]} rows=${week.map((row, d) => [WEEKDAYS[d], ...row])} />
+    <${AsTable} head=${["", ...rows[0].plays.map((_, hour) => clock(hour))]} rows=${rows.map((row) => [row.name, ...row.plays])} />
   </figure>`;
+}
+
+/** Plays per weekday and hour. */
+export function Week({ title, week, large }) {
+  const most = Math.max(...week.flat());
+  return html`<${Hours} title=${title} large=${large} rows=${week.map((plays, d) => ({ name: WEEKDAYS[d], short: WEEKDAYS[d].slice(0, 3), plays, most }))} />`;
 }
 
 export function AsTable({ head, rows }) {

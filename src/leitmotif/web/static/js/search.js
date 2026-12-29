@@ -1,5 +1,5 @@
 // The search in the top bar: songs and artists by name, from any page.
-import { count, go, html, number, useEffect, useLayoutEffect, useRef, useServer, useState } from "./lib.js";
+import { count, go, html, number, useLayoutEffect, useRef, useServer, useState } from "./lib.js";
 import { Picture, trackId } from "./songs.js";
 
 export function Search() {
@@ -24,9 +24,8 @@ export function Search() {
     setText(""); close(); field.current.blur();
     go(new URLSearchParams(location.search).get("period") ?? "all", result.to, result.id);
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (from !== address) return;
-    setAt(-1);
     if (entered.current) choose(results[0]); // Enter was pressed before the answer came
     entered.current = false;
   }, [from]);
@@ -58,7 +57,7 @@ export function Search() {
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6" /></svg></button>
     <input ref=${field} type="search" role="combobox" aria-label="Search songs and artists" aria-expanded=${showing} aria-controls="results" aria-activedescendant=${at >= 0 ? `result-${at}` : null}
       aria-keyshortcuts="/" autocomplete="off" spellcheck=${false} placeholder="Search songs and artists" value=${text}
-      onInput=${(event) => { setText(event.target.value); setOpen(true); entered.current = false; }} onFocus=${() => setOpen(true)} onKeyDown=${key} />
+      onInput=${(event) => { setText(event.target.value); setOpen(true); setAt(-1); entered.current = false; }} onFocus=${() => setOpen(true)} onKeyDown=${key} />
     ${showing && html`<div class="results" onMouseDown=${(event) => event.preventDefault()}>
       <ul id="results" role="listbox" aria-label="Results">${results.map(option)}</ul>
       ${error ? html`<p>${error}</p>` : results.length === 0 ? html`<p>Nothing in your history matches.</p>` : more > 0 && html`<p>And ${number(more)} more: type more to narrow it down.</p>`}

@@ -219,6 +219,63 @@ class ArtistPage(BaseModel):
     profile: Profile
 
 
+class Part(BaseModel):
+    """What one column of a trend shows; null if there were too few plays."""
+
+    start: str
+    period: str  # the ID of the period
+    values: list[float | None] | None
+    counts: list[int] | None = None  # only for skips: the plays each value is about, also of a missing one
+
+
+class Trend(BaseModel):
+    """Shares, over the chosen period and per quarter of the whole history. `values` and `now` go with `names`."""
+
+    names: list[str]
+    now: list[float | None] | None  # null without plays
+    parts: list[Part]
+
+
+class YearHours(BaseModel):
+    year: int
+    plays: list[int]  # per hour of the day, local time
+
+
+class Session(BaseModel):
+    period: str  # the ID of the day, or days, it was on
+    start: str
+    minutes: int
+    plays: int
+    artist: str  # listened to longest
+    picture: str | None
+
+
+class SessionYear(BaseModel):
+    year: int
+    sessions: int
+    typical: int  # minutes: the median
+    long: int  # one in ten was longer
+
+
+class Sessions(BaseModel):
+    count: int
+    typical: int
+    long: int
+    longest: list[Session]
+    years: list[SessionYear]
+
+
+class Habits(BaseModel):
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    week: list[list[int]] | None  # null without plays or a known country
+    years: list[YearHours]
+    devices: Trend
+    starts: Trend
+    skips: Trend  # not parts of a whole: the share skipped of all plays, with shuffle on, and with shuffle off
+    sessions: Sessions
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 

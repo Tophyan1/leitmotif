@@ -17,6 +17,8 @@ DEVICES = {
     "Computer": r"web_?player|windows|os ?x|macos|linux",
     "Phone or tablet": r"android|ios|iphone|ipad",
 }
+DEVICE_ORDER = [*reversed(DEVICES), "Other"]
+START_ORDER = ["Shuffle", "Next in order", "Picked"]
 
 
 def plays_by_hour(
@@ -40,23 +42,30 @@ def plays_by_hour(
 def device_shares(history: pd.DataFrame, freq: str = "QS", by: By = "streams", min_plays: int = 50) -> pd.DataFrame:
     """Share of listening per device type and period; periods with fewer than `min_plays` plays are empty."""
     music = tracks_only(history)
+    return _shares(music, devices(music), DEVICE_ORDER, freq, by, min_plays)
+
+
+def devices(music: pd.DataFrame) -> pd.Series:
+    """The type of device each play was on: one of `DEVICE_ORDER`."""
     platform = music["platform"].fillna("").str.lower()
     device = pd.Series("Other", index=music.index)
     for name, pattern in reversed(DEVICES.items()):
         device[platform.str.contains(pattern, regex=True)] = name
-    return _shares(music, device, [*reversed(DEVICES), "Other"], freq, by, min_plays)
+    return device
 
 
 def start_shares(history: pd.DataFrame, freq: str = "QS", by: By = "streams", min_plays: int = 50) -> pd.DataFrame:
-    """Share of listening per period that you picked, that came up on shuffle, or that simply came next.
-
-    A song picked while shuffle was on counts as picked.
-    """
+    """Share of listening per period that you picked, that came up on shuffle, or that simply came next (`starts`)."""
     music = tracks_only(history)
+    return _shares(music, starts(music), START_ORDER, freq, by, min_plays)
+
+
+def starts(music: pd.DataFrame) -> pd.Series:
+    """How each play started: one of `START_ORDER`. A song picked while shuffle was on counts as picked."""
     how = pd.Series("Next in order", index=music.index)
     how[music["shuffle"].fillna(False).astype(bool)] = "Shuffle"
     how[music["reason_start"].isin(PICKED)] = "Picked"
-    return _shares(music, how, ["Shuffle", "Next in order", "Picked"], freq, by, min_plays)
+    return how
 
 
 def skip_shares(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:

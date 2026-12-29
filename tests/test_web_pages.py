@@ -245,6 +245,26 @@ def test_searching(page, address):
     expect(page.get_by_text("Nothing in your history matches.")).to_be_visible()
 
 
+def test_habits(page, address):
+    page.goto(f"{address}/habits?period=2024")
+    expect(page.locator("h1")).to_have_text("Habits")
+    expect(page.get_by_role("link", name="Habits")).to_be_in_viewport()
+    for title in ("Through the week", "Hours of the day, year by year", "Devices", "How songs start", "Skips"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    assert page.locator(".topic .swatch").first.bounding_box()["width"] == 12
+    assert page.locator(".stacked .part").first.bounding_box()["height"] > 100
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    expect(page.locator(".lines .column").first).to_have_attribute(
+        "data-tip", re.compile(r"shuffle on too few plays \(0\)")
+    )
+    page.locator(".stacked").first.locator(".column").first.click()  # a quarter: stays here
+    expect(page).to_have_url(f"{address}/habits?period=2023-01-01..2023-03-31")
+    expect(page.get_by_label("Period", exact=True)).to_have_value("2023-01-01..2023-03-31")
+    page.locator(".longest a").first.click()
+    expect(page.locator("h1")).to_contain_text("2023")
+    expect(page.get_by_role("heading", name="Most played songs")).to_be_visible()
+
+
 def test_titles_are_only_text(page, address):
     page.goto(f"{address}/?period=2024")
     expect(page.locator(".wall b").first).to_have_text(TITLE)

@@ -17,6 +17,7 @@ from leitmotif.metadata import artist_uris, get_artists, get_tracks
 from leitmotif.paths import HISTORY_DIR
 from leitmotif.web.app import create_app
 from leitmotif.web.eras import eras_page
+from leitmotif.web.habits import habits_of
 from leitmotif.web.library import Library
 from leitmotif.web.music import profiles
 from leitmotif.web.timeline import timeline_of
@@ -44,6 +45,7 @@ def prepare(library: Library) -> None:
     timeline_of(library, "all")
     eras_page(library, "all")
     profiles(library, library.calendar())
+    habits_of(library, "all")
 
 
 def main(arguments: list[str] | None = None) -> None:

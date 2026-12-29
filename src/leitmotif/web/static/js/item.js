@@ -1,5 +1,5 @@
 // The page of a song or an artist: the whole history with it, and the chosen period in it.
-import { AsTable, Columns } from "./charts.js";
+import { AsTable, clock, Columns } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, month, number, percent } from "./lib.js";
 import { Facts } from "./overview.js";
@@ -67,7 +67,6 @@ function EraShares({ sets }) {
   });
 }
 
-const clock = (hour) => `${String(hour).padStart(2, "0")}:00`;
 function Body({ page, choices, go, what, children }) {
   const { period, profile } = page;
   const hoursOfDay = profile.clock.map((plays, hour) => ({

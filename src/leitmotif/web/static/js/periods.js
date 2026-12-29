@@ -14,6 +14,9 @@ export const placeAmong = (months) => (ms) => {
   return ((i + Math.max(0, (ms - start) / (monthEnd(months[i].start) - start))) / months.length) * 100;
 };
 
+/** Whether the period from one ISO day to another overlaps with the chosen one. */
+export const overlaps = (period, first, last) => time(first) <= time(period.last) && time(last) >= time(period.first);
+
 /** Every month as a bar, with the years and eras below. Drag over months to choose them. */
 export function Strip({ choices, period, go }) {
   const { months, era_sets } = choices;
