@@ -44,6 +44,7 @@ COLUMN_TYPES = {
 
 MAX_OFFLINE = pd.Timedelta(days=31)  # Spotify wants to go online at least every 30 days
 LATE = pd.Timedelta(hours=1)
+MAX_TIMESTAMP = 1e14  # in milliseconds: the year 5138; anything later is damaged, and too late for pandas
 
 
 def history_files(history_dir: Path = HISTORY_DIR, include_video: bool = False) -> list[Path]:
@@ -61,15 +62,22 @@ def read_history_files(files: Sequence[str | Path]) -> pd.DataFrame:
     `ts` is when each play ended. The export's own time is kept as `logged_at`: it is the same, except for offline
     plays that were logged when the device came back online, up to weeks later (see `_play_ends`).
     Columns missing from older exports (e.g. audiobooks) are added as empty; unknown new columns are kept.
+    Raises `ValueError` if a play has no readable time or time played, saying where.
     """
     records = []
+    places: list[tuple[str, int]] = []
     for file in files:
         with open(file, encoding="utf-8") as f:
-            records.extend(json.load(f))
+            plays = json.load(f)
+        records.extend(plays)
+        places.extend((Path(file).name, number) for number in range(1, len(plays) + 1))
     df = pd.DataFrame(records)
     for column in COLUMN_TYPES:
         if column not in df:
             df[column] = None
+    _check_readable(df, places)
+    clock = pd.to_numeric(df["offline_timestamp"], errors="coerce")
+    df["offline_timestamp"] = clock.where(clock.between(0, MAX_TIMESTAMP)).round()
     df = df.astype(COLUMN_TYPES)
     df["logged_at"] = pd.to_datetime(df["ts"], utc=True)
     df["ts"] = _play_ends(df)
@@ -111,6 +119,22 @@ def offline_starts(history: pd.DataFrame, logged_at: pd.Series) -> pd.Series:
     seconds = seconds.where(seconds < 1e11, seconds / 1000)
     started = pd.to_datetime(seconds.round(), unit="s", utc=True)
     return started.where((logged_at - started).between(-LATE, MAX_OFFLINE))
+
+
+def _check_readable(df: pd.DataFrame, places: list[tuple[str, int]]) -> None:
+    """Raise if a play has no readable `ts` or `ms_played`: leaving it out silently would change every statistic."""
+    readable = {
+        "ts": pd.to_datetime(df["ts"], utc=True, errors="coerce"),
+        "ms_played": pd.to_numeric(df["ms_played"], errors="coerce"),
+    }
+    for column, values in readable.items():
+        bad = values.isna().to_numpy().nonzero()[0]
+        if len(bad):
+            file, number = places[bad[0]]
+            value = df[column].iloc[bad[0]]
+            found = "it is missing" if pd.isna(value) else repr(value)
+            more = f" (and {len(bad) - 1:,} more like it)" if len(bad) > 1 else ""
+            raise ValueError(f"Entry {number:,} of {file} has no readable {column}: {found}{more}")
 
 
 def _play_ends(df: pd.DataFrame) -> pd.Series:

@@ -14,6 +14,7 @@ from .conftest import SMALL, taste_history
 def test_toml_roundtrip():
     data = {
         "title": 'say "hi"',
+        "odd": "back\\slash, new\nline, tab\t, \x01, \x7f and 🎵",
         "table": {"n": 3, "x": 0.25, "flag": True, "day": dt.date(2024, 1, 2), "tags": ["a", "b"]},
         "row": [{"name": "one"}, {"name": "two"}],
     }
