@@ -1,6 +1,7 @@
 """The site in a real browser: every kind of period, on a computer and a phone, without any error."""
 
 import os
+import re
 import socket
 import time
 from threading import Thread
@@ -172,6 +173,76 @@ def test_the_timeline(page, address):
     page.get_by_role("button", name="Best 90 days").click()
     expect(page.get_by_text("their best 90 days")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_lists(page, address):
+    page.goto(f"{address}/songs")
+    rows = page.locator(".music tbody tr")
+    expect(rows).to_have_count(14)
+    page.get_by_label("Sort by").select_option("name")
+    expect(rows.nth(1)).to_contain_text("Song binge")
+    page.get_by_label("Filter").fill("sóng S1")
+    expect(rows).to_have_count(3)  # s1, s10 and s11
+    page.get_by_role("link", name="Song s10").click()
+    expect(page.locator("h1")).to_have_text("Song s10")
+    page.go_back()
+    expect(page.get_by_label("Filter")).to_have_value("sóng S1")
+    expect(rows).to_have_count(3)
+    page.get_by_role("button", name="Grid").click()
+    expect(page.locator(".wall.even li")).to_have_count(3)
+    page.get_by_role("link", name="Artists", exact=True).click()
+    expect(page.locator(".faces.grid li")).to_have_count(6)  # the grid stays chosen
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_back_returns_to_the_same_place(page, address):
+    page.goto(f"{address}/songs")
+    link = page.locator(".music tbody tr").last.get_by_role("link").first
+    link.scroll_into_view_if_needed()
+    before = page.evaluate("scrollY")
+    link.click()
+    expect(page.locator(".which")).to_contain_text("Song, number")
+    assert before > 0 and page.evaluate("scrollY") == 0
+    page.go_back()
+    expect(page.locator(".music")).to_be_visible()
+    page.wait_for_function("y => Math.abs(scrollY - y) < 2", arg=before)
+
+
+def test_a_song_and_its_artist(page, address):
+    page.goto(f"{address}/song?id=s1&period=2023")
+    expect(page.locator(".inside")).to_contain_text("2023:")
+    expect(page.get_by_role("link", name="Open in Spotify")).to_have_attribute("href", re.compile("/track/s1$"))
+    page.get_by_role("button", name="Next period").click()
+    expect(page.locator(".inside")).to_contain_text("2024:")
+    page.get_by_role("link", name="Artist 1").click()
+    expect(page.locator("h1")).to_have_text("Artist 1")
+    expect(page).to_have_url(f"{address}/artist?id=Artist%201&period=2024")
+    page.locator(".over-eras .column").first.click()
+    expect(page.locator("h1")).to_have_text("January 2023")
+    page.go_back()
+    expect(page.locator("h1")).to_have_text("Artist 1")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_searching(page, address):
+    page.goto(f"{address}/timeline?period=2024")
+    expect(page.locator("h1")).to_have_text("Timeline")
+    page.keyboard.press("/")
+    field = page.get_by_role("combobox", name="Search songs and artists")
+    expect(field).to_be_focused()
+    field.fill("binge")
+    expect(page.locator(".results li")).to_have_count(2)  # the artist and the song
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_have_text("Song binge")
+    page.keyboard.press("/")
+    page.keyboard.type("artist 2")
+    page.keyboard.press("Enter")  # maybe before the results are there
+    expect(page.locator("h1")).to_have_text("Artist 2")
+    page.keyboard.press("/")
+    field.fill("<img src=x>")
+    expect(page.get_by_text("Nothing in your history matches.")).to_be_visible()
 
 
 def test_titles_are_only_text(page, address):

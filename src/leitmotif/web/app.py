@@ -12,12 +12,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from leitmotif.periods import PeriodError
 from leitmotif.web.eras import eras_page
 from leitmotif.web.library import Library
-from leitmotif.web.models import Eras, History, Overview, Timeline
+from leitmotif.web.models import ArtistPage, Artists, Eras, Found, History, Overview, SongPage, Songs, Timeline
+from leitmotif.web.music import NotFound, artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
 from leitmotif.web.timeline import timeline_of
 
 STATIC = Path(__file__).parent / "static"
-PAGES = ["/", "/timeline", "/eras"]
+PAGES = ["/", "/timeline", "/eras", "/songs", "/artists", "/song", "/artist"]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -48,7 +49,8 @@ def create_app(library: Library) -> FastAPI:
         return response
 
     @app.exception_handler(PeriodError)
-    def no_such_period(request: Request, error: PeriodError) -> JSONResponse:
+    @app.exception_handler(NotFound)
+    def not_found(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=404)
 
     @app.get("/api/history")
@@ -66,6 +68,26 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/eras")
     def eras(period: str = "all") -> Eras:
         return eras_page(library, period)
+
+    @app.get("/api/songs")
+    def songs(period: str = "all", id: str = "") -> Songs:
+        return songs_page(library, period, id or None)
+
+    @app.get("/api/artists")
+    def artists(period: str = "all") -> Artists:
+        return artists_page(library, period)
+
+    @app.get("/api/song")
+    def song(id: str, period: str = "all") -> SongPage:
+        return song_page(library, period, id)
+
+    @app.get("/api/artist")
+    def artist(id: str, period: str = "all") -> ArtistPage:
+        return artist_page(library, period, id)
+
+    @app.get("/api/search")
+    def find(text: str) -> Found:
+        return search(library, text)
 
     @app.get("/covers/{album}")
     def cover(album: str) -> FileResponse:

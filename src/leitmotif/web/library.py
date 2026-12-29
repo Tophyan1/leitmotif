@@ -10,7 +10,7 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
-from leitmotif.export import tracks_only
+from leitmotif.export import ARTIST, tracks_only
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
 from leitmotif.overview import listening
@@ -51,6 +51,9 @@ class Library:
         self.by_start = self.music.assign(ts=begun).loc[order]
         self.merged_by_start = self.merged.assign(ts=begun).loc[order]
         self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
+        merged_artists = dict(zip(self.music[ARTIST], self.merged[ARTIST], strict=True))
+        kept = set(self.merged[ARTIST].dropna())
+        self._artists = {old: new for old, new in merged_artists.items() if pd.notna(old) and old not in kept}
         self._songs = dict(zip(self.music["spotify_track_uri"], self.merged["spotify_track_uri"], strict=True))
 
         self._era_files = ERA_FILES if era_files is None else era_files
@@ -91,9 +94,18 @@ class Library:
         """The music plays that started in `period`, with one URI, title and artist per song."""
         return self.merged[period.contains(self.started)]
 
+    def begun(self, period: Period) -> pd.DataFrame:
+        """`plays`, with `ts` as the start of each play."""
+        plays: pd.DataFrame = self.merged_by_start.loc[self.plays(period).index]
+        return plays
+
+    def artist_of(self, name: str) -> str:
+        """The artist whose songs these are now, for one whose releases were all merged with somebody else's."""
+        return str(self._artists.get(name, name))
+
     def song_of(self, uri: str) -> str:
         """The URI that stands for this track's song in `plays`."""
-        return str(self._songs[uri])
+        return str(self._songs.get(uri, uri))
 
     def once[T](self, key: Hashable, calculate: Callable[[], T]) -> T:
         """What `calculate` returned the first time it was asked for with this key."""

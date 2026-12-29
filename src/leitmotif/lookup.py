@@ -34,6 +34,12 @@ PROFILE_COLUMNS = [
     "plays_by_hour",
     "era_shares",
 ]
+_TOTALS: dict[str, Any] = {
+    "plays": ("ts", "size"),
+    "hours": ("ms_played", "sum"),
+    "first": ("ts", "min"),
+    "last": ("ts", "max"),
+}
 # Letters that aren't a plain letter plus an accent, so Unicode doesn't take them apart. The page has the same list.
 _PLAIN_LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ı": "i", "æ": "ae", "œ": "oe", "ß": "ss"})  # noqa: RUF001
 
@@ -94,6 +100,25 @@ def song_profiles(
     skipped = early_skips(music).groupby(uris).mean()  # by the length of the release played
     profiles = about.join(profiles).assign(skip_share=skipped.reindex(profiles.index))
     return profiles.rename_axis("spotify_track_uri").reset_index()
+
+
+def song_table(plays: pd.DataFrame) -> pd.DataFrame:
+    """Every song in `plays` (songs already merged), most played first: `spotify_track_uri`, `name`, `artist`, `plays`,
+    `hours`, and the `first` and `last` play, by `ts`."""
+    listened = _listened(plays)
+    by_song = listened.groupby(listened["spotify_track_uri"].astype("object"))
+    table: pd.DataFrame = by_song.agg(name=(TITLE, "first"), artist=(ARTIST, "first"), **_TOTALS)
+    table = table.assign(hours=table["hours"] / MS_PER_HOUR)
+    return table.sort_values(["plays", "hours"], ascending=False, kind="stable").reset_index()
+
+
+def artist_table(plays: pd.DataFrame) -> pd.DataFrame:
+    """Every artist in `plays`, most time first: columns as in `song_table`, but with the number of `songs`."""
+    listened = _listened(plays)
+    by_artist = listened.groupby(listened[ARTIST].astype("object").rename("name"))
+    table: pd.DataFrame = by_artist.agg(songs=("spotify_track_uri", "nunique"), **_TOTALS)
+    table = table.assign(hours=table["hours"] / MS_PER_HOUR)
+    return table.sort_values(["hours", "plays"], ascending=False, kind="stable").reset_index()
 
 
 def find(profiles: pd.DataFrame, text: str) -> pd.DataFrame:

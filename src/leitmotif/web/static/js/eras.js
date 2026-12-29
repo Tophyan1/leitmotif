@@ -3,14 +3,14 @@ import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
 import { compared, Facts, facts, Listening } from "./overview.js";
 import { Picker, span } from "./periods.js";
-import { Artists, Picture, SongList, SongWall } from "./songs.js";
+import { ArtistLink, Artists, Picture, SongLink, SongList, SongWall } from "./songs.js";
 
 const Mosaic = ({ covers, size, big }) =>
   html`<span class="mosaic" style=${{ "--across": size }}>${Array.from({ length: size * size }, (_, i) => html`<${Picture} big=${big} src=${covers[i]} />`)}</span>`;
 
 export function EraHead({ page, choices, go }) {
   const { period, era } = page;
-  useTone(era.covers[0]);
+  useTone(...era.covers);
   const size = era.covers.length >= 9 ? 3 : era.covers.length >= 4 ? 2 : 1;
   return html`<div class="head era-head">
     <div>
@@ -36,9 +36,9 @@ export function EraOverview({ page, go }) {
     ${era.obsessions.length > 0 && html`<section><h2>Obsessions that began here</h2>
       <ul class="weeks">${era.obsessions.map((found) => html`<li key=${found.uri}>
         <${Picture} src=${found.cover} />
-        <span class="what"><b>${found.name}</b><span>${found.artist}</span>
-          <${Link} to="/" period=${`${found.first}..${found.last}`} go=${go}>${count(found.plays, "play")} in the week from ${day(found.first)}<//></span></li>`)}</ul>
-      <p class="more"><${Link} to="/timeline" period=${period.id} go=${go}>See them on the timeline<//></p>
+        <span class="what"><${SongLink} uri=${found.uri}><b>${found.name}</b><//><span><${ArtistLink} name=${found.artist} /></span>
+          <${Link} to="/" period=${`${found.first}..${found.last}`}>${count(found.plays, "play")} in the week from ${day(found.first)}<//></span></li>`)}</ul>
+      <p class="more"><${Link} to="/timeline" period=${period.id}>See them on the timeline<//></p>
     </section>`}
     <section class="two">
       <div><h2>Most played songs</h2><${SongList} songs=${songs} /></div>
@@ -67,7 +67,7 @@ export function ErasPage({ page, go }) {
     </div></div>`,
     body: set?.eras.length
       ? html`<section><ol class="cards">${set.eras.map((era, i) => html`<li key=${era.id}>
-          <${Link} to="/" period=${era.id} go=${go} aria-current=${era.id === page.period.id ? "true" : null}>
+          <${Link} to="/" period=${era.id} aria-current=${era.id === page.period.id ? "true" : null}>
             <${Mosaic} covers=${era.covers} size=${era.covers.length >= 4 ? 2 : 1} />
             <b>${i + 1} ${era.label}</b>
             <span>${span(era)}</span><span>${hours(era.hours)}</span>

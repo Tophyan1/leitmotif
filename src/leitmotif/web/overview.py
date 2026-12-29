@@ -37,7 +37,7 @@ def history_choices(library: Library) -> History:
     return History(
         first=library.first.isoformat(),
         last=library.last.isoformat(),
-        months=_bars(library.months, "month", library.regular, library.last),
+        months=bars(library.months, "month", library.regular, library.last),
         era_sets=[
             EraSet(
                 label=ERA_LABELS[name],
@@ -80,7 +80,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         numbers=numbers,
         comparison=_comparison(library, period, numbers, compared) if compared else None,
         unit=unit,
-        bars=_bars(listening(plays, FREQ[unit]), unit, start, end),
+        bars=bars(listening(plays, FREQ[unit]), unit, start, end),
         week=_week(plays),
         songs=[
             Song(
@@ -145,7 +145,7 @@ def _unit(days: int) -> Unit:
     return "day" if days <= 62 else "month" if days <= 1200 else "year"
 
 
-def _bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[Bar]:
+def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[Bar]:
     """A bar for every day, month or year from `start` to `end`, also those without listening."""
     first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
     table = table.reindex(pd.date_range(first, max(end, first), freq=FREQ[unit]), fill_value=0)

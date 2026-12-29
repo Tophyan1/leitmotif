@@ -62,7 +62,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `lookup.py`: `artist_profiles` / `song_profiles(history, eras, weights)`: one row per artist or song with ≥ 5 plays (of
   ≥ 30 s; only `skip_share` and the best 90 days count shorter ones): rank, first and last play, hours per year, plays by
   local hour, share per era. `find(profiles, text)` ignores case and accents; the page's search has its own copy of that
-  rule (`plain`).
+  rule (`plain`), as has the website's `lib.js`. `song_table` / `artist_table(plays)` list everything in some plays.
 - `pictures.py`: `artist_pictures(sp, history)`: artist name → profile picture as a `data:` address (160 px WebP, cached in
   `data/cache/artist-pictures/`), embedded in the history page so it still loads nothing. Never raises for network trouble.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
@@ -102,9 +102,9 @@ The owner is the main user; friends may later clone it and run it with their own
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
 - `models.py`: what pages receive (pydantic); `overview.py`, `eras.py` (cards, an era's story and defining songs) and `timeline.py`
-  (obsessions) build it. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
+  (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) build it. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
-- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, formats), `charts.js`,
+- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
   `periods.js` (strip and menu), `songs.js` (covers and lists), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.

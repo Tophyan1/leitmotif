@@ -1,6 +1,6 @@
 // Shared by all pages: Preact, the server's data, the address, and how numbers and dates are written.
-import { h, html, render, useCallback, useEffect, useLayoutEffect, useRef, useState } from "/static/vendor/htm-preact.js";
-export { h, html, render, useCallback, useEffect, useLayoutEffect, useRef, useState };
+import { h, html, render, useEffect, useLayoutEffect, useMemo, useRef, useState } from "/static/vendor/htm-preact.js";
+export { h, html, render, useEffect, useLayoutEffect, useMemo, useRef, useState };
 
 export const number = (n) => Math.round(n).toLocaleString("en");
 export const count = (n, unit) => `${number(n)} ${unit}${Math.round(n) === 1 ? "" : "s"}`;
@@ -14,10 +14,11 @@ export const month = (iso) => format(iso, { month: "short", year: "numeric" });
 export const shortMonth = (iso) => format(iso, { month: "short" });
 
 /** The server's answer for `address`. While the next one loads, `data` and `from` are still the last answer and its
- * address, and `loading` is true. */
+ * address, and `loading` is true. Without an address there is nothing to load. */
 export function useServer(address) {
   const [state, setState] = useState({ data: null, from: null, error: null, loading: true });
   useEffect(() => {
+    if (!address) return setState({ data: null, from: null, error: null, loading: false });
     const stop = new AbortController();
     setState((old) => ({ ...old, loading: true }));
     fetch(address, { signal: stop.signal })
@@ -36,38 +37,70 @@ export function useServer(address) {
   return state;
 }
 
-const current = () => ({ path: location.pathname, period: new URLSearchParams(location.search).get("period") ?? "all" });
-// The characters in period IDs are fine in an address as they are, and stay readable
-export const addressOf = (path, period) => (period === "all" ? path : `${path}?period=${encodeURIComponent(period).replaceAll("%3A", ":")}`);
+function current() {
+  const query = new URLSearchParams(location.search);
+  return { path: location.pathname, period: query.get("period") ?? "all", id: query.get("id") ?? "" };
+}
+/** `id` is the song or artist that some pages are about. The characters in period IDs stay readable. */
+export function addressOf(path, period, id = "") {
+  const query = [id && `id=${encodeURIComponent(id)}`, period !== "all" && `period=${encodeURIComponent(period).replaceAll("%3A", ":")}`];
+  return [path, query.filter(Boolean).join("&")].filter(Boolean).join("?");
+}
 
-/** The page and period in the address, and `go(period, path)`, which stays on the same page without a path. */
+let moved = () => {}; // set by useAddress
+let scroll = null; // where to be once the next page is there; null: stay
+const remember = (more) => history.replaceState({ ...history.state, ...more }, "");
+
+/** Goes to another period, page or song. Without a path, only the period changes. */
+export function go(period, to, id = "") {
+  const now = current();
+  const address = to ? addressOf(to, period, id) : addressOf(now.path, period, now.id);
+  if (address === addressOf(now.path, now.period, now.id)) return;
+  remember({ scroll: scrollY });
+  history.pushState(null, "", address);
+  scroll = to ? 0 : null;
+  moved();
+}
+
+/** What a page keeps for when you come back to it with the browser's back button. */
+export const kept = () => history.state?.kept;
+export const keep = (state) => remember({ kept: state });
+
+/** The page, period and song or artist in the address. */
 export function useAddress() {
   const [place, setPlace] = useState(current);
   useEffect(() => {
-    const changed = () => setPlace(current());
-    addEventListener("popstate", changed);
-    return () => removeEventListener("popstate", changed);
+    history.scrollRestoration = "manual"; // the browser would do it before the page is there
+    scroll = history.state?.scroll ?? null;
+    moved = () => setPlace(current());
+    const back = () => { scroll = history.state?.scroll ?? 0; moved(); };
+    const leave = () => remember({ scroll: scrollY });
+    addEventListener("popstate", back);
+    addEventListener("pagehide", leave);
+    return () => { removeEventListener("popstate", back); removeEventListener("pagehide", leave); };
   }, []);
-  const go = useCallback((period, to) => {
-    const { path, period: now } = current();
-    const next = to ?? path;
-    if (period === now && next === path) return;
-    history.pushState(null, "", addressOf(next, period));
-    setPlace(current());
-    if (next !== path) scrollTo(0, 0);
-  }, []);
-  return { ...place, go };
+  return place;
 }
 
-/** A link within the site. Opening it in a new tab works as with any link. */
-export function Link({ to, period, go, children, ...rest }) {
+/** To be called when a new page is there. */
+export function restoreScroll() {
+  if (scroll !== null) scrollTo(0, scroll);
+  scroll = null;
+}
+
+/** A link within the site, that keeps the period unless it has its own. Opening it in a new tab works as usual. */
+export function Link({ to, period = current().period, id, children, ...rest }) {
   const click = (event) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    go(period, to);
+    go(period, to, id);
   };
-  return html`<a href=${addressOf(to, period)} onClick=${click} ...${rest}>${children}</a>`;
+  return html`<a href=${addressOf(to, period, id)} onClick=${click} ...${rest}>${children}</a>`;
 }
+
+/** Lower case without accents, to compare names; the same rule as `plain` in lookup.py. */
+export const plain = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[øłđıæœß]/g, (c) => LETTERS[c]);
+const LETTERS = { ø: "o", ł: "l", đ: "d", ı: "i", æ: "ae", œ: "oe", ß: "ss" };
 
 /** One hover label for the whole site: any element with `data-tip` shows it. */
 export function startTips() {

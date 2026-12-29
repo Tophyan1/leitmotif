@@ -18,6 +18,7 @@ from leitmotif.paths import HISTORY_DIR
 from leitmotif.web.app import create_app
 from leitmotif.web.eras import eras_page
 from leitmotif.web.library import Library
+from leitmotif.web.music import profiles
 from leitmotif.web.timeline import timeline_of
 
 HOST = "127.0.0.1"  # this computer only
@@ -36,6 +37,13 @@ def update(history: pd.DataFrame) -> None:
         print(f"Going on without new details: {missing.args[0]} is missing in .env")
     except (RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException) as problem:
         print(f"Going on without all details: {problem}")
+
+
+def prepare(library: Library) -> None:
+    """Calculate what takes longest, so it is ready when you open it; until then the site already works."""
+    timeline_of(library, "all")
+    eras_page(library, "all")
+    profiles(library, library.calendar())
 
 
 def main(arguments: list[str] | None = None) -> None:
@@ -64,8 +72,7 @@ def main(arguments: list[str] | None = None) -> None:
     print(f"Your music history is at {address} (Ctrl+C stops it)")
     if not options.no_browser:
         Timer(1, webbrowser.open, [address]).start()
-    # The slowest pages, so they are ready when you open them; until then the site already works
-    Thread(target=lambda: (timeline_of(library, "all"), eras_page(library, "all")), daemon=True).start()
+    Thread(target=prepare, args=[library], daemon=True).start()
     uvicorn.run(create_app(library), host=HOST, port=options.port, log_level="warning")
 
 

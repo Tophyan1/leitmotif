@@ -1,10 +1,18 @@
 // Choosing a period: the strip with your whole history, and the menu next to the title.
 import { day, hours, html, month, useRef, useState } from "./lib.js";
 
-const DAY = 86400000;
-const time = (iso) => Date.parse(`${iso}T00:00:00Z`);
-const monthEnd = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 1);
+export const DAY = 86400000;
+export const time = (iso) => Date.parse(`${iso}T00:00:00Z`);
+export const monthEnd = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 1);
 const lastDay = (iso) => new Date(monthEnd(iso) - DAY).toISOString().slice(0, 10);
+
+/** A function that gives a time's place, in %, on a row of these months that are all equally wide. */
+export const placeAmong = (months) => (ms) => {
+  const i = months.findIndex((m) => ms < monthEnd(m.start));
+  if (i < 0) return 100;
+  const start = time(months[i].start);
+  return ((i + Math.max(0, (ms - start) / (monthEnd(months[i].start) - start))) / months.length) * 100;
+};
 
 /** Every month as a bar, with the years and eras below. Drag over months to choose them. */
 export function Strip({ choices, period, go }) {
@@ -31,13 +39,7 @@ export function Strip({ choices, period, go }) {
     go(a === b ? months[a].period : `${months[a].start}..${lastDay(months[b].start)}`);
   };
 
-  // A day's place on the strip, where every month is equally wide
-  const place = (ms) => {
-    const i = months.findIndex((m) => ms < monthEnd(m.start));
-    if (i < 0) return 100;
-    const start = time(months[i].start);
-    return ((i + Math.max(0, (ms - start) / (monthEnd(months[i].start) - start))) / months.length) * 100;
-  };
+  const place = placeAmong(months);
   const years = [...new Set(months.map((m) => m.start.slice(0, 4)))].map((year) => [year, months.filter((m) => m.start.startsWith(year))]);
 
   return html`<section class="strip" aria-label="Choose a period">
