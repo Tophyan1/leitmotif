@@ -61,3 +61,26 @@ class FakePlaylistItems(FakeCatalogue):
     def playlist_add_items(self, playlist_id, uris):
         self.calls.append(("add", len(uris)))
         self.uris += list(uris)
+
+
+class FakeAccount(FakeCatalogue):
+    """An account with `playlists` (ID -> tracks as (URI, title, artist)), of which only those in `listed` still show.
+    It can't be written to."""
+
+    def __init__(self, playlists):
+        self.playlists = playlists
+        self.listed = list(playlists)
+        self.problem = None  # raised by the next requests
+
+    def current_user(self):
+        if self.problem:
+            raise self.problem
+        return {"id": "me"}
+
+    def current_user_playlists(self, limit=50):
+        return {"items": [{"name": "Same", "id": one, "owner": {"id": "me"}} for one in self.listed], "next": None}
+
+    def playlist_items(self, playlist_id, limit=50, market=None, additional_types=()):
+        tracks = self.playlists[playlist_id]
+        items = [{"type": "track", "uri": uri, "name": name, "artists": [{"name": by}]} for uri, name, by in tracks]
+        return {"items": [{"item": item} for item in items], "next": None}

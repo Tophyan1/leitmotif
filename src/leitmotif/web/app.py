@@ -1,4 +1,5 @@
-"""The web server: the pages, and the data they ask for. It only answers this computer, and only reads."""
+"""The web server: the pages, and the data they ask for. It only answers this computer, and changes nothing on
+Spotify."""
 
 import mimetypes
 from collections.abc import Awaitable, Callable
@@ -9,6 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from leitmotif.client import PROBLEMS, explain
 from leitmotif.periods import PeriodError
 from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
@@ -17,6 +19,7 @@ from leitmotif.web.library import Library, NotFound
 from leitmotif.web.models import (
     ArtistPage,
     Artists,
+    Check,
     Compare,
     Eras,
     Found,
@@ -33,7 +36,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
-from leitmotif.web.playlists import playlist_page, playlists_page
+from leitmotif.web.playlists import check_of, playlist_page, playlists_page
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -78,7 +81,11 @@ def create_app(library: Library) -> FastAPI:
 
     @app.middleware("http")
     async def add_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        response = await call_next(request)
+        # Any website can send a request here, also without reading the answer; the browser says which one it is
+        if request.method not in ("GET", "HEAD") and request.headers.get("Origin") != str(request.base_url).rstrip("/"):
+            response: Response = JSONResponse({"detail": "Only this site itself can ask for this"}, status_code=403)
+        else:
+            response = await call_next(request)
         response.headers.update(HEADERS)
         response.headers.setdefault("Cache-Control", "no-cache")  # so a new version or export shows at once
         return response
@@ -143,6 +150,15 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/playlist")
     def playlist(id: str, period: str = "all") -> PlaylistPage:
         return playlist_page(library, period, id)
+
+    @app.post("/api/check")
+    def check(id: str) -> Check:
+        try:
+            return check_of(library, id)
+        except PROBLEMS as problem:
+            raise HTTPException(503, explain(problem)) from problem
+        except ValueError as problem:
+            raise HTTPException(409, str(problem)) from problem
 
     @app.get("/api/search")
     def find(text: str) -> Found:

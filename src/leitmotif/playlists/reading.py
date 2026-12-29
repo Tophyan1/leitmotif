@@ -29,9 +29,10 @@ def playlist_track_uris(sp: spotipy.Spotify, playlist_id: str) -> list[str]:
     return [entry["item"]["uri"] for entry in _entries(sp, page) if (entry.get("item") or {}).get("uri")]
 
 
-def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
+def playlist_items(sp: spotipy.Spotify, playlist_id: str, only_tracks: bool = True) -> pd.DataFrame:
     """A playlist's tracks in order: `position` (from 1), `spotify_track_uri`, `name`, `artist` and `playable`, in the
-    country of the logged-in account. Episodes, local files and entries without a track are left out.
+    country of the logged-in account. Entries without a track are left out, and episodes and local files too unless
+    `only_tracks` is False; an episode's artist is then its show.
 
     When Spotify plays another release instead of an unavailable one, the URI is still the one in the playlist.
     """
@@ -39,14 +40,17 @@ def playlist_items(sp: spotipy.Spotify, playlist_id: str) -> pd.DataFrame:
     rows = []
     for position, entry in enumerate(_entries(sp, page), start=1):
         track = entry.get("item")
-        if not track or track.get("type") != "track" or entry.get("is_local"):
+        if not track or not track.get("uri"):
             continue
+        if only_tracks and (track.get("type") != "track" or entry.get("is_local")):
+            continue
+        artists = track.get("artists") or [track.get("show") or {}]
         rows.append(
             {
                 "position": position,
                 "spotify_track_uri": (track.get("linked_from") or track)["uri"],
                 "name": track["name"],
-                "artist": track["artists"][0]["name"] if track["artists"] else "",
+                "artist": artists[0].get("name") or "",
                 "playable": track.get("is_playable") is not False,
                 "duration_ms": track.get("duration_ms"),
                 "isrc": (track.get("external_ids") or {}).get("isrc"),

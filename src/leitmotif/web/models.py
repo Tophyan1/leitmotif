@@ -147,6 +147,24 @@ class Eras(BaseModel):
     sets: list[EraCards]
 
 
+class Replaced(BaseModel):
+    old: Song
+    new: Song
+
+
+class Check(BaseModel):
+    """What an update would have changed on Spotify when it was `checked` (UTC). When `outdated`, the playlist should
+    have other songs by now."""
+
+    checked: str
+    outdated: bool
+    gone: bool  # the playlist isn't in the account any more
+    added: list[Song]
+    removed: list[Song]  # those not in the history have 0 plays
+    replaced: list[Replaced]  # by another release of the same song
+    reordered: bool
+
+
 class PlaylistCard(BaseModel):
     """A playlist and what it should have now. With a `problem`, that isn't known."""
 
@@ -159,6 +177,7 @@ class PlaylistCard(BaseModel):
     era: str | None = None  # the ID of the era it was made for
     first: str | None = None  # and its dates
     last: str | None = None
+    check: Check | None = None  # the last one, if any
 
 
 class PlaylistCards(BaseModel):
