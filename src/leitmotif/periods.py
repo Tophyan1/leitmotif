@@ -100,10 +100,19 @@ class Calendar:
         before, _ = self.neighbours(period)
         if before is None or before.start < self.regular:
             return None
-        if period.kind != "era" and period.end > self.last + DAY:
-            passed = self.last + DAY - period.start
-            return replace(before, label=f"the same days of {before.label}", end=min(before.start + passed, before.end))
-        return before
+        return self.matched(period, before)[1]
+
+    def matched(self, one: Period, other: Period) -> tuple[Period, Period]:
+        """Both periods, but of two years or two months, if one is unfinished, only as many days of the other."""
+        if one.kind != other.kind or one.kind not in ("year", "month"):
+            return one, other
+        return self._cut(one, other), self._cut(other, one)
+
+    def _cut(self, period: Period, unfinished: Period) -> Period:
+        if unfinished.end <= self.last + DAY or unfinished.start > self.last:
+            return period
+        end = min(period.start + (self.last + DAY - unfinished.start), period.end)
+        return replace(period, label=f"the same days of {period.label}", end=end)
 
 
 def _year_or_month(text: str) -> Period:

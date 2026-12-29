@@ -10,17 +10,20 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from leitmotif.periods import PeriodError
+from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
 from leitmotif.web.habits import habits_of
 from leitmotif.web.library import Library
 from leitmotif.web.models import (
     ArtistPage,
     Artists,
+    Compare,
     Eras,
     Found,
     Habits,
     History,
     Overview,
+    Records,
     SongPage,
     Songs,
     Taste,
@@ -28,11 +31,24 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import NotFound, artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
+from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
 
 STATIC = Path(__file__).parent / "static"
-PAGES = ["/", "/timeline", "/eras", "/songs", "/artists", "/song", "/artist", "/habits", "/taste"]
+PAGES = [
+    "/",
+    "/timeline",
+    "/eras",
+    "/songs",
+    "/artists",
+    "/song",
+    "/artist",
+    "/habits",
+    "/taste",
+    "/compare",
+    "/records",
+]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -106,6 +122,14 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/taste")
     def taste(period: str = "all") -> Taste:
         return taste_of(library, period)
+
+    @app.get("/api/compare")
+    def compare(period: str = "all", id: str = "") -> Compare:
+        return compare_of(library, period, id or None)
+
+    @app.get("/api/records")
+    def records(period: str = "all") -> Records:
+        return records_of(library, period)
 
     @app.get("/api/search")
     def find(text: str) -> Found:

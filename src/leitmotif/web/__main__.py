@@ -20,6 +20,7 @@ from leitmotif.web.eras import eras_page
 from leitmotif.web.habits import habits_of
 from leitmotif.web.library import Library
 from leitmotif.web.music import profiles
+from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
 
@@ -48,6 +49,7 @@ def prepare(library: Library) -> None:
     profiles(library, library.calendar())
     habits_of(library, "all")
     taste_of(library, "all")
+    records_of(library, "all")
 
 
 def main(arguments: list[str] | None = None) -> None:

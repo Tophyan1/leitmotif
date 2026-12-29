@@ -26,7 +26,7 @@ export function EraHead({ page, choices, go }) {
 
 export function EraOverview({ page, go }) {
   const { period, numbers, comparison, era, songs, artists } = page;
-  const all = [[`${numbers.hours < 1.5 ? "hour" : "hours"} of music${compared(comparison)}`, number(numbers.hours)], ...facts(numbers)];
+  const all = [[html`${numbers.hours < 1.5 ? "hour" : "hours"} of music${compared(comparison)}`, number(numbers.hours)], ...facts(numbers)];
   return html`
     <section class="row"><${Facts} items=${all} /></section>
     <section><h2>Songs that define it</h2>

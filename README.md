@@ -52,10 +52,11 @@ uv run python -m leitmotif.web
 opens your music history in the browser: numbers, top songs and artists, and when you listened, for all time, a year, a
 month, an era or any dates. Eras have pages of their own, and the timeline shows the songs you couldn't stop playing.
 Every song and artist has a page, found through the lists or the search (press `/`), and Habits shows when, on what and
-how you listen. Taste is about genres, variety, songs new to you and the age of the music. Choose a period on the strip
-at the top (drag over months for several) or in the menu. Stop it with Ctrl+C. It runs on your computer only and changes
-nothing. Add `--update` to first fetch the details of songs that are new since last time; covers and artist pictures are
-downloaded from Spotify when first shown. It is being built, and will replace the page below.
+how you listen. Taste is about genres, variety, songs new to you and the age of the music. Compare puts two periods
+beside each other, and Records has your personal bests. Choose a period on the strip at the top (drag over months for
+several) or in the menu. Stop it with Ctrl+C. It runs on your computer only and changes nothing. Add `--update` to first
+fetch the details of songs that are new since last time; covers and artist pictures are downloaded from Spotify when
+first shown. It is being built, and will replace the page below.
 
 ## Music history page
 
