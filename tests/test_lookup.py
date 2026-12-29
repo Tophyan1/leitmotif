@@ -1,6 +1,7 @@
+import pandas as pd
 import pytest
 
-from leitmotif.lookup import artist_profiles, find, plain, song_profiles
+from leitmotif.lookup import artist_profiles, find, milestones, plain, song_profiles
 from leitmotif.stats import plays as counted_plays
 from leitmotif.stats import top_artists
 
@@ -108,3 +109,17 @@ def test_find(tmp_path):
 
 def test_plain():
     assert plain("Låt oss Dansa ß") == "lat oss dansa ss"
+
+
+def test_milestones(tmp_path):
+    short = [r | {"ms_played": 29_999} for r in plays("a", 1, 5, year=2023)]
+    history = history_from(tmp_path, short + [r for month in (1, 2, 3, 4) for r in plays("a", month, 25)])
+    found = milestones(history)
+    assert [(n, f"{at:%Y-%m-%d}", days) for n, at, days in found] == [
+        (10, "2024-01-10", 9),
+        (50, "2024-02-25", 55),
+        (100, "2024-04-25", 115),
+    ]
+    assert [n for n, _, _ in milestones(pd.concat([history] * 3))] == [10, 50, 100, 200, 300]
+    assert [n for n, _, _ in milestones(history.head(5 + 10))] == [10]
+    assert milestones(history.head(5 + 9)) == milestones(history.head(0)) == []

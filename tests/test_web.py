@@ -227,6 +227,8 @@ def test_a_song(client):
     assert profile["inside"]["plays"] == 48 and profile["inside"]["rank"] == 1
     assert sum(profile["clock"]) == 84
     assert [(era["label"], era["share"]) for era in profile["era_sets"][0]["eras"]] == [("One", 0), ("Two", 1)]
+    assert [tuple(m.values()) for m in page["milestones"]] == [(10, "2024-01-10", 9), (50, "2024-02-11", 41)]
+    assert get(client, "song", id="stray")["milestones"] == []
     assert get(client, "song", id="b", period="2023")["profile"]["inside"] is None
     assert get(client, "song", id="b")["profile"]["inside"] is None
     assert client.get("/api/song", params={"id": "nothing"}).status_code == 404

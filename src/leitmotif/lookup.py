@@ -140,6 +140,16 @@ def plain(text: str) -> str:
     return "".join(c for c in letters if not unicodedata.combining(c)).translate(_PLAIN_LETTERS)
 
 
+def milestones(plays: pd.DataFrame) -> list[tuple[int, pd.Timestamp, int]]:
+    """When a song reached 10, 50, 100, 200, 300 ... plays: the number, when, and the full days since its first play.
+
+    `plays` are those of the song, with `ts` as their start.
+    """
+    times = counted(plays)["ts"].sort_values(ignore_index=True)
+    numbers = [10, 50, *range(100, len(times) + 1, 100)]
+    return [(n, times[n - 1], (times[n - 1] - times[0]).days) for n in numbers if n <= len(times)]
+
+
 def _profiles(
     music: pd.DataFrame, item: pd.Series, eras: list[Era], weights: pd.Series | None, min_plays: int
 ) -> pd.DataFrame:
