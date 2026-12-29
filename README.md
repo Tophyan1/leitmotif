@@ -56,19 +56,7 @@ how you listen. Taste is about genres, variety, songs new to you and the age of 
 beside each other, and Records has your personal bests. Choose a period on the strip at the top (drag over months for
 several) or in the menu. Stop it with Ctrl+C. It runs on your computer only and changes nothing. Add `--update` to first
 fetch the details of songs that are new since last time; covers and artist pictures are downloaded from Spotify when
-first shown. It is being built, and will replace the page below.
-
-## Music history page
-
-```sh
-uv run python -m leitmotif.history_page
-```
-
-writes `data/reports/music-history.html`: a timeline of your listening, eras and obsessions, and a chapter per era with
-its songs and artists. Search it for any artist or song you played at least 5 times to see your history with it: rank, first
-and last play, best 90 days, hours per year, time of day and share per detected era. Artists have their profile
-picture; the first time, building the page downloads those from Spotify. It uses `data/eras.toml` and, if present,
-`data/detected-eras.toml`. The page is one file that loads nothing from the internet, but it does contain your listening data, so share it only if you mean to.
+first shown. Faint gaps between the eras on the strip are periods that fit no era.
 
 ## A new export
 
@@ -101,7 +89,7 @@ One-off checks that aren't part of the package:
 - `eras`: eras as named periods, and the files they are saved in
 - `era_ranking`: the top songs of an era (ranked by `scoring` by default)
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
-- `pictures`: artists' profile pictures, downloaded once and kept small in `data/cache/`
+- `pictures`: covers and artists' profile pictures, downloaded once and kept small in `data/cache/`
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
 - `lookup`: your history with one artist or song (`artist_profiles`, `song_profiles`, `find`)
 - `timeline`: a chart of the obsessions over your eras
@@ -114,7 +102,6 @@ One-off checks that aren't part of the package:
 - `sessions`: listening sessions, how long they usually are and the longest ones
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
-- `history_page`: your music history as one local web page
 - `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
 

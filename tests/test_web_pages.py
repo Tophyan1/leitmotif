@@ -12,9 +12,9 @@ import uvicorn
 from playwright.sync_api import Error, expect, sync_playwright
 
 from leitmotif import eras
-from leitmotif.web.__main__ import prepare
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
+from leitmotif.web.run import prepare
 
 from .conftest import era, history_from, play, plays
 
@@ -173,6 +173,16 @@ def test_an_era_has_its_own_page(page, address):
     page.go_back()
     expect(page.locator("h1")).to_have_text("Eras")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_between_eras(page, address):
+    page.goto(address)
+    gap = page.get_by_role("button", name="Between eras: 1 Feb 2024")
+    if page.viewport_size["width"] < 560:
+        expect(gap).to_be_hidden()  # as the eras: too narrow to press
+    else:
+        gap.click()
+        expect(page.locator("h1")).to_contain_text("1 Feb 2024")
 
 
 def test_the_timeline(page, address):

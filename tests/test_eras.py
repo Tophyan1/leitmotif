@@ -1,10 +1,10 @@
 import pandas as pd
 import pytest
 
-from leitmotif.eras import Era, load_eras, music_eras_only, save_eras
+from leitmotif.eras import Era, load_eras, music_eras_only, periods_between, save_eras
 from leitmotif.paths import REPO_ROOT
 
-from .conftest import era
+from .conftest import era, history_from, play
 
 
 def test_load_eras_accepts_dates_strings_and_comments(tmp_path):
@@ -55,3 +55,37 @@ def test_save_and_load_eras_keep_kind(tmp_path):
     save_eras(eras, tmp_path / "eras.toml", header="test")
     assert load_eras(tmp_path / "eras.toml") == eras
     assert music_eras_only(eras) == eras[:1]
+
+
+def daily(month, plays_a_day, track="a", days=28):
+    return [
+        play(f"2024-{month:02d}-{day:02d}T{hour:02d}:00:00Z", track)
+        for day in range(1, days + 1)
+        for hour in range(plays_a_day)
+    ]
+
+
+def test_periods_between_eras(tmp_path):
+    history = history_from(tmp_path, [*daily(1, 4), *daily(2, 4), *daily(3, 1), *daily(4, 4)])
+    eras = [era("One", "2024-01-01", "2024-02-01"), era("Two", "2024-03-01", "2024-03-02")]
+    assert [(p.kind, str(p.start), str(p.end)) for p in periods_between(history, eras)] == [
+        ("transition", "2024-02-01", "2024-03-01"),
+        ("quiet", "2024-03-02", "2024-04-29"),
+    ]
+    eras = [era("One", "2024-01-01", "2024-03-01"), era("Two", "2024-04-01", "2025-01-01")]
+    assert [p.kind for p in periods_between(history, eras)] == ["quiet"]
+
+
+def test_periods_between_skips_short_empty_and_overlapped_ones(tmp_path):
+    history = history_from(tmp_path, [*daily(1, 4), *daily(4, 4)])
+    short = [era("One", "2024-01-01", "2024-01-15"), era("Two", "2024-01-22", "2024-05-01")]
+    assert periods_between(history, short) == []
+    empty = [era("One", "2024-01-01", "2024-02-01"), era("Two", "2024-04-01", "2024-05-01")]
+    assert periods_between(history, empty) == []
+    nested = [era("Long", "2024-01-01", "2024-05-01"), era("Inside", "2024-01-05", "2024-01-10")]
+    assert periods_between(history, nested) == []
+
+
+def test_nothing_is_between_eras_without_music(tmp_path):
+    podcast = [play("2024-01-01T10:00:00Z", episode="e")]
+    assert periods_between(history_from(tmp_path, podcast), []) == []

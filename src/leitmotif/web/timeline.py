@@ -15,7 +15,7 @@ from leitmotif.web.periods import period_info
 
 Kind = Literal["week", "quarter"]
 DAYS: dict[Kind, int] = {"week": 7, "quarter": 90}
-MIN_BURST: dict[Kind, float] = {"week": 7, "quarter": 30}  # weighted plays, as on the history page
+MIN_BURST: dict[Kind, float] = {"week": 7, "quarter": 30}  # weighted plays
 
 
 def timeline_of(library: Library, text: str) -> Timeline:

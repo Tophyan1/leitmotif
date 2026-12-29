@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 import pandas as pd
 
+from leitmotif.eras import music_eras_only, periods_between
 from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.patterns import plays_by_hour
@@ -15,6 +16,7 @@ from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
     Artist,
     Bar,
+    Between,
     Comparison,
     EraInfo,
     EraSet,
@@ -34,6 +36,7 @@ MIN_COMPARED_PLAYS = 50
 def history_choices(library: Library) -> History:
     """The months and eras to choose from."""
     calendar = library.calendar()
+    regular = library.by_start[library.by_start["ts"] >= pd.Timestamp(library.regular, tz="UTC")]
     return History(
         first=library.first.isoformat(),
         last=library.last.isoformat(),
@@ -44,6 +47,10 @@ def history_choices(library: Library) -> History:
                 eras=[
                     EraInfo(id=era.id, label=era.label, first=_iso(era.start), last=_iso(era.end - DAY))
                     for era in calendar.eras(name)
+                ],
+                between=[
+                    Between(id=f"{gap.start}..{gap.end - DAY}", first=_iso(gap.start), last=_iso(gap.end - DAY))
+                    for gap in periods_between(regular, music_eras_only(calendar.era_sets[name]))
                 ],
             )
             for name in calendar.era_sets
