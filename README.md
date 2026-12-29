@@ -93,6 +93,7 @@ One-off checks that aren't part of the package:
 - `skips`: what counts as a skip (the forward button before half of the track)
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `discovery`: how much of your listening is new to you, and how old the music was when you played it
+- `variety`: whether you play a few artists heavily or many lightly, and your favourite artist of each year
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
 - `history_page`: your music history as one local web page

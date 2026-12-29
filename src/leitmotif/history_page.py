@@ -24,6 +24,7 @@ from leitmotif.paths import DATA_DIR
 from leitmotif.pictures import artist_pictures
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
+from leitmotif.variety import favourite_artists, variety
 
 HISTORY_PAGE = DATA_DIR / "reports" / "music-history.html"
 DETECTED_ERAS = "Detected eras"
@@ -87,6 +88,7 @@ def history_data(
             {"month": m, "hours": round(h, 1), "plays": int(p)}
             for m, h, p in zip(months.index, months["hours"], months["plays"], strict=True)
         ],
+        "years": _years(history),
         "era_sets": [
             {
                 "label": label,
@@ -153,6 +155,23 @@ def _period(
             for r in rows
         ],
     }
+
+
+def _years(history: pd.DataFrame) -> list[dict[str, Any]]:
+    """Each year's favourite artist and variety; `top10` and `per_1000` are null in years with too few plays."""
+    favourites = favourite_artists(history)
+    rows: list[Any] = list(favourites.join(variety(history).set_axis(["top10", "per_1000"], axis=1)).itertuples())
+    return [
+        {
+            "year": r.Index.year,
+            "artist": _text(r.artist),
+            "hours": round(r.hours, 1),
+            "share": round(r.share, 4),
+            "top10": None if pd.isna(r.top10) else round(r.top10, 4),
+            "per_1000": None if pd.isna(r.per_1000) else round(r.per_1000),
+        }
+        for r in rows
+    ]
 
 
 def _obsessions(found: pd.DataFrame) -> list[dict[str, Any]]:
