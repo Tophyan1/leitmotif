@@ -78,7 +78,15 @@ def test_missing_names(tmp_path):
     assert find(songs, "song")["name"].tolist() == ["Song x", "Song a"]
 
 
-@pytest.mark.parametrize("records", [[play("2024-01-01T10:00:00Z", episode="e")], plays("a", 1, 1)])
+@pytest.mark.parametrize(
+    "records",
+    [
+        [play("2024-01-01T10:00:00Z", episode="e")],
+        plays("a", 1, 1),
+        [record | {"ms_played": 29_999} for record in plays("a", 1, 9)],  # enough plays, but all too short
+    ],
+    ids=["podcast", "one play", "short plays"],
+)
 def test_too_little_music_gives_no_profiles(tmp_path, records):
     history = history_from(tmp_path, records)
     for profiles in (artist_profiles(history, WINTER_SPRING_GAP), song_profiles(history, WINTER_SPRING_GAP)):

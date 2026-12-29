@@ -60,7 +60,7 @@ def artist_profiles(
     merged = merge_releases(history) if merged is None else merged
     profiles = _profiles(music, music[ARTIST], eras, weights, min_plays)
 
-    listened = _listened(merged).assign(by=music[ARTIST].astype("object"))  # the title of the merged song
+    listened = _listened(merged.assign(by=music[ARTIST].astype("object")))  # the title of the merged song
     songs = listened.groupby(["by", listened["spotify_track_uri"].astype("object")]).agg(
         title=(TITLE, "first"), plays=("ts", "size"), ms=("ms_played", "sum")
     )
@@ -124,7 +124,7 @@ def _profiles(
 ) -> pd.DataFrame:
     """What artists and songs have in common, by `item`: the artist or song of each play in `music`."""
     item = item.astype("object").rename("item")
-    plays = _listened(music).assign(item=item)
+    plays = _listened(music.assign(item=item))  # in this order: an empty table would take over all of `item`
     totals = plays.groupby("item").agg(
         plays=("ts", "size"), ms=("ms_played", "sum"), first=("ts", "min"), last=("ts", "max")
     )
