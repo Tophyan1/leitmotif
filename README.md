@@ -6,8 +6,13 @@ Everything runs locally, with your own export and your own Spotify app.
 
 ## Setup
 
-You need [git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) and your Extended streaming history. With Spotify Premium you
-can also make your own Spotify app, for covers, genres, more exact eras and creating playlists; the rest works without.
+You need:
+
+- [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/)
+- your Extended streaming history
+- **your own Spotify app: highly recommended.** It's free, but needs Spotify Premium. Much of this project builds on it: playlists,
+  covers and artist pictures, genres, the age of your music, and song lengths, which make eras and skips more exact. Without
+  one you still get the other statistics, less exact eras and a plainer website.
 
 1. **Request your export now:** Spotify → Account → Privacy settings → **Extended streaming history** (not "Account data").
    It can take days to weeks, and you get an email when it's ready.
@@ -26,8 +31,9 @@ can also make your own Spotify app, for covers, genres, more exact eras and crea
    uv run jupyter lab notebooks/getting_started.ipynb
    ```
 
-It imports the export, helps you create the Spotify app, shows your first stats, finds the eras in your listening and
-previews playlists. Nothing changes on Spotify unless you set `dry_run=False` yourself.
+It imports the export, helps you create the Spotify app (step 2, which you can do while you wait for the export), shows
+your first stats, finds the eras in your listening and previews playlists. Nothing changes on Spotify unless you set
+`dry_run=False` yourself.
 
 `data/` and `.env` are git-ignored: your listening data and keys stay on your machine. Spotify's API only gets the IDs of
 songs and artists to look up, and the playlists you create.
