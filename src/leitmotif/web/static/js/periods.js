@@ -53,6 +53,11 @@ export function Strip({ choices, period, go }) {
       ${years.map(([year, its]) => html`<button type="button" style=${{ flexGrow: its.length }} aria-pressed=${period.id === year} onClick=${() => go(year)}>${year}</button>`)}
     </div>
     ${era_sets.map((set) => html`<div class="eras" role="group" aria-label=${set.label}>
+      ${set.between.map((gap) => {
+        const left = place(time(gap.first)), name = `Between eras: ${day(gap.first)} – ${day(gap.last)}`;
+        return html`<button type="button" class="between" style=${{ left: `${left}%`, width: `calc(${place(time(gap.last) + DAY) - left}% - 2px)` }} aria-pressed=${period.id === gap.id}
+          aria-label=${name} data-tip=${name} onClick=${() => go(gap.id)}></button>`;
+      })}
       ${set.eras.map((era, i) => {
         const left = place(time(era.first)), width = place(time(era.last) + DAY) - left;
         return width <= 0 ? null : html`<button type="button" style=${{ left: `${left}%`, width: `calc(${width}% - 2px)` }} aria-pressed=${period.id === era.id}

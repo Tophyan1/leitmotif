@@ -1,57 +1,24 @@
-"""Artists' profile pictures from Spotify, made small and kept in `data/cache/artist-pictures/`."""
+"""Album covers and artists' profile pictures from Spotify, made small and kept in `data/cache/`."""
 
-import base64
 import io
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import requests
-import spotipy
 from PIL import Image
-from spotipy.oauth2 import SpotifyOauthError
 
-from leitmotif.client import RateLimited
 from leitmotif.export import ARTIST, tracks_only
 from leitmotif.files import write_bytes
 from leitmotif.lookup import MIN_PLAYS
-from leitmotif.metadata import Artist, Track, cache_folder, cached_tracks, get_artists
+from leitmotif.metadata import Track, cached_tracks
 from leitmotif.scoring import FULL_LISTEN_MS
 
-SIZE = 160  # pixels: twice the size shown, for sharp screens. Spotify's own are up to 3 times as large in bytes
-QUALITY = 70
+QUALITY = 70  # Spotify's own are up to 3 times as large in bytes
 TIMEOUT_S = 20
 
 
-def artist_pictures(
-    sp: spotipy.Spotify, history: pd.DataFrame, min_plays: int = MIN_PLAYS, cache_dir: Path | None = None
-) -> dict[str, str]:
-    """Artist name → their picture as a `data:` address, for artists with at least `min_plays` plays of 30 seconds.
-
-    Each picture is downloaded once. Artists without one are left out, and so are those Spotify can't be reached for:
-    pictures are an extra, so no problem with them raises.
-    """
-    uris = artist_uris(history, min_plays)
-    if not uris:
-        return {}
-    folder = cache_folder(cache_dir) / "artist-pictures"
-    files = {name: folder / f"{uri.rsplit(':', 1)[-1]}.webp" for name, uri in uris.items()}
-    missing = [name for name, file in files.items() if not file.exists()]
-    if missing:
-        print(f"artist pictures: looking up {len(missing)}")
-        try:
-            artists = get_artists(sp, [uris[name] for name in missing], cache_dir)
-            _download({files[name]: url for name in missing if (url := _address(artists.get(uris[name])))})
-        except (RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException) as problem:
-            print(f"Not all artist pictures could be downloaded, going on without: {problem}")
-    return {
-        name: "data:image/webp;base64," + base64.b64encode(file.read_bytes()).decode()
-        for name, file in files.items()
-        if file.exists()
-    }
-
-
-def saved_picture(url: str, file: Path, size: int = SIZE) -> Path | None:
+def saved_picture(url: str, file: Path, size: int) -> Path | None:
     """`file`, after downloading the picture at `url` to it, at most `size` pixels wide and high, if it isn't there yet.
     None if that fails."""
     if not file.exists():
@@ -62,7 +29,7 @@ def saved_picture(url: str, file: Path, size: int = SIZE) -> Path | None:
     return file if file.exists() else None
 
 
-def picture_address(images: list[dict[str, Any]] | None, size: int = SIZE) -> str | None:
+def picture_address(images: list[dict[str, Any]] | None, size: int) -> str | None:
     """Where the smallest of Spotify's `images` that is at least `size` pixels wide is, or else the largest one."""
     by_width = sorted((image.get("width") or 0, str(image["url"])) for image in images or [])
     large_enough = [url for width, url in by_width if width >= size]
@@ -100,11 +67,7 @@ def artist_uris(
     }
 
 
-def _address(artist: Artist | None) -> str | None:
-    return picture_address(artist.get("images")) if artist else None
-
-
-def _download(wanted: dict[Path, str], size: int = SIZE) -> None:
+def _download(wanted: dict[Path, str], size: int) -> None:
     with requests.Session() as session:
         for file, url in wanted.items():
             response = session.get(url, timeout=TIMEOUT_S)  # no connection: no use trying the others

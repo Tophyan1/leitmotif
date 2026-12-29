@@ -78,7 +78,9 @@ def run_notebook(path, cells):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("records, expected", [(podcasts(), "has no music"), (two_tastes(), "music-history.html")])
+@pytest.mark.parametrize(
+    "records, expected", [(podcasts(), "has no music"), (two_tastes(), "Your music history is at http://127.0.0.1:")]
+)
 def test_getting_started_runs(tmp_path, records, expected):
     """Creating playlists is left out."""
     path = project(tmp_path, records) / "notebooks" / "getting_started.ipynb"

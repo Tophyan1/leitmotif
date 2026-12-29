@@ -26,9 +26,16 @@ class EraInfo(BaseModel):
     last: str
 
 
+class Between(BaseModel):
+    id: str
+    first: str
+    last: str
+
+
 class EraSet(BaseModel):
     label: str
     eras: list[EraInfo]
+    between: list[Between]  # the periods with music that are in no era
 
 
 class Bar(BaseModel):

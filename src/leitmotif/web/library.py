@@ -49,8 +49,8 @@ class Library:
         # For statistics that go by `ts`, when a play ended: here a play belongs to when it started, on every page
         order = self.started.sort_values(kind="stable").index
         begun = self.started.dt.tz_localize("UTC")
-        self.by_start = self.music.assign(ts=begun).loc[order]
-        self.merged_by_start = self.merged.assign(ts=begun).loc[order]
+        self.by_start = self.music.assign(ts=begun, begun=begun).loc[order]
+        self.merged_by_start = self.merged.assign(ts=begun, begun=begun).loc[order]
         self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
         merged_artists = dict(zip(self.music[ARTIST], self.merged[ARTIST], strict=True))
         kept = set(self.merged[ARTIST].dropna())

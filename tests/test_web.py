@@ -2,10 +2,12 @@ import json
 import os
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from leitmotif import eras
 from leitmotif.web import __main__ as command
+from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.eras import _covers
 from leitmotif.web.library import Library
@@ -55,6 +57,11 @@ def test_what_there_is_to_choose_from(client):
         "first": "2024-01-01",
         "last": "2024-02-10",
     }
+
+
+def test_the_periods_between_eras(client):
+    between = client.get("/api/history").json()["era_sets"][0]["between"]
+    assert [gap["id"] for gap in between] == ["2023-03-01..2023-12-31", "2024-02-11..2024-02-28"]  # not the stray play
 
 
 def test_a_year(client):
@@ -222,6 +229,13 @@ def test_a_song(client):
     assert get(client, "song", id="b", period="2023")["profile"]["inside"] is None
     assert get(client, "song", id="b")["profile"]["inside"] is None
     assert client.get("/api/song", params={"id": "nothing"}).status_code == 404
+
+
+def test_the_hours_of_a_song_are_when_it_started(tmp_path):
+    late = [play(f"2024-01-{day:02}T10:04:00Z", "a", ms=200_000) for day in range(1, 29)]
+    client = site(history_from(tmp_path, late))
+    clock = get(client, "song", id="a")["profile"]["clock"]
+    assert clock[11] == sum(clock) == 28  # started at 10:00:40 UTC, 11 in Austria
 
 
 def test_an_artist(client):
@@ -458,7 +472,7 @@ def test_the_command(tmp_path, history, monkeypatch, capsys):
     monkeypatch.setattr(command, "load_history", lambda: history)
     monkeypatch.setattr(command, "Library", lambda history: Library(history, {}))
     monkeypatch.setattr(command.uvicorn, "run", lambda app, **options: ran.append(options))
-    monkeypatch.setattr(command, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
     command.main(["--no-browser", "--update", "--port", "8751"])
     assert (ran[0]["host"], ran[0]["port"]) == ("127.0.0.1", 8751)
     printed = capsys.readouterr().out
@@ -474,3 +488,19 @@ def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
     monkeypatch.setattr(command, "load_history", lambda: podcasts)
     with pytest.raises(SystemExit, match="no music"):
         command.main(["--no-browser", "--port", "8751"])
+
+
+def test_a_site_from_a_notebook(history, monkeypatch):
+    opened = []
+    monkeypatch.setattr(run.webbrowser, "open", opened.append)
+    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    monkeypatch.setattr(run, "in_use", lambda port: True)  # so it takes a free one
+    try:
+        first = run.open_site(history)
+        assert requests.get(f"{first}api/history", timeout=10).json()["last"] == "2024-02-28"
+        second = run.open_site(history)
+        assert opened == [first, second] and len(run._running) == 1
+    finally:
+        run.close_site()
+    with pytest.raises(requests.ConnectionError):
+        requests.get(second, timeout=10)

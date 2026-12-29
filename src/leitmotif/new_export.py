@@ -267,8 +267,8 @@ def main() -> None:
     if switched and first:
         print("\nNext: notebooks/getting_started.ipynb")
     elif switched:
-        print("\nEra files and playlists are unchanged. To follow up: rebuild the history page")
-        print("(uv run python -m leitmotif.history_page) and preview refresh_playlists().")
+        print("\nEra files and playlists are unchanged. To follow up: start the website")
+        print("(uv run python -m leitmotif.web --update) and preview refresh_playlists().")
 
 
 if __name__ == "__main__":

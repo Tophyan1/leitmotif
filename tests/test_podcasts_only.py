@@ -5,7 +5,6 @@ import pytest
 from leitmotif import patterns
 from leitmotif.charts import heatmap
 from leitmotif.detection.runs import load_run, run_detection
-from leitmotif.history_page import history_data
 from leitmotif.localtime import local_times
 from leitmotif.playlists.rediscover import rediscover_ranking
 
@@ -33,8 +32,3 @@ def test_hours_are_empty(podcasts):
     assert "Not enough listening" in heatmap(by_weekday)
     assert patterns.plays_by_hour(podcasts, rows="year").empty
     assert list(local_times(podcasts.iloc[:0])) == ["started", "country", "zone", "local"]
-
-
-def test_history_page_says_there_is_no_music(podcasts):
-    with pytest.raises(ValueError, match="No music"):
-        history_data(podcasts, {"Eras": WINTER_SPRING_GAP})

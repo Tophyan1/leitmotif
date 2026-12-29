@@ -24,7 +24,7 @@ We will show the history on a website that runs on the user's own computer: `uv 
 - It answers only on 127.0.0.1 and only to that name, only reads, and loads nothing from other sites. The server itself
   downloads covers and pictures from Spotify when they are first shown, and keeps them.
 
-It replaces the history page once it covers everything on that page. Nothing is hosted; ADR 0001 otherwise stands.
+It replaces the history page, which was removed once the website covered it. Nothing is hosted; ADR 0001 otherwise stands.
 
 ## Consequences
 

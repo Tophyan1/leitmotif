@@ -35,7 +35,12 @@ def country_zones() -> dict[str, tuple[str, bool]]:
 
 
 def play_starts(history: pd.DataFrame) -> pd.Series:
-    """When each play started (UTC): by the device's clock if known, otherwise its end minus the time played."""
+    """When each play started (UTC): by the device's clock if known, otherwise its end minus the time played.
+
+    Where `ts` was replaced by the start, the history has it as `begun` too (`web.library`), so it isn't moved twice.
+    """
+    if "begun" in history:
+        return history["begun"].rename("started")
     estimate = history["ts"] - pd.to_timedelta(history["ms_played"], unit="ms")
     return offline_starts(history, history["logged_at"]).fillna(estimate).rename("started")
 

@@ -6,12 +6,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
 
+import pandas as pd
+
 from leitmotif import tomlio
+from leitmotif.export import tracks_only
 from leitmotif.paths import DATA_DIR
 
 ERAS_FILE = DATA_DIR / "eras.toml"  # your own
 DETECTED_ERAS_FILE = DATA_DIR / "detected-eras.toml"  # found by `coherent_eras.coherent_eras`
 EraKind = Literal["era", "transition", "quiet"]
+MIN_GAP_DAYS = 14
+MIN_GAP_PLAYS = 20  # fewer are only stray plays
+MIN_WEEKLY_PLAYS = 20  # fewer: too little listening to say much, as in era detection
 ERA_KINDS: tuple[EraKind, ...] = get_args(EraKind)
 
 
@@ -94,3 +100,26 @@ def closest_era(era: Era, others: list[Era]) -> Era | None:
     """The one of `others` that overlaps `era` most, or None if none does."""
     best = max(others, key=lambda other: era_overlap(era, other), default=None)
     return best if best is not None and era_overlap(era, best) > 0 else None
+
+
+def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
+    """The periods of at least two weeks before, between and after `eras`: kind "quiet" with under 20 plays a week,
+    otherwise "transition". Those with hardly any plays at all are left out."""
+    music = tracks_only(history)
+    if music.empty:
+        return []
+    first, last = music["ts"].min().floor("D"), music["ts"].max().floor("D") + pd.Timedelta(days=1)
+    found, cursor = [], first
+    edges = [*sorted((_utc(era.start), _utc(era.end)) for era in eras), (last, last)]
+    for start, end in edges:
+        days = (start - cursor).days
+        plays = int(((music["ts"] >= cursor) & (music["ts"] < start)).sum())
+        if days >= MIN_GAP_DAYS and plays >= MIN_GAP_PLAYS:
+            kind: EraKind = "transition" if plays / days * 7 >= MIN_WEEKLY_PLAYS else "quiet"
+            found.append(Era(kind.capitalize(), cursor.date(), start.date(), kind))
+        cursor = max(cursor, end)
+    return found
+
+
+def _utc(date: dt.date) -> pd.Timestamp:
+    return pd.Timestamp(date, tz="UTC")

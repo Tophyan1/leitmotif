@@ -20,7 +20,7 @@ replace the lowest scores, and the order stays by score.
 
 - This keeps a few songs that would otherwise be left out.
 - Such a song is usually near the end of the playlist, as its score is low.
-- The history page's "defining songs" don't use this rule; they are only about what set an era apart.
+- The "defining songs" on an era's page of the website don't use this rule; they are only about what set an era apart.
 
 ## Alternatives considered
 

@@ -58,6 +58,7 @@ header { background: var(--tone); color: #fff; }
 .eras button { position: absolute; top: 0; height: 26px; padding: 0 6px; background: #ffffff26; border-radius: 4px; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; }
 .eras button { container-type: inline-size; }
 @container (max-width: 72px) { .eras button span { display: none; } } /* only the number fits */
+.eras .between { background: #ffffff0f; }
 .eras button:hover { background: #ffffff4d; }
 .eras [aria-pressed="true"] { background: #fff; color: #111; font-weight: 600; }
 .head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px 56px; align-items: end; padding: 32px var(--gutter) 48px; }
