@@ -67,6 +67,16 @@ def test_favourite_artist_per_year(load):
     ]
 
 
+def test_sessions(load):
+    history = load(*daily(1, 1), *daily(2, 1, "b"), play("2024-03-01T00:00:00Z", "c", ms=7_200_000))
+    found = history_data(history, {})["sessions"]
+    # The first play ended at midnight, so its session began in 2023
+    assert found["years"] == [{"year": 2024, "sessions": 56, "typical": 3, "long": 3}]
+    assert found["longest"][0] == {"start": "2024-02-29", "minutes": 120, "plays": 1, "artist": "Artist A"}
+    assert len(found["longest"]) == 10
+    assert history_data(load(*daily(1, 1)), {})["sessions"]["years"] == []  # too few to tell
+
+
 def test_lookup(load):
     history = load(*daily(1, 2, "a"), *daily(2, 1, "b"), play("2025-02-01T10:00:00Z", "c"))
     january = era("January", "2024-01-01", "2024-02-01")

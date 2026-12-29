@@ -23,6 +23,7 @@ from leitmotif.obsessions import obsessions
 from leitmotif.paths import DATA_DIR
 from leitmotif.pictures import artist_pictures
 from leitmotif.scoring import listening_weights
+from leitmotif.sessions import session_lengths, sessions
 from leitmotif.songs import merge_releases
 from leitmotif.variety import favourite_artists, variety
 
@@ -89,6 +90,7 @@ def history_data(
             for m, h, p in zip(months.index, months["hours"], months["plays"], strict=True)
         ],
         "years": _years(history),
+        "sessions": _sessions(sessions(history)),
         "era_sets": [
             {
                 "label": label,
@@ -172,6 +174,28 @@ def _years(history: pd.DataFrame) -> list[dict[str, Any]]:
         }
         for r in rows
     ]
+
+
+def _sessions(found: pd.DataFrame, longest: int = 10) -> dict[str, Any]:
+    """Session lengths per year, leaving out years with few sessions, and the longest sessions."""
+    lengths = session_lengths(found).dropna().set_axis(["sessions", "typical", "long"], axis=1)
+    years: list[Any] = list(lengths.itertuples())
+    rows: list[Any] = list(found.nlargest(longest, "minutes").itertuples(index=False))
+    return {
+        "years": [
+            {"year": r.Index.year, "sessions": int(r.sessions), "typical": round(r.typical), "long": round(r.long)}
+            for r in years
+        ],
+        "longest": [
+            {
+                "start": f"{r.start:%Y-%m-%d}",
+                "minutes": round(r.minutes),
+                "plays": int(r.plays),
+                "artist": _text(r.artist),
+            }
+            for r in rows
+        ],
+    }
 
 
 def _obsessions(found: pd.DataFrame) -> list[dict[str, Any]]:
