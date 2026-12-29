@@ -112,6 +112,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
   `trends.py` has the shares per quarter that the last two use.
+  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; asks Spotify nothing).
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.

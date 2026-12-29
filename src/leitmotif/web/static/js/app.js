@@ -6,6 +6,7 @@ import { go, html, Link, render, restoreScroll, startTips, useAddress, useEffect
 import { ArtistsPage, SongsPage } from "./lists.js";
 import { Head, Overview } from "./overview.js";
 import { Strip } from "./periods.js";
+import { PlaylistPage, PlaylistsPage } from "./playlists.js";
 import { RecordsPage } from "./records.js";
 import { Search } from "./search.js";
 import { Missing } from "./songs.js";
@@ -24,9 +25,13 @@ const PAGES = {
   "/taste": { name: "Taste", data: "/api/taste", view: TastePage },
   "/compare": { name: "Compare", data: "/api/compare", view: ComparePage },
   "/records": { name: "Records", data: "/api/records", view: RecordsPage },
+  "/playlists": { name: "Playlists", data: "/api/playlists", view: PlaylistsPage },
+  "/playlist": { under: "/playlists", data: "/api/playlist", view: PlaylistPage, title: (page) => page.playlist.name },
   "/song": { under: "/songs", data: "/api/song", view: SongPage, title: (page) => page.song.name },
   "/artist": { under: "/artists", data: "/api/artist", view: ArtistPage, title: (page) => page.artist.name },
 };
+
+const TIMELESS = ["/eras", "/playlists", "/playlist"]; // these pages are the same for every period
 
 /** The links to the pages; behind a button where they don't fit beside each other. */
 function Menu({ path, period }) {
@@ -45,7 +50,7 @@ function Menu({ path, period }) {
 
 function Frame({ path, view, page, choices }) {
   const { head, body } = view({ page, choices, go });
-  const choose = (period) => (path === "/eras" ? go(period, "/") : go(period)); // the list of eras has no period of its own
+  const choose = (period) => (TIMELESS.includes(path) ? go(period, "/") : go(period));
   return html`
     <header>
       <div class="site">

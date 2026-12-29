@@ -13,7 +13,7 @@ from leitmotif.periods import PeriodError
 from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
 from leitmotif.web.habits import habits_of
-from leitmotif.web.library import Library
+from leitmotif.web.library import Library, NotFound
 from leitmotif.web.models import (
     ArtistPage,
     Artists,
@@ -23,14 +23,17 @@ from leitmotif.web.models import (
     Habits,
     History,
     Overview,
+    PlaylistPage,
+    Playlists,
     Records,
     SongPage,
     Songs,
     Taste,
     Timeline,
 )
-from leitmotif.web.music import NotFound, artist_page, artists_page, search, song_page, songs_page
+from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
+from leitmotif.web.playlists import playlist_page, playlists_page
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -48,6 +51,8 @@ PAGES = [
     "/taste",
     "/compare",
     "/records",
+    "/playlists",
+    "/playlist",
 ]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
@@ -130,6 +135,14 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/records")
     def records(period: str = "all") -> Records:
         return records_of(library, period)
+
+    @app.get("/api/playlists")
+    def playlists(period: str = "all") -> Playlists:
+        return playlists_page(library, period)
+
+    @app.get("/api/playlist")
+    def playlist(id: str, period: str = "all") -> PlaylistPage:
+        return playlist_page(library, period, id)
 
     @app.get("/api/search")
     def find(text: str) -> Found:

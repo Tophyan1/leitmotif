@@ -110,6 +110,11 @@ class Obsession(BaseModel):
     share: float  # of all weighted listening in those days
 
 
+class PlaylistLink(BaseModel):
+    id: str
+    song_count: int
+
+
 class EraStory(BaseModel):
     """What an era's page has besides the statistics of any period."""
 
@@ -120,6 +125,7 @@ class EraStory(BaseModel):
     covers: list[str]
     defining: list[Song]
     obsessions: list[Obsession]
+    playlist: PlaylistLink | None  # the one made for it
 
 
 class EraCard(BaseModel):
@@ -139,6 +145,36 @@ class EraCards(BaseModel):
 class Eras(BaseModel):
     period: PeriodInfo
     sets: list[EraCards]
+
+
+class PlaylistCard(BaseModel):
+    """A playlist and what it should have now. With a `problem`, that isn't known."""
+
+    id: str
+    name: str
+    about: str
+    song_count: int
+    covers: list[str]
+    problem: str | None
+    era: str | None = None  # the ID of the era it was made for
+    first: str | None = None  # and its dates
+    last: str | None = None
+
+
+class PlaylistCards(BaseModel):
+    label: str
+    playlists: list[PlaylistCard]
+
+
+class Playlists(BaseModel):
+    period: PeriodInfo
+    sets: list[PlaylistCards]
+
+
+class PlaylistPage(BaseModel):
+    period: PeriodInfo
+    playlist: PlaylistCard
+    songs: list[Song]  # in the playlist's order
 
 
 class Timeline(BaseModel):

@@ -18,6 +18,7 @@ from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, 
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.pictures import artist_uris, picture_address, saved_picture
+from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
 from leitmotif.songs import merge_releases
 
@@ -28,6 +29,10 @@ COVER_SIZE = 480  # pixels
 PICTURE_SIZE = 320
 
 
+class NotFound(LookupError):
+    """There is no such song or artist in the history."""
+
+
 class Library:
     """Raises `ValueError` if the history has no music.
 
@@ -35,7 +40,10 @@ class Library:
     Spotify's API; covers and pictures are downloaded when first shown, from the addresses in the metadata cache.
     """
 
-    def __init__(self, history: pd.DataFrame, era_files: dict[str, Path] | None = None) -> None:
+    def __init__(
+        self, history: pd.DataFrame, era_files: dict[str, Path] | None = None, playlists_file: Path | None = None
+    ) -> None:
+        self.history = history
         self.music = tracks_only(history)
         if self.music.empty:
             raise ValueError("There is no music in this export")
@@ -59,6 +67,7 @@ class Library:
         self._songs = dict(zip(self.music["spotify_track_uri"], self.merged["spotify_track_uri"], strict=True))
 
         self._era_files = ERA_FILES if era_files is None else era_files
+        self.playlists_file = REGISTRY_FILE if playlists_file is None else playlists_file
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
         self._results: dict[Hashable, Any] = {}
         self._locks: defaultdict[Path, Lock] = defaultdict(Lock)
@@ -91,6 +100,10 @@ class Library:
         """The periods there are now: a changed era file counts at once."""
         sets = {name: self._load_eras(file) for name, file in self._era_files.items() if file.exists()}
         return Calendar(self.first, self.last, self.regular, sets)
+
+    def era_set(self, file: Path) -> str | None:
+        """The set whose eras are in this file."""
+        return next((name for name, known in self._era_files.items() if known == file), None)
 
     def _load_eras(self, file: Path) -> list[Era]:
         modified = file.stat().st_mtime_ns
