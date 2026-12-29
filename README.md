@@ -6,18 +6,21 @@ Everything runs locally, with your own export and your own Spotify app.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/), your Extended streaming history and, for your own Spotify app, a Premium account.
+You need [git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) and your Extended streaming history. With Spotify Premium you
+can also make your own Spotify app, for covers, genres, more exact eras and creating playlists; the rest works without.
 
 1. **Request your export now:** Spotify → Account → Privacy settings → **Extended streaming history** (not "Account data").
    It can take days to weeks, and you get an email when it's ready.
-2. **Install**, from the repo root:
+2. **Get the code and install it.** As long as the repository is private, ask its owner to invite you on GitHub first.
 
    ```sh
+   git clone https://github.com/Tophyan1/leitmotif.git
+   cd leitmotif
    uv sync
    uv run pre-commit install   # only if you'll change the code
    ```
 
-3. **Open the getting-started notebook** and follow it from the top:
+3. **Open the getting-started notebook**, from the same folder, and follow it from the top:
 
    ```sh
    uv run jupyter lab notebooks/getting_started.ipynb

@@ -3,7 +3,7 @@ import { AsTable, Columns } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
 import { Picker } from "./periods.js";
-import { ArtistLink, Artists, Picture, SongWall } from "./songs.js";
+import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
 import { COLOURS, exact, inside, quarter, Shares, Topic, Years } from "./trends.js";
 
 /** The biggest genres; pressing one shows its artists. */
@@ -84,6 +84,7 @@ export function TastePage({ page, choices, go }) {
       <p class="lead">${dated !== null ? "What you listen to: genres, how varied and how new it is, and how old the music was." : "No music in this period."}</p>
     </div></div>`,
     body: html`
+      <${Missing} missing=${choices.missing} />
       ${genres.top.length > 0 && html`<section><h2>Biggest genres</h2>
         <p class="note">Spotify gives genres to artists, often several, so the hours add up to more than your listening. ${percent(genres.known)} of your listening time is with artists that have one. Press a genre for its artists.</p>
         <${TopGenres} key=${period.id} genres=${genres.top} /></section>`}

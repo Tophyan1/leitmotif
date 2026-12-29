@@ -6,12 +6,9 @@ import webbrowser
 from threading import Thread
 
 import pandas as pd
-import requests
-import spotipy
 import uvicorn
-from spotipy.oauth2 import SpotifyOauthError
 
-from leitmotif.client import RateLimited, spotify_client
+from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.export import tracks_only
 from leitmotif.metadata import artist_uris, get_artists, get_tracks
 from leitmotif.web.app import create_app
@@ -76,10 +73,8 @@ def update(history: pd.DataFrame) -> None:
         tracks = get_tracks(sp, tracks_only(history)["spotify_track_uri"].value_counts().index)
         get_artists(sp, artist_uris(tracks))
         print("All songs and artists have their details")
-    except KeyError as missing:
-        print(f"Going on without new details: {missing.args[0]} is missing in .env")
-    except (RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException) as problem:
-        print(f"Going on without all details: {problem}")
+    except PROBLEMS as problem:
+        print(f"Going on without all details: {explain(problem)}")
 
 
 def prepare(library: Library) -> None:

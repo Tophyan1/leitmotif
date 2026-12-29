@@ -41,7 +41,8 @@ The owner is the main user; friends may later clone it and run it with their own
   the artist's remixes); `played_tracks(music)` makes its input table.
   Era detection (`detection.coherent_eras`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
-  `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute. Quota (since July 2026, unpublished)
+  `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute, `NoSpotifyApp` without keys;
+  `explain(problem)` words any of `PROBLEMS`. Everything but playlists must work without an app. Quota (since July 2026, unpublished)
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
@@ -96,7 +97,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
-- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached when `RateLimited`), `keep_eras` (never
+- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached if Spotify can't be asked), `keep_eras` (never
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.

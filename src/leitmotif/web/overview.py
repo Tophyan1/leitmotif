@@ -21,6 +21,7 @@ from leitmotif.web.models import (
     EraInfo,
     EraSet,
     History,
+    MissingDetails,
     Numbers,
     Overview,
     PeriodInfo,
@@ -41,6 +42,11 @@ def history_choices(library: Library) -> History:
         first=library.first.isoformat(),
         last=library.last.isoformat(),
         months=bars(library.months, "month", library.regular, library.last),
+        missing=MissingDetails(
+            songs=library.songs_missing,
+            all_songs=library.songs_missing == library.song_count,
+            artists=library.artists_missing,
+        ),
         era_sets=[
             EraSet(
                 label=ERA_LABELS[name],

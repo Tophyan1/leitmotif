@@ -8,11 +8,12 @@ import { Head, Overview } from "./overview.js";
 import { Strip } from "./periods.js";
 import { RecordsPage } from "./records.js";
 import { Search } from "./search.js";
+import { Missing } from "./songs.js";
 import { TastePage } from "./taste.js";
 import { TimelinePage } from "./timeline.js";
 
 // A page is a component that returns its coloured top and the rest, so both can share what is chosen on it
-const OverviewPage = (props) => ({ head: html`<${Head} ...${props} />`, body: html`<${Overview} ...${props} />` });
+const OverviewPage = (props) => ({ head: html`<${Head} ...${props} />`, body: html`<${Missing} missing=${props.choices.missing} /><${Overview} ...${props} />` });
 const PAGES = {
   "/": { name: "Overview", data: "/api/overview", view: OverviewPage, title: (page) => page.period.label },
   "/timeline": { name: "Timeline", data: "/api/timeline", view: TimelinePage },

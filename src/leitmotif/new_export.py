@@ -22,7 +22,7 @@ from typing import IO, Any
 
 import pandas as pd
 
-from leitmotif.client import RateLimited, spotify_client
+from leitmotif.client import NoSpotifyApp, RateLimited, spotify_client
 from leitmotif.detection.runs import run_detection
 from leitmotif.eras import DETECTED_ERAS_FILE, Era, closest_era, load_eras, music_eras_only
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, load_history, tracks_only
@@ -148,8 +148,8 @@ def import_export(
 ) -> bool:
     """Check the export in `source` against the one in `history_dir` and switch to it if complete.
 
-    `detect(history)` returns the known and the newly detected eras; they are only for the report, so reaching
-    Spotify's request limit skips them. Prints a report; returns whether it switched.
+    `detect(history)` returns the known and the newly detected eras; they are only for the report, so they are
+    skipped without a Spotify app or when its request limit is reached. Prints a report; returns whether it switched.
     """
     history_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="new-export-", dir=history_dir.parent) as staging:
@@ -184,8 +184,8 @@ def import_export(
         if detect is not None:
             try:
                 known, found = detect(history)
-            except RateLimited as limit:
-                print(f"\nEras not compared: {limit}")
+            except (NoSpotifyApp, RateLimited) as problem:
+                print(f"\nEras not compared: {problem}")
             else:
                 _print_eras(known, found)
 

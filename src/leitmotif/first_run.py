@@ -3,11 +3,9 @@
 from pathlib import Path
 
 import pandas as pd
-import requests
 import spotipy
-from spotipy.oauth2 import SpotifyOauthError
 
-from leitmotif.client import RateLimited, spotify_client, spotify_credentials
+from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.eras import Era, music_eras_only, save_eras
 from leitmotif.export import history_files, tracks_only
 from leitmotif.metadata import cached_recordings, get_tracks
@@ -30,37 +28,26 @@ def check_setup(history_dir: Path = HISTORY_DIR) -> bool:
 
 def _app_problem() -> str | None:
     try:
-        if not all(spotify_credentials()):
-            return "SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET is empty in .env; fill them in, see step 2"
-        sp = spotify_client()
-        sp.track(ANY_TRACK)
-    except KeyError as missing:
-        return f"{missing.args[0]} is missing; copy .env.example to .env and fill it in, see step 2"
-    except SpotifyOauthError:
-        return "Spotify doesn't accept the client ID and secret in .env; copy them again from the app's settings"
-    except RateLimited as limit:
-        return str(limit)
-    except spotipy.SpotifyException as error:
-        hint = " (does the app's owner have Spotify Premium? It is required)" if error.http_status == 403 else ""
-        return f"Spotify refused the request: {error.msg.strip()}{hint}"
-    except requests.RequestException:
-        return "Can't reach Spotify; check your internet connection"
+        spotify_client().track(ANY_TRACK)
+    except PROBLEMS as problem:
+        return explain(problem)
     return None
 
 
-def song_weights(sp: spotipy.Spotify, history: pd.DataFrame) -> pd.Series:
-    """`scoring.listening_weights`, but it goes on if Spotify's request limit is reached before all songs are fetched.
+def song_weights(history: pd.DataFrame, sp: spotipy.Spotify | None = None) -> pd.Series:
+    """`scoring.listening_weights`, but it goes on if Spotify can't be asked for all songs, or there is no app.
 
     The most played songs are fetched first and everything fetched is kept, so running it again later continues. For
     songs still missing, a play of 30 seconds counts as a full one.
     """
     uris = tracks_only(history)["spotify_track_uri"].value_counts().index.tolist()
     try:
-        get_tracks(sp, uris)
+        get_tracks(sp or spotify_client(), uris)
         print(f"Details of all {len(uris):,} songs are there")
-    except RateLimited as limit:
+    except PROBLEMS as problem:
         known = len(cached_recordings().index.intersection(uris))
-        print(f"{limit}. Details of {known:,} of {len(uris):,} songs are there, your most played ones first.")
+        first = ", your most played ones first" if known else ""
+        print(f"{explain(problem)}. Details of {known:,} of {len(uris):,} songs are there{first}.")
         print("You can go on with these. Run this cell again later to get the rest, then the ones below it.")
     return play_weights(history, cached_recordings()["duration_ms"])
 
