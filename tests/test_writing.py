@@ -2,6 +2,8 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
+import requests
+import spotipy
 
 from leitmotif.client import RateLimited
 from leitmotif.eras import load_eras, save_eras
@@ -102,6 +104,50 @@ def test_public_playlist_that_cannot_be_deleted_is_named(monkeypatch):
         create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
 
 
+def failing_after(calls, method, error):
+    """`method`, but it raises `error` once it has worked `calls` times."""
+    done = []
+
+    def call(*args, **kwargs):
+        if len(done) == calls:
+            raise error
+        done.append(1)
+        return method(*args, **kwargs)
+
+    return call
+
+
+OFFLINE = requests.ConnectionError("offline")
+
+
+@pytest.mark.parametrize("batches", [0, 1])
+@pytest.mark.parametrize("error", [OFFLINE, RateLimited(3600), spotipy.SpotifyException(500, -1, "oops")])
+def test_playlist_that_cannot_be_filled_is_deleted_again(monkeypatch, batches, error):
+    sp = FakeSpotify()
+    monkeypatch.setattr(sp, "playlist_add_items", failing_after(batches, sp.playlist_add_items, error))
+    with pytest.raises(RuntimeError, match="'x' stopped partway, so it was deleted again"):
+        create_playlist(sp, [f"spotify:track:{i}" for i in range(150)], "x", dry_run=False)
+    assert sp.public == {}
+
+
+def test_playlist_whose_visibility_is_unknown_is_deleted_again(monkeypatch):
+    sp = FakeSpotify()
+    monkeypatch.setattr(sp, "playlist_change_details", failing_after(0, None, OFFLINE))
+    with pytest.raises(RuntimeError, match="deleted again"):
+        create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
+    assert sp.public == {} and sp.added == []
+
+
+def test_partly_filled_playlist_that_cannot_be_deleted_is_named(monkeypatch):
+    sp = FakeSpotify()
+    for method in ("playlist_add_items", "current_user_unfollow_playlist"):
+        monkeypatch.setattr(sp, method, failing_after(0, None, OFFLINE))
+    with pytest.raises(
+        RuntimeError, match=r"partway \(offline\).*delete it in the Spotify app: https://\S+/playlist/x"
+    ):
+        create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
+
+
 def test_era_description_is_used_and_saved(history, tmp_path):
     eras = [era("Era 01 · January", "2024-01-01", "2024-02-01", description="Jan 2024 · a and b")]
     sp = FakeSpotify()
@@ -141,3 +187,15 @@ def test_update_playlist_replaces_in_batches():
     assert sp.calls == [("replace", 100), ("add", 100), ("add", 50)]
     sp.calls.clear()
     assert update_playlist(sp, "p", new, dry_run=False).unchanged and sp.calls == []
+
+
+def test_interrupted_update_says_so_and_is_repaired_by_another(monkeypatch):
+    sp = FakePlaylistItems(["old"])
+    new = [f"t{i}" for i in range(250)]
+    with monkeypatch.context() as patch:
+        patch.setattr(sp, "playlist_add_items", failing_after(1, sp.playlist_add_items, OFFLINE))
+        with pytest.raises(RuntimeError, match=r"Updating Mine stopped partway.*run it again"):
+            update_playlist(sp, "p", new, dry_run=False, name="Mine")
+    assert sp.uris == new[:200]
+    update_playlist(sp, "p", new, dry_run=False)
+    assert sp.uris == new

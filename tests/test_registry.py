@@ -2,6 +2,7 @@ import datetime as dt
 
 import pandas as pd
 import pytest
+import requests
 
 from leitmotif.eras import save_eras
 from leitmotif.paths import DATA_DIR
@@ -117,6 +118,38 @@ def test_weights_are_computed_if_not_given(tmp_path, history, monkeypatch):
     refreshing = FakePlaylistItems([])
     refresh_playlists(refreshing, history, path=registry, dry_run=False)
     assert refreshing.uris == by_weight
+
+
+def test_trying_again_after_a_lost_connection_makes_one_playlist(tmp_path, history, monkeypatch):
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([era("January", "2024-01-01", "2024-02-01")], eras_file)
+    args = (history, "January", "era", era_source(eras_file, "January"), "", history["ms_played"] * 0 + 1.0, registry)
+
+    def offline(*args):
+        raise requests.ConnectionError("offline")
+
+    sp = FakeSpotify()
+    with monkeypatch.context() as patch:
+        patch.setattr(sp, "playlist_add_items", offline)
+        with pytest.raises(RuntimeError, match="deleted again"):
+            create_registered_playlist(sp, *args, dry_run=False)
+    assert sp.public == {} and load_registry(registry) == []
+    create_registered_playlist(sp, *args, dry_run=False)
+    assert list(sp.public) == ["January"] and len(load_registry(registry)) == 1
+
+
+def test_an_interrupted_refresh_names_the_playlist(tmp_path, history, monkeypatch):
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([era("January", "2024-01-01", "2024-02-01")], eras_file)
+    save_registry([RegisteredPlaylist("Winter", "p1", "era", era_source(eras_file, "January"))], registry)
+
+    def offline(*args):
+        raise requests.ConnectionError("offline")
+
+    sp = FakePlaylistItems(["spotify:track:old"])
+    monkeypatch.setattr(sp, "playlist_replace_items", offline)
+    with pytest.raises(RuntimeError, match="Updating Winter stopped partway"):
+        refresh_playlists(sp, history, weights=history["ms_played"] * 0 + 1.0, path=registry, dry_run=False)
 
 
 def test_refresh_with_playlists_of_the_same_name(tmp_path, history):
