@@ -125,12 +125,17 @@ footer { padding: 8px 0 64px; max-width: 70ch; font-size: 14px; }
   <article class="chapter" id="entry" tabindex="-1" aria-labelledby="entry-name" hidden></article>
   <div id="chapters"></div>
   <details><summary id="all-title"></summary><div class="scroll"><table id="all"></table></div></details>
+  <details id="years-section"><summary>Favourite artist and variety per year</summary>
+    <p class="muted">Many artists or a few favourites? The more of your plays go to the year's top 10 artists, the less
+    varied it was. The last column is how many different artists 1,000 random plays of the year have on average, so busy
+    and quiet years compare fairly.</p>
+    <div class="scroll"><table id="years"></table></div></details>
   <details><summary>Listening per month</summary><div class="scroll"><table id="months"></table></div></details>
   <footer class="muted">
     <p>“Defining songs” are played a lot in one week of the period and more than at other times, so all-time favourites
     don't top every list. An obsession's size is its weighted plays: full plays you started yourself count more than
-    skipped or shuffled ones. The search has artists and songs with at least 5 plays; there, a play counts from 30 seconds, while the totals and
-    chapters count every play. All days are in UTC, hours of the day in local time. This page loads nothing from the
+    skipped or shuffled ones. The search has artists and songs with at least 5 plays; there and in the table per year, a play counts from 30 seconds,
+    while the totals and chapters count every play. All days are in UTC, hours of the day in local time. This page loads nothing from the
     internet; songs too rarely played for the search link to Spotify.</p>
   </footer>
 </main>
@@ -509,6 +514,9 @@ $("lede").textContent = `${count(t.hours, "hour")} of music since ${month(time(d
 choice("era-choice", data.era_sets.map((s, i) => [String(i), s.label]), "0", (v) => { state.set = Number(v); drawChapters(); });
 choice("obsession-choice", Object.entries(kinds).map(([k, v]) => [k, v.label]), "short", (v) => { state.obsessions = v; drawObsessions(); drawTimeline(); drawChapters(); });
 table($("months"), [["Month"], ["Hours", true], ["Plays", true]], data.months.filter((m) => m.plays).map((m) => [month(time(m.month + "-01")), number(m.hours), number(m.plays)]));
+$("years-section").hidden = !data.years.length;
+table($("years"), [["Year"], ["Favourite artist"], ["Hours", true], ["Share of time", true], ["Plays of top 10 artists", true], ["Artists per 1,000 plays", true]],
+  data.years.map((y) => [String(y.year), artist(y.artist), number(y.hours), percent(y.share), y.top10 === null ? "–" : percent(y.top10), y.per_1000 === null ? "–" : number(y.per_1000)]));
 drawObsessions();
 drawChapters();
 new ResizeObserver(drawTimeline).observe($("timeline").parentElement);

@@ -75,6 +75,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
   `metadata.cached_recordings`; fetches nothing.
+- `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
+  draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
   `textContent`). Its search uses `lookup.py`'s profiles, with shares of the "Detected eras" only. `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.

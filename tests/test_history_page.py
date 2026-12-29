@@ -60,6 +60,13 @@ def test_history_data(load):
     assert data["obsessions"]["short"][0]["name"] == "Song a"
 
 
+def test_favourite_artist_per_year(load):
+    history = load(play("2022-05-01T10:00:00Z", "stray"), *daily(1, 2, "a"))
+    assert history_data(history, {})["years"] == [
+        {"year": 2024, "artist": "Artist A", "hours": 3.1, "share": 1.0, "top10": None, "per_1000": None}
+    ]
+
+
 def test_lookup(load):
     history = load(*daily(1, 2, "a"), *daily(2, 1, "b"), play("2025-02-01T10:00:00Z", "c"))
     january = era("January", "2024-01-01", "2024-02-01")
