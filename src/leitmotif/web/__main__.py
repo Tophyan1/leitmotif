@@ -3,7 +3,7 @@
 import argparse
 import socket
 import webbrowser
-from threading import Timer
+from threading import Thread, Timer
 
 import pandas as pd
 import requests
@@ -16,7 +16,9 @@ from leitmotif.export import history_files, load_history, tracks_only
 from leitmotif.metadata import artist_uris, get_artists, get_tracks
 from leitmotif.paths import HISTORY_DIR
 from leitmotif.web.app import create_app
+from leitmotif.web.eras import eras_page
 from leitmotif.web.library import Library
+from leitmotif.web.timeline import timeline_of
 
 HOST = "127.0.0.1"  # this computer only
 PORT = 8750
@@ -62,6 +64,8 @@ def main(arguments: list[str] | None = None) -> None:
     print(f"Your music history is at {address} (Ctrl+C stops it)")
     if not options.no_browser:
         Timer(1, webbrowser.open, [address]).start()
+    # The slowest pages, so they are ready when you open them; until then the site already works
+    Thread(target=lambda: (timeline_of(library, "all"), eras_page(library, "all")), daemon=True).start()
     uvicorn.run(create_app(library), host=HOST, port=options.port, log_level="warning")
 
 

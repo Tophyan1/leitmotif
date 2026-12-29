@@ -79,6 +79,61 @@ class Artist(BaseModel):
     picture: str | None
 
 
+class Obsession(BaseModel):
+    """A song's best days: as many as the kind of obsession has, from `first` to `last`."""
+
+    name: str
+    artist: str
+    uri: str
+    cover: str | None
+    first: str
+    last: str
+    burst: float  # weighted plays
+    plays: int
+    share: float  # of all weighted listening in those days
+
+
+class EraStory(BaseModel):
+    """What an era's page has besides the statistics of any period."""
+
+    set_label: str
+    number: int  # its place among the `count` eras of the set
+    count: int
+    story: str  # its description, or a sentence from the data
+    covers: list[str]
+    defining: list[Song]
+    obsessions: list[Obsession]
+
+
+class EraCard(BaseModel):
+    id: str
+    label: str
+    first: str
+    last: str  # at most the last day of the history
+    hours: float
+    covers: list[str]
+
+
+class EraCards(BaseModel):
+    label: str
+    eras: list[EraCard]
+
+
+class Eras(BaseModel):
+    period: PeriodInfo
+    sets: list[EraCards]
+
+
+class Timeline(BaseModel):
+    """`first` and `last` are the days the chart runs from and to."""
+
+    period: PeriodInfo
+    first: str
+    last: str
+    week: list[Obsession]  # each song's best 7 days
+    quarter: list[Obsession]  # its best 90 days, versions counted together
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 
@@ -90,3 +145,4 @@ class Overview(BaseModel):
     week: list[list[int]] | None  # plays per weekday, from Monday, and hour in local time
     songs: list[Song]
     artists: list[Artist]
+    era: EraStory | None = None  # only for eras

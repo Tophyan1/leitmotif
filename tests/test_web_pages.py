@@ -31,11 +31,12 @@ def address(tmp_path_factory):
         for record in plays(f"s{n}", month, 5 + n, f"Artist {n % 4}", year)
     ]
     hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(99)]
+    binge = [play(f"2024-04-{d}T1{h}:00:00Z", "binge", artist="Binge") for d in (10, 11, 12) for h in range(5)]
     file = folder / "eras.toml"
     eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
-        library = Library(history_from(folder, [*songs, *hostile]), {"detected": file})
+        library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file})
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
@@ -132,6 +133,45 @@ def test_dragging_over_months(page, address):
     expect(page.locator("h1")).to_have_text("1 Jan 2023 – 30 Apr 2023")
     page.mouse.click(box["x"] + month * 3.5, middle)
     expect(page.locator("h1")).to_have_text("April 2023")
+
+
+def test_an_era_has_its_own_page(page, address):
+    page.goto(f"{address}/eras")
+    page.get_by_role("link", name="Winter songs").click()
+    expect(page.locator("h1")).to_have_text("Winter songs")
+    expect(page.locator(".which")).to_have_text("Detected eras, 1 of 2")
+    expect(page.get_by_role("heading", name="Songs that define it")).to_be_visible()
+    assert page.url.endswith("/?period=era:detected:2023-01-01")
+    page.get_by_role("link", name="Eras", exact=True).click()
+    expect(page.locator("h1")).to_have_text("Eras")
+    page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: opens the year
+    expect(page.locator("h1")).to_have_text("2024")
+    page.go_back()
+    expect(page.locator("h1")).to_have_text("Eras")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_the_timeline(page, address):
+    page.goto(f"{address}/timeline")
+    expect(page.locator("h1")).to_have_text("Timeline")
+    page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: stays here
+    expect(page).to_have_url(f"{address}/timeline?period=2024")
+    expect(page.locator(".lead")).to_contain_text("began in 2024")
+    song = page.get_by_role("button", name="Song binge")
+    song.click()
+    card = page.get_by_role("dialog", name="Song binge")
+    expect(card).to_contain_text("15 plays")
+    expect(page.locator("#tip")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(card).to_be_hidden()
+    expect(song).to_be_focused()
+    song.press("Enter")
+    page.get_by_role("link", name="Show this week").click()
+    expect(page.locator("h1")).to_have_text("10 Apr 2024 – 16 Apr 2024")
+    page.go_back()
+    page.get_by_role("button", name="Best 90 days").click()
+    expect(page.get_by_text("their best 90 days")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
 def test_titles_are_only_text(page, address):

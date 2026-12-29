@@ -8,8 +8,9 @@ import pandas as pd
 from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.patterns import plays_by_hour
-from leitmotif.periods import DAY, Calendar, Period
+from leitmotif.periods import DAY, Period
 from leitmotif.scoring import FULL_LISTEN_MS
+from leitmotif.web.eras import era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
     Artist,
@@ -23,6 +24,7 @@ from leitmotif.web.models import (
     PeriodInfo,
     Song,
 )
+from leitmotif.web.periods import period_info
 
 Unit = Literal["day", "month", "year"]
 FREQ: dict[Unit, str] = {"day": "D", "month": "MS", "year": "YS"}
@@ -55,23 +57,10 @@ def overview_of(library: Library, text: str) -> Overview:
     period = calendar.period(text)
     about = period_info(calendar, period)
     compared = calendar.compared_with(period)
-    return library.once(
+    found = library.once(
         ("overview", about.model_dump_json(), period, compared), lambda: _overview(library, about, period, compared)
     )
-
-
-def period_info(calendar: Calendar, period: Period) -> PeriodInfo:
-    before, after = calendar.neighbours(period)
-    return PeriodInfo(
-        id=period.id,
-        label=period.label,
-        kind=period.kind,
-        first=_iso(period.start),
-        last=_iso(period.end - DAY),
-        description=period.description,
-        previous=before.id if before else None,
-        next=after.id if after else None,
-    )
+    return found.model_copy(update={"era": era_story(library, calendar, period)}) if found.numbers else found
 
 
 def _overview(library: Library, about: PeriodInfo, period: Period, compared: Period | None) -> Overview:

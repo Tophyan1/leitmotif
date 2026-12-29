@@ -12,10 +12,11 @@ import pandas as pd
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import tracks_only
 from leitmotif.localtime import play_starts
-from leitmotif.metadata import cache_folder, cached_artists, cached_tracks
+from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.pictures import artist_uris, picture_address, saved_picture
+from leitmotif.scoring import play_weights
 from leitmotif.songs import merge_releases
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
@@ -44,6 +45,13 @@ class Library:
         busy = months.index[months >= REGULAR_PLAYS]
         self.regular: dt.date = (busy if len(busy) else months.index).min().start_time.date()
         self.months = listening(self.music, "MS")
+        # For statistics that go by `ts`, when a play ended: here a play belongs to when it started, on every page
+        order = self.started.sort_values(kind="stable").index
+        begun = self.started.dt.tz_localize("UTC")
+        self.by_start = self.music.assign(ts=begun).loc[order]
+        self.merged_by_start = self.merged.assign(ts=begun).loc[order]
+        self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
+        self._songs = dict(zip(self.music["spotify_track_uri"], self.merged["spotify_track_uri"], strict=True))
 
         self._era_files = ERA_FILES if era_files is None else era_files
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
@@ -82,6 +90,10 @@ class Library:
     def plays(self, period: Period) -> pd.DataFrame:
         """The music plays that started in `period`, with one URI, title and artist per song."""
         return self.merged[period.contains(self.started)]
+
+    def song_of(self, uri: str) -> str:
+        """The URI that stands for this track's song in `plays`."""
+        return str(self._songs[uri])
 
     def once[T](self, key: Hashable, calculate: Callable[[], T]) -> T:
         """What `calculate` returned the first time it was asked for with this key."""
