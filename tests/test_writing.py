@@ -19,6 +19,12 @@ def test_dry_run_creates_nothing():
     assert sp.added == []
 
 
+def test_era_playlists_are_a_dry_run_unless_asked(history):
+    sp = FakeSpotify()
+    assert create_era_playlists(sp, history, ERAS, ranking="streams") == {"January": None, "February": None}
+    assert sp.created == [] and sp.added == []
+
+
 def test_create_playlist_adds_in_batches_of_100():
     sp = FakeSpotify()
     uris = [f"spotify:track:{i}" for i in range(150)]
@@ -59,6 +65,14 @@ def test_create_era_playlists_by_score_uses_given_weights(history):
     weights[history["spotify_track_uri"] == "spotify:track:b"] = 10.0  # b listened far more deliberately
     create_era_playlists(sp, history, ERAS, dry_run=False, weights=weights)
     assert sp.added[0][0] == "spotify:track:b"
+
+
+def test_create_era_playlists_by_score_computes_weights_if_not_given(history, monkeypatch):
+    weights = pd.Series(1.0, index=history.index).mask(history["spotify_track_uri"] == "spotify:track:b", 10.0)
+    monkeypatch.setattr("leitmotif.playlists.writing.listening_weights", lambda sp, history: weights)
+    sp = FakeSpotify()
+    create_era_playlists(sp, history, ERAS[:1], dry_run=False)
+    assert sp.added == [["spotify:track:b", "spotify:track:a"]]  # by plays alone, a is first
 
 
 def test_private_playlist_is_made_private_after_creation():
@@ -110,6 +124,13 @@ def test_update_playlist_dry_run_changes_nothing():
     diff = update_playlist(sp, "p", ["b", "d"])
     assert (diff.added, diff.removed) == (["d"], ["a", "c"])
     assert sp.uris == ["a", "b", "c"] and sp.calls == []
+
+
+def test_update_playlist_never_empties_a_playlist():
+    sp = FakePlaylistItems(["a", "b"])
+    with pytest.raises(ValueError, match="No tracks"):
+        update_playlist(sp, "p", [], dry_run=False)
+    assert sp.uris == ["a", "b"] and sp.calls == []
 
 
 def test_update_playlist_replaces_in_batches():
