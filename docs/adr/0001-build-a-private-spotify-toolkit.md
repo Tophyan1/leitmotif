@@ -1,6 +1,6 @@
 # 0001. Build a private, local Spotify toolkit
 
-- **Status:** Accepted
+- **Status:** Accepted; ADR 0011 adds a local website
 - **Date:** 2026-12-23
 - **Deciders:** repo owner
 

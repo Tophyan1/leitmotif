@@ -21,7 +21,8 @@ The owner is the main user; friends may later clone it and run it with their own
   the stubs can't know their columns.
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
-  `-m "not slow"` skips the notebook runs.
+  `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error.
+  `-m "not slow"` skips the notebook runs and the browser.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 
@@ -77,6 +78,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `metadata.cached_recordings`; fetches nothing.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
+- `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`); IDs `all`, `2025`,
+  `2025-03`, `era:detected:<start>`, `<first>..<last>`. A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
 - `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);
@@ -93,6 +96,15 @@ The owner is the main user; friends may later clone it and run it with their own
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
+
+`web/` (ADR 0011, plan: replaces `history_page.py`): `uv run python -m leitmotif.web`, on 127.0.0.1:8750, read-only.
+
+- `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
+  `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
+- `models.py`: what pages receive (pydantic); `overview.py` builds it. No statistics in `web/`: they go in the modules above.
+- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
+- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, formats), `charts.js`,
+  `periods.js` (strip and menu), one file per page. Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

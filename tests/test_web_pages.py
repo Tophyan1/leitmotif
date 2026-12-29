@@ -1,0 +1,146 @@
+"""The site in a real browser: every kind of period, on a computer and a phone, without any error."""
+
+import os
+import socket
+import time
+from threading import Thread
+
+import pytest
+import uvicorn
+from playwright.sync_api import Error, expect, sync_playwright
+
+from leitmotif import eras
+from leitmotif.web.app import create_app
+from leitmotif.web.library import Library
+
+from .conftest import era, history_from, play, plays
+
+pytestmark = pytest.mark.slow
+SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
+TITLE = "<img src=x onerror=alert(1)>"
+
+
+@pytest.fixture(scope="module")
+def address(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("site")
+    songs = [
+        record
+        for n in range(12)
+        for year in (2023, 2024)
+        for month in (1, 4, 9)
+        for record in plays(f"s{n}", month, 5 + n, f"Artist {n % 4}", year)
+    ]
+    hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(99)]
+    file = folder / "eras.toml"
+    eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
+        library = Library(history_from(folder, [*songs, *hostile]), {"detected": file})
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(create_app(library), host="127.0.0.1", port=port, log_level="warning"))
+        thread = Thread(target=server.run)
+        thread.start()
+        while not server.started and thread.is_alive():
+            time.sleep(0.05)
+        yield f"http://127.0.0.1:{port}"
+        server.should_exit = True
+        thread.join()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as playwright:
+        try:
+            found = playwright.chromium.launch()
+        except Error as error:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"No test browser; run `uv run playwright install chromium` ({error.message.splitlines()[0]})")
+        yield found
+        found.close()
+
+
+@pytest.fixture(params=SIZES)
+def page(request, browser):
+    """A page that fails the test if anything in it goes wrong, also what the content security policy blocks."""
+    opened = browser.new_page(viewport=SIZES[request.param])
+    opened.set_default_timeout(10_000)
+    problems = []
+    opened.on("pageerror", lambda error: problems.append(str(error)))
+    opened.on(
+        "console", lambda message: problems.append(message.text) if message.type in ("error", "warning") else None
+    )
+    yield opened
+    opened.close()
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    "period, title",
+    [
+        ("all", "All time"),
+        ("2024", "2024"),
+        ("2024-04", "April 2024"),
+        ("2023-02", "February 2023"),
+        ("era:detected:2023-01-01", "Winter songs"),
+        ("2023-01-02..2023-01-05", "2 Jan 2023 – 5 Jan 2023"),
+    ],
+)
+def test_every_kind_of_period(page, address, period, title):
+    page.goto(f"{address}/?period={period}")
+    expect(page.locator("h1")).to_have_text(title)
+    expect(page.get_by_label("Period", exact=True)).to_have_value(period)
+    if period == "2023-02":
+        expect(page.get_by_text("No music in this period.")).to_be_visible()
+    else:
+        assert page.locator(".wall li").count() > 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_choosing_periods(page, address):
+    page.goto(address)
+    heading = page.locator("h1")
+    page.get_by_role("button", name="2023", exact=True).first.click()
+    expect(heading).to_have_text("2023")
+    page.get_by_role("button", name="Next period").click()
+    expect(heading).to_have_text("2024")
+    page.get_by_label("Period", exact=True).select_option("era:detected:2023-06-01")
+    expect(heading).to_have_text("Autumn")
+    page.go_back()
+    expect(heading).to_have_text("2024")
+    page.reload()
+    expect(heading).to_have_text("2024")
+    expect(page).to_have_title("2024 · Music history")
+    page.get_by_role("button", name="Other dates").click()
+    page.get_by_label("From").fill("2023-01-01")
+    page.get_by_label("to", exact=True).fill("2023-01-03")
+    page.get_by_role("button", name="Show", exact=True).click()
+    expect(heading).to_have_text("1 Jan 2023 – 3 Jan 2023")
+    assert page.url.endswith("?period=2023-01-01..2023-01-03")
+
+
+def test_dragging_over_months(page, address):
+    page.goto(address)
+    box = page.locator(".months").bounding_box()
+    month, middle = box["width"] / page.locator(".months > span").count(), box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + month * 0.5, middle)
+    page.mouse.down()
+    page.mouse.move(box["x"] + month * 3.5, middle, steps=4)
+    page.mouse.up()
+    expect(page.locator("h1")).to_have_text("1 Jan 2023 – 30 Apr 2023")
+    page.mouse.click(box["x"] + month * 3.5, middle)
+    expect(page.locator("h1")).to_have_text("April 2023")
+
+
+def test_titles_are_only_text(page, address):
+    page.goto(f"{address}/?period=2024")
+    expect(page.locator(".wall b").first).to_have_text(TITLE)
+
+
+def test_an_unknown_period_says_so(browser, address):
+    page = browser.new_page()
+    page.goto(f"{address}/?period=2024-99")
+    expect(page.get_by_role("alert")).to_contain_text("2024-99")
+    page.close()
