@@ -8,6 +8,7 @@ def test_top_tracks_by_streams_and_by_time(history):
     assert by_streams["spotify_track_uri"].tolist() == ["spotify:track:a", "spotify:track:c", "spotify:track:b"]
     by_time = stats.top_tracks(history, by="time", limit=1)
     assert by_time["spotify_track_uri"].tolist() == ["spotify:track:b"]
+    assert by_time["hours"].tolist() == pytest.approx([600 / 3600])
 
 
 def test_top_tracks_rejects_unknown_ranking(history):
@@ -27,6 +28,7 @@ def test_top_artists(history):
         "Artist A": 3,
         "Artist B": 3,
     }
+    assert artists["hours"].tolist() == pytest.approx([1000 / 3600, 405 / 3600])
 
 
 def test_skip_rates_respects_min_streams(history):
@@ -44,6 +46,7 @@ def test_end_reasons_shares_add_up(history):
 def test_listening_over_time_monthly(history):
     monthly = stats.listening_over_time(history, freq="MS")
     assert monthly["streams"].tolist() == [4, 2]
+    assert monthly["hours"].tolist() == pytest.approx([1005 / 3600, 400 / 3600])
 
 
 def test_top_genres_uses_first_artist(history):

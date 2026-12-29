@@ -41,9 +41,9 @@ def test_play_weights_completion_and_intent(tmp_path):
 
 
 def test_zero_duration_falls_back_to_stream_threshold(tmp_path):
-    history = history_from(tmp_path, [play("2024-01-01T10:00:00Z", "a", ms=60_000)])
-    weights = play_weights(history, pd.Series({"spotify:track:a": 0}), start_weights={})
-    assert weights.tolist() == [1.0]
+    records = [play("2024-01-01T10:00:00Z", "a", ms=15_000), play("2024-01-02T10:00:00Z", "a", ms=60_000)]
+    weights = play_weights(history_from(tmp_path, records), pd.Series({"spotify:track:a": 0}), start_weights={})
+    assert weights.tolist() == [0.5, 1.0]
 
 
 def test_era_scores_demote_evergreens(tmp_path):

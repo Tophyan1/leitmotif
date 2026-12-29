@@ -79,7 +79,8 @@ def test_numbers(load):
 
 
 def test_only_short_plays_have_no_numbers(load):
-    assert history_data(load(play("2024-01-01T10:00:00Z", "a", ms=5_000)), {})["numbers"] == []
+    data = history_data(load(*(record | {"ms_played": 5_000} for record in daily(1, 1))), {})
+    assert data["numbers"] == [] and data["lookup"]["artists"] == [] and data["lookup"]["songs"] == []
 
 
 def test_sessions(load):

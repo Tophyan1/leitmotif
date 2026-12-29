@@ -1,5 +1,6 @@
 import datetime as dt
 
+import pandas as pd
 import pytest
 
 from leitmotif.eras import save_eras
@@ -103,6 +104,21 @@ def test_refresh_playlists_rebuilds_era_playlists_in_place(tmp_path, history):
         refresh_playlists(sp, history, names=["February"], weights=weights, path=registry)
 
 
+def test_weights_are_computed_if_not_given(tmp_path, history, monkeypatch):
+    weights = pd.Series(1.0, index=history.index).mask(history["spotify_track_uri"] == "spotify:track:b", 10.0)
+    monkeypatch.setattr("leitmotif.playlists.refresh.listening_weights", lambda sp, history: weights)
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([era("January", "2024-01-01", "2024-02-01")], eras_file)
+    source, by_weight = era_source(eras_file, "January"), ["spotify:track:b", "spotify:track:a"]  # by plays, a is first
+
+    creating = FakeSpotify()
+    create_registered_playlist(creating, history, "January", "era", source, path=registry, dry_run=False)
+    assert creating.added == [by_weight]
+    refreshing = FakePlaylistItems([])
+    refresh_playlists(refreshing, history, path=registry, dry_run=False)
+    assert refreshing.uris == by_weight
+
+
 def test_refresh_with_playlists_of_the_same_name(tmp_path, history):
     eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
     save_eras([era("One", "2024-01-01", "2024-02-01"), era("Two", "2024-02-01", "2024-03-01")], eras_file)
@@ -204,6 +220,14 @@ def test_a_renamed_era_gets_no_second_playlist(tmp_path, history):
     assert sp.created == []
     lister = FakeLister()
     assert register_era_playlists(lister, eras_file, registry)["Better name"] == "already registered"
+
+
+def test_equal_dates_alone_do_not_make_a_renamed_era(tmp_path):
+    eras_file, other_file = tmp_path / "eras.toml", tmp_path / "other.toml"
+    save_eras([era("Wanted", "2024-01-01", "2024-02-01"), era("Same dates", "2024-01-01", "2024-02-01")], eras_file)
+    from_other_file = RegisteredPlaylist("A", "p1", "era", era_source(other_file, "Gone"), *JANUARY)
+    not_renamed = RegisteredPlaylist("B", "p2", "era", era_source(eras_file, "Same dates"), *JANUARY)
+    assert find_registered([from_other_file, not_renamed], "era", era_source(eras_file, "Wanted")) is None
 
 
 def test_a_crash_while_saving_keeps_the_old_registry(tmp_path, monkeypatch):
