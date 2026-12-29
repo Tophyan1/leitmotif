@@ -77,6 +77,9 @@ The owner is the main user; friends may later clone it and run it with their own
   `metadata.cached_recordings`; fetches nothing.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
+- `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);
+  length = minutes listened, without pauses; under 30 s of music isn't one. `session_lengths(found)`: median and top
+  tenth per year.
 - `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
   `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
   `textContent`). Its search uses `lookup.py`'s profiles, with shares of the "Detected eras" only. `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.

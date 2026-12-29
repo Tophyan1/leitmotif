@@ -130,6 +130,13 @@ footer { padding: 8px 0 64px; max-width: 70ch; font-size: 14px; }
     varied it was. The last column is how many different artists 1,000 random plays of the year have on average, so busy
     and quiet years compare fairly.</p>
     <div class="scroll"><table id="years"></table></div></details>
+  <details><summary>Listening sessions</summary>
+    <p class="muted">A session is music with no break of more than half an hour. Its length is the time you listened,
+    without the pauses. Half of a year's sessions were longer than the typical one, and one in ten was at least as long
+    as a long one.</p>
+    <div class="scroll" id="session-years-box"><table id="session-years"></table></div>
+    <h3 id="longest-title">Longest sessions</h3>
+    <div class="scroll"><table id="longest" aria-labelledby="longest-title"></table></div></details>
   <details><summary>Listening per month</summary><div class="scroll"><table id="months"></table></div></details>
   <footer class="muted">
     <p>“Defining songs” are played a lot in one week of the period and more than at other times, so all-time favourites
@@ -411,6 +418,7 @@ function columns(title, values, ticks, lines) {
   return el("section", {}, el("h3", {}, title), chart);
 }
 const shortHours = (h) => (h < 10 ? `${h.toLocaleString("en", { maximumFractionDigits: 1 })} ${h === 1 ? "hour" : "hours"}` : count(h, "hour"));
+const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 const clock = (h) => `${String(h).padStart(2, "0")}:00`;
 
 let opener;
@@ -517,6 +525,11 @@ table($("months"), [["Month"], ["Hours", true], ["Plays", true]], data.months.fi
 $("years-section").hidden = !data.years.length;
 table($("years"), [["Year"], ["Favourite artist"], ["Hours", true], ["Share of time", true], ["Plays of top 10 artists", true], ["Artists per 1,000 plays", true]],
   data.years.map((y) => [String(y.year), artist(y.artist), number(y.hours), percent(y.share), y.top10 === null ? "–" : percent(y.top10), y.per_1000 === null ? "–" : number(y.per_1000)]));
+$("session-years-box").hidden = !data.sessions.years.length;
+table($("session-years"), [["Year"], ["Sessions", true], ["Typical length", true], ["Long session", true]],
+  data.sessions.years.map((y) => [String(y.year), number(y.sessions), duration(y.typical), duration(y.long)]));
+table($("longest"), [["Started"], ["Listened", true], ["Plays", true], ["Mostly"]],
+  data.sessions.longest.map((s) => [day(s.start), duration(s.minutes), number(s.plays), artist(s.artist)]));
 drawObsessions();
 drawChapters();
 new ResizeObserver(drawTimeline).observe($("timeline").parentElement);

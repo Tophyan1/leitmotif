@@ -87,9 +87,13 @@ def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
 
 def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:
     """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
-    started = play_starts(music).dt.tz_localize(None)
+    return to_periods(play_starts(music), freq)
+
+
+def to_periods(started: pd.Series, freq: str) -> pd.Series:
+    """The start of the period each of these times (UTC) is in."""
     offset = pd.tseries.frequencies.to_offset(freq)
-    period: pd.Series = started.dt.normalize().map(offset.rollback).rename("period")
+    period: pd.Series = started.dt.tz_localize(None).dt.normalize().map(offset.rollback).rename("period")
     return period
 
 
