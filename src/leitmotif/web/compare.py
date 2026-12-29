@@ -6,8 +6,8 @@ import pandas as pd
 
 from leitmotif.comparison import movers
 from leitmotif.discovery import discoveries, song_plays, warmed_up
+from leitmotif.export import counted
 from leitmotif.periods import DAY, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.variety import variety_of
 from leitmotif.web.habits import skipped_shares
 from leitmotif.web.library import Library
@@ -44,7 +44,7 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     page.other = period_info(calendar, calendar.period(other.id))
     one, two = calendar.matched(period, calendar.period(other.id))
     plays = library.plays(one), library.plays(two)
-    if not all((side["ms_played"] >= FULL_LISTEN_MS).any() for side in plays):
+    if any(counted(side).empty for side in plays):
         return page
     days = days_covered(library, one), days_covered(library, two)
     alike = one.kind == two.kind and one.kind in ("year", "month")  # a leap day is no reason to do anything

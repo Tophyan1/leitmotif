@@ -8,10 +8,9 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, tracks_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, tracks_only
 from leitmotif.localtime import play_starts
 from leitmotif.patterns import to_periods
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases
 
 MIN_PLAYS = 50  # periods with fewer are left out, as with favourite artists
@@ -61,8 +60,7 @@ def top_artists(
 
 def listening(history: pd.DataFrame, freq: str) -> pd.DataFrame:
     """`hours` and `plays` per period with any (`freq` as in pandas: "D" days, "MS" months, "YS" years)."""
-    music = tracks_only(history)
-    music = music[music["ms_played"] >= FULL_LISTEN_MS]
+    music = counted(tracks_only(history))
     table = music.groupby(to_periods(play_starts(music), freq)).agg(
         hours=("ms_played", "sum"), plays=("ms_played", "size")
     )
@@ -74,7 +72,7 @@ def _periods(
 ) -> list[tuple[Any, pd.DataFrame]]:
     """The plays of each period with enough of them, with the `day` they started. Over everything: "All time"."""
     music = merge_releases(history) if merged is None else merged[merged.index.isin(history.index)]
-    music = music[music["ms_played"] >= FULL_LISTEN_MS]
+    music = counted(music)
     started = play_starts(music)
     music = music.assign(day=started.dt.tz_localize(None).dt.normalize())
     if freq is None:

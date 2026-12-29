@@ -6,10 +6,9 @@ genre is known, so that periods with more unknown artists compare fairly. Only p
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR
+from leitmotif.export import ARTIST, MS_PER_HOUR, counted
 from leitmotif.metadata import Artist
 from leitmotif.patterns import period_starts
-from leitmotif.scoring import FULL_LISTEN_MS
 
 Genres = dict[str, list[str]]  # artist name → genres
 
@@ -61,7 +60,7 @@ def genre_years(plays: pd.DataFrame, genres: Genres, top: int = 3, min_plays: in
 
 
 def _heard(plays: pd.DataFrame) -> pd.DataFrame:
-    heard = plays[plays["ms_played"] >= FULL_LISTEN_MS]
+    heard = counted(plays)
     return pd.DataFrame({"artist": heard[ARTIST].astype("object"), "ms_played": heard["ms_played"]})
 
 

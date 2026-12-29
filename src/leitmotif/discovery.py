@@ -9,11 +9,10 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
 from leitmotif.patterns import every_period, period_starts
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases
 
 NEW_DAYS = 90  # a song is new to you this long after its first play
@@ -151,7 +150,7 @@ def song_plays(history: pd.DataFrame) -> pd.DataFrame:
     merged = merged.assign(
         started=play_starts(merged).dt.tz_localize(None), released=released.groupby(song).transform("min")
     )
-    plays = merged[merged["ms_played"] >= FULL_LISTEN_MS]
+    plays = counted(merged)
     return plays.assign(discovered=plays.groupby("spotify_track_uri")["started"].transform("min"))
 
 

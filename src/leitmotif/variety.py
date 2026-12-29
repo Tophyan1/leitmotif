@@ -6,10 +6,9 @@ Only plays of at least 30 seconds count. Unique artists ÷ plays isn't used: it 
 import numpy as np
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR
+from leitmotif.export import ARTIST, MS_PER_HOUR, counted, tracks_only
 from leitmotif.patterns import every_period, period_starts
-from leitmotif.scoring import FULL_LISTEN_MS
-from leitmotif.stats import By, plays
+from leitmotif.stats import By
 
 TOP_ARTISTS = 10
 SAMPLE = 1000  # plays: periods are compared by the artists in this many
@@ -21,7 +20,7 @@ def variety(history: pd.DataFrame, freq: str = "YS") -> pd.DataFrame:
 
     Periods with fewer than 1,000 plays are empty.
     """
-    music = plays(history, min_ms_played=FULL_LISTEN_MS)
+    music = counted(tracks_only(history))
     counts = music.groupby([period_starts(music, freq), music[ARTIST]], observed=True).size()
     rows = {start: _figures(artists) for start, artists in counts.groupby(level=0) if artists.sum() >= SAMPLE}
     columns = ["Top 10 artists", "Artists per 1,000 plays"]
@@ -30,7 +29,7 @@ def variety(history: pd.DataFrame, freq: str = "YS") -> pd.DataFrame:
 
 def variety_of(history: pd.DataFrame) -> tuple[float, float] | None:
     """The two figures of `variety` for all of these plays together; None if there are fewer than 1,000."""
-    artists = plays(history, min_ms_played=FULL_LISTEN_MS)[ARTIST].value_counts()
+    artists = counted(tracks_only(history))[ARTIST].value_counts()
     return _figures(artists[artists > 0]) if artists.sum() >= SAMPLE else None
 
 
@@ -44,7 +43,7 @@ def favourite_artists(history: pd.DataFrame, freq: str = "YS", by: By = "time", 
     time or streams in it. Periods with fewer than `min_plays` plays are left out."""
     if by not in ("streams", "time"):
         raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
-    music = plays(history, min_ms_played=FULL_LISTEN_MS)
+    music = counted(tracks_only(history))
     table = (
         music.groupby([period_starts(music, freq), music[ARTIST].rename("artist")], observed=True)
         .agg(plays=("ms_played", "size"), hours=("ms_played", "sum"))

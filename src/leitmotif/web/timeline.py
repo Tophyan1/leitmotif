@@ -5,9 +5,9 @@ from typing import Any, Literal
 
 import pandas as pd
 
+from leitmotif.export import counted
 from leitmotif.obsessions import obsessions
 from leitmotif.periods import DAY, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases
 from leitmotif.web.library import Library
 from leitmotif.web.models import Obsession, Timeline
@@ -45,7 +45,7 @@ def _all(library: Library, kind: Kind) -> list[Obsession]:
             library.by_start, library.weights, min_burst=MIN_BURST[kind], days=DAYS[kind], versions=versions
         )
         merged = merge_releases(library.by_start, versions)
-        heard = merged[merged["ms_played"] >= FULL_LISTEN_MS]
+        heard = counted(merged)
         days = dict(list(heard["ts"].dt.floor("D").groupby(heard["spotify_track_uri"].astype("object"))))
         rows: list[Any] = list(found.itertuples())
         return [

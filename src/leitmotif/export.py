@@ -15,6 +15,7 @@ Date = str | dt.date  # a string can also have a time
 TITLE = "master_metadata_track_name"
 ARTIST = "master_metadata_album_artist_name"
 MS_PER_HOUR = 3_600_000
+FULL_LISTEN_MS = 30_000  # Spotify counts a stream from here
 
 COLUMN_TYPES = {
     "ts": "string",
@@ -96,6 +97,11 @@ def load_history(history_dir: Path = HISTORY_DIR, include_video: bool = False) -
 def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     """Only music plays: rows with a track URI."""
     return history[history["content_type"] == "track"]
+
+
+def counted(plays: pd.DataFrame) -> pd.DataFrame:
+    """Only the plays that count as one, for every feature: those of at least 30 seconds."""
+    return plays[plays["ms_played"] >= FULL_LISTEN_MS]
 
 
 def filter_by_date(history: pd.DataFrame, start: Date | None, end: Date | None, tz: str = "UTC") -> pd.DataFrame:

@@ -504,3 +504,22 @@ def test_a_site_from_a_notebook(history, monkeypatch):
         run.close_site()
     with pytest.raises(requests.ConnectionError):
         requests.get(second, timeout=10)
+
+
+def test_the_busiest_day_in_minutes(tmp_path):
+    hours = [play(f"2024-01-10T{hour}:00:00Z", "a", ms=3_600_000) for hour in (12, 14, 16)]
+    numbers = overview(site(history_from(tmp_path, plays("a", 1, 5) + hours)), "all")["numbers"]
+    assert (numbers["busiest_day"], numbers["busiest_minutes"]) == ("2024-01-10", 180)
+
+
+@pytest.mark.parametrize("before, first", [(19, "2024-03"), (20, "2024-01")])
+def test_regular_listening_starts_with_20_plays_in_a_month(tmp_path, before, first):
+    client = site(history_from(tmp_path, plays("a", 1, before) + plays("a", 3, 25)))
+    assert client.get("/api/history").json()["months"][0]["period"] == first
+
+
+def test_the_best_90_days_count_remixes_together(tmp_path):
+    remix = [r | {"master_metadata_track_name": "Song a - Night Remix"} for r in plays("r", 2, 18, "A")]
+    found = site(history_from(tmp_path, plays("a", 1, 18, "A") + remix)).get("/api/timeline").json()
+    assert sorted(one["name"] for one in found["week"]) == ["Song a", "Song a - Night Remix"]
+    assert [(one["name"], one["plays"]) for one in found["quarter"]] == [("Song a", 36)]

@@ -33,7 +33,8 @@ The owner is the main user; friends may later clone it and run it with their own
   column (track / episode / audiobook / unknown); offline plays logged when the phone came back online get their real
   end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
   end excluded).
-- `export.py` also has the names shared by every module: `TITLE`, `ARTIST` (columns) and `MS_PER_HOUR`.
+- `export.py` also has the names shared by every module: `TITLE`, `ARTIST` (columns) and `MS_PER_HOUR`, and
+  `counted(plays)`: the plays of ≥ 30 s; use it wherever only plays that count matter.
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
