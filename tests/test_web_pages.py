@@ -146,6 +146,39 @@ def test_choosing_periods(page, address):
     assert page.url.endswith("?period=2023-01-01..2023-01-03")
 
 
+def test_dates_from_before_the_history(page, address):
+    page.goto(f"{address}/?period=2022-01-01..2023-01-20")
+    page.get_by_role("button", name="Other dates").click()
+    page.get_by_label("to", exact=True).fill("2023-01-10")
+    page.get_by_role("button", name="Show", exact=True).click()  # the browser refuses a day before the first play
+    expect(page.locator("h1")).to_contain_text("– 10 Jan 2023")
+
+
+def test_an_address_without_its_song(browser, address):
+    page = browser.new_page()
+    page.goto(f"{address}/song")
+    expect(page.get_by_role("alert")).to_contain_text("The server could not answer")
+    page.close()
+
+
+@pytest.mark.parametrize("width", [360, 570, 730])
+def test_the_period_menu_is_between_its_arrows(browser, address, width):
+    page = browser.new_page(viewport={"width": width, "height": 740})
+    page.goto(f"{address}/?period=2023")
+    previous, menu, following, dates = (
+        found.bounding_box()
+        for found in (
+            page.get_by_role("button", name="Previous period"),
+            page.get_by_label("Period", exact=True),
+            page.get_by_role("button", name="Next period"),
+            page.get_by_role("button", name="Other dates"),
+        )
+    )
+    assert abs(previous["y"] - menu["y"]) < 5 and abs(following["y"] - menu["y"]) < 5
+    assert previous["x"] < menu["x"] < following["x"] and (dates["y"] > menu["y"] + 30 or dates["x"] > following["x"])
+    page.close()
+
+
 def test_dragging_over_months(page, address):
     page.goto(address)
     box = page.locator(".months").bounding_box()

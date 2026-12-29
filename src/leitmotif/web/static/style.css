@@ -321,14 +321,22 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
 @media (max-width: 899px) {
   .music :is(.first, .last, .artist) { display: none; }
   .music small { display: block; }
-  .head, .two, .topic { grid-template-columns: minmax(0, 1fr); }
+  .two, .topic { grid-template-columns: minmax(0, 1fr); }
+  .head { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 32px; }
   .longest { columns: 1; }
   .records { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
-  .art { justify-self: start; width: min(320px, 100%); }
+  .head .facts { gap: 16px 24px; }
+  .head .facts dd { font-size: 24px; }
   .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row .facts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
+@media (max-width: 720px) { /* the menu fills the line between its arrows, and the button goes below */
+  .head:not(.plain) .picker select { flex: 1 0 calc(100% - 110px); min-width: 0; max-width: none; }
+}
 @media (max-width: 560px) {
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .art { justify-self: start; width: min(320px, 100%); }
+  .picker select { flex: 1 0 calc(100% - 110px); min-width: 0; max-width: none; }
   .search:not(.wide) { flex: 0 0 40px; }
   .search:not(.wide) input { display: none; }
   .search:not(.wide) .glass { display: grid; }
