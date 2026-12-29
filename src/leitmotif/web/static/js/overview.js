@@ -1,23 +1,23 @@
 import { Columns, Week } from "./charts.js";
 import { useTone } from "./colour.js";
 import { EraHead, EraOverview } from "./eras.js";
-import { count, day, duration, hours, html, month, number, shortMonth } from "./lib.js";
+import { count, day, duration, hours, html, Link, month, number, shortMonth } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { Artists, Picture, SongWall } from "./songs.js";
 
-/** ", 63% more than in 2024", or nothing if there is nothing fair to compare with. */
+/** ", 63% more than in 2024", which leads to the whole comparison, or nothing if there is nothing fair to compare with. */
 export function compared(comparison) {
   const change = comparison && Math.round(comparison.change * 100);
   // "in 2024", but "on the same days of 2025"
   const before = comparison && `${comparison.label.startsWith("the same days") ? "on" : "in"} ${comparison.label}`;
   const than = !comparison ? "" : change === 0 ? `, as much as ${before}`
     : `, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} ${comparison.per_day ? `a day than in the era before, ${comparison.label}` : `than ${before}`}`;
-  return than;
+  return than && html`, <${Link} to="/compare">${than.slice(2)}<//>`;
 }
 
 function lead({ numbers, comparison, songs, period }) {
   const top = songs[0];
-  return `${count(numbers.hours, "hour")} of music${compared(comparison)}. The song you played most${period.kind === "all" ? "" : " then"}: ${top.name} by ${top.artist}, ${top.plays === 1 ? "once" : count(top.plays, "time")}.`;
+  return html`${count(numbers.hours, "hour")} of music${compared(comparison)}. The song you played most${period.kind === "all" ? "" : " then"}: ${top.name} by ${top.artist}, ${top.plays === 1 ? "once" : count(top.plays, "time")}.`;
 }
 
 export const facts = (numbers) => [

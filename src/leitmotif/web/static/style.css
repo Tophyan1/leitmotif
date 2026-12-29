@@ -242,7 +242,8 @@ main > section { padding: 44px var(--gutter) 8px; }
 .weekday [aria-current] { font-weight: 700; }
 .longest { columns: 2; column-gap: 56px; }
 .longest li { break-inside: avoid; }
-.longest .round { flex: 0 0 44px; }
+.longest .round, .list .thumb { flex: 0 0 44px; }
+.thumb ~ span > b { color: var(--ink); font-weight: 600; }
 .genres > li { border-bottom: 1px solid var(--soft); }
 .genres button { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 2.4fr) 84px; gap: 14px; align-items: center; width: 100%; padding: 9px 0; text-align: left; }
 .genres button:hover b, .genres [aria-expanded="true"] b { text-decoration: underline; }
@@ -260,6 +261,28 @@ main > section { padding: 44px var(--gutter) 8px; }
 .favourites small { display: block; font-size: 14px; color: var(--muted); }
 .favourites li > a:first-child { display: block; margin-bottom: 8px; font: 900 18px var(--display); }
 h3 { margin: 0 0 16px; font: 900 19px/1.2 var(--display); }
+.versus { margin-top: 20px; font-size: 19px; }
+.versus .picker { margin-top: 8px; font-size: 16px; }
+.versions { width: 100%; }
+.versions :is(th, td) { padding: 10px 16px 10px 0; }
+.versions thead th { vertical-align: bottom; font: 900 19px/1.2 var(--display); overflow-wrap: anywhere; }
+.versions thead small { display: block; font: 400 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--muted); }
+.versions tbody th { white-space: normal; }
+.versions tbody small { color: var(--muted); }
+.versions td { font-size: 19px; }
+.versions td:nth-child(2) { font-weight: 700; }
+.versions td:nth-child(3) { color: var(--muted); }
+.versions col { width: 22%; }
+.versions col:first-child { width: auto; }
+.two > div > .note { margin: 0; }
+.records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
+.records li > a:first-child { display: block; }
+.records b { display: block; margin-top: 12px; font: 900 28px/1.1 var(--display); }
+.records p { margin-top: 4px; }
+.records p + p { font-size: 14px; color: var(--muted); }
+.records .blank { display: grid; place-items: center; aspect-ratio: 1; background: color-mix(in oklab, var(--accent) 22%, var(--soft)); font: 900 clamp(40px, 7vw, 88px) var(--display); text-decoration: none; }
+.records a { text-decoration: none; }
+.records p a:hover { text-decoration: underline; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px; }
 .columns { display: flex; gap: 2px; height: 200px; }
 .column { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
@@ -287,16 +310,19 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .site, .strip, .head { background: var(--tone); color: #fff; }
   .strip { position: sticky; top: 0; z-index: 2; padding-bottom: 10px; }
 }
-@media (max-width: 899px) {
+@media (max-width: 1099px) { /* the links don't fit beside the search */
   .menu { display: flex; }
   .pages { display: none; }
   .pages.open { position: absolute; top: calc(100% + 6px); left: 0; display: grid; gap: 0; width: 220px; padding: 8px; border: 1px solid var(--muted); border-radius: 10px; background: var(--page); color: var(--ink); }
   .pages a { padding: 10px 12px; border: 0; border-radius: 6px; }
   .pages :is(a:hover, [aria-current]) { background: var(--soft); }
+}
+@media (max-width: 899px) {
   .music :is(.first, .last, .artist) { display: none; }
   .music small { display: block; }
   .head, .two, .topic { grid-template-columns: minmax(0, 1fr); }
   .longest { columns: 1; }
+  .records { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
   .art { justify-self: start; width: min(320px, 100%); }
   .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row .facts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -312,6 +338,11 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .music .songs { display: none; }
   .wall.even { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .over-eras .band span { display: none; }
+  .versions :is(th, td) { padding-right: 8px; }
+  .versions tbody th { font-size: 15px; }
+  .versions td { font-size: 15px; }
+  .versions thead th { font-size: 15px; }
+  .records b { font-size: 22px; }
   .most:not(.scaled .most) { top: 12px; right: auto; left: 4px; }
   .large .week { grid-template-columns: 32px repeat(24, minmax(0, 1fr)); gap: 1px; }
   .genres button { grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 62px; gap: 10px; }

@@ -1,0 +1,154 @@
+"""Personal bests in some period: the most music, repeats and exploring in a day, streaks, breaks and comebacks.
+
+Made from `discovery.song_plays`, so only plays of at least 30 seconds count, and songs, not tracks. Days are in UTC, by
+when a play started; weeks start on Monday. Of equal records, the first one counts.
+"""
+
+import datetime as dt
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import pandas as pd
+
+from leitmotif.discovery import warmed_up
+from leitmotif.export import ARTIST
+from leitmotif.patterns import to_periods
+
+RecordKind = Literal[
+    "day", "week", "month", "session",
+    "song_day", "in_a_row", "artist_day",
+    "streak", "break", "comeback",
+    "songs", "artists", "new_songs",
+]  # fmt: skip
+BREAK_FROM = 2  # days without music
+COMEBACK_FROM = 30  # days
+DAY = pd.Timedelta(days=1)
+MS_PER_MINUTE = 60_000
+
+
+@dataclass(frozen=True)
+class Record:
+    """`value` is in minutes (`day`, `week`, `month`, `session`, `artist_day`), days (`streak`, `break`, `comeback`),
+    or a number of plays, songs or artists. It lasted from `first` to `last`; a comeback from the play before to the
+    return.
+    """
+
+    kind: RecordKind
+    value: float
+    first: dt.date
+    last: dt.date
+    uri: str | None = None  # the song it is about, or the one played most then
+    artist: str | None = None  # the artist it is about
+    equalled: int = 0  # how often it was reached again
+
+
+def records(
+    plays: pd.DataFrame, sessions: pd.DataFrame, start: dt.date, end: dt.date, regular: dt.date
+) -> list[Record]:
+    """The records between `start` and `end` (excluded), from all `song_plays` and `sessions` of the history.
+
+    Kinds that make no sense there are left out: a busiest month needs more than one month with music. Breaks before
+    `regular` listening began don't count, nor do new songs in its first 12 months.
+    """
+    plays = plays.sort_values("started", kind="stable")
+    plays = plays.assign(day=plays["started"].dt.normalize())
+    song = plays["spotify_track_uri"].astype("object")
+    before = plays["started"].groupby(song).shift()
+    chosen = plays[(plays["started"] >= pd.Timestamp(start)) & (plays["started"] < pd.Timestamp(end))]
+    if chosen.empty:
+        return []
+    song, artist = song[chosen.index], chosen[ARTIST].astype("object")
+    found = [_busiest(chosen, song, kind, start, end) for kind in ("day", "week", "month")]
+
+    began = sessions["start"].dt.tz_localize(None)
+    then = sessions[(began >= pd.Timestamp(start)) & (began < pd.Timestamp(end))]
+    if len(then) > 1:
+        longest = then.loc[_first_most(then["minutes"])]
+        artist_then = None if pd.isna(longest["artist"]) else str(longest["artist"])
+        first, last = longest["start"].date(), longest["end"].date()
+        found.append(Record("session", float(longest["minutes"]), first, last, artist=artist_then))
+
+    counts = chosen.groupby(["day", song]).size()
+    if counts.max() > 1:
+        day, uri = _first_most(counts)
+        found.append(Record("song_day", int(counts.max()), day.date(), day.date(), uri=uri, equalled=_equalled(counts)))
+    run = (song != song.shift()).cumsum()
+    runs = chosen.groupby(run).agg(plays=("day", "size"), first=("day", "first"), last=("day", "last"))
+    if runs["plays"].max() > 1:
+        at = _first_most(runs["plays"])
+        first, last = runs["first"][at].date(), runs["last"][at].date()
+        uri = song[run == at].iloc[0]
+        found.append(
+            Record("in_a_row", int(runs["plays"][at]), first, last, uri=uri, equalled=_equalled(runs["plays"]))
+        )
+    time = chosen.groupby(["day", artist])["ms_played"].sum()
+    if len(time):
+        day, name = _first_most(time)
+        found.append(Record("artist_day", float(time.max()) / MS_PER_MINUTE, day.date(), day.date(), artist=name))
+
+    days = pd.Series(chosen["day"].unique())
+    streaks = days.groupby((days.diff() != DAY).cumsum()).agg(["size", "min", "max"])
+    if streaks["size"].max() > 1:
+        best = streaks.loc[_first_most(streaks["size"])]
+        first, last = best["min"].date(), best["max"].date()
+        found.append(Record("streak", int(best["size"]), first, last, equalled=_equalled(streaks["size"])))
+    found.append(_break(days, plays["day"].max(), start, end, regular))
+    away = (chosen["started"] - before[chosen.index]).dt.days
+    if away.max() >= COMEBACK_FROM:
+        at = _first_most(away)
+        first, last = before[at].date(), chosen["started"][at].date()
+        found.append(Record("comeback", int(away[at]), first, last, uri=song[at]))
+
+    new = chosen[(chosen["started"] == chosen["discovered"]) & (chosen["started"] >= warmed_up(plays))]
+    found.append(_most(chosen.groupby("day")["spotify_track_uri"].nunique(), "songs", chosen, song))
+    found.append(_most(artist.groupby(chosen["day"]).nunique(), "artists", chosen, song))
+    found.append(_most(new.groupby("day").size(), "new_songs", new, song[new.index]))
+    return [record for record in found if record]
+
+
+def _busiest(
+    chosen: pd.DataFrame, song: pd.Series, kind: Literal["day", "week", "month"], start: dt.date, end: dt.date
+) -> Record | None:
+    unit = to_periods(chosen["started"], {"day": "D", "week": "W-MON", "month": "MS"}[kind])
+    time = chosen["ms_played"].groupby(unit).sum()
+    if len(time) < 2:
+        return None
+    at = _first_most(time)
+    after = at + {"day": DAY, "week": pd.Timedelta(days=7), "month": pd.offsets.MonthBegin()}[kind]
+    first, last = max(at.date(), start), min(after.date(), end) - dt.timedelta(days=1)
+    return Record(kind, float(time[at]) / MS_PER_MINUTE, first, last, uri=_top_song(song[unit == at]))
+
+
+def _most(per_day: pd.Series, kind: RecordKind, plays: pd.DataFrame, song: pd.Series) -> Record | None:
+    if per_day.empty or per_day.max() < 2:
+        return None
+    day = _first_most(per_day)
+    uri = _top_song(song[plays["day"] == day])
+    return Record(kind, int(per_day.max()), day.date(), day.date(), uri=uri, equalled=_equalled(per_day))
+
+
+def _break(days: pd.Series, last_day: pd.Timestamp, start: dt.date, end: dt.date, regular: dt.date) -> Record | None:
+    """The longest time without music; one that began before the period, or went on after it, is cut there."""
+    days = days[days >= pd.Timestamp(regular)]
+    edges = [pd.Timestamp(start) - DAY] if start > regular else []
+    after = [pd.Timestamp(end)] if pd.Timestamp(end) <= last_day else []
+    days = pd.Series([*edges, *days, *after])
+    empty = (days.diff().dt.days - 1).fillna(0)
+    if days.empty or empty.max() < BREAK_FROM:
+        return None
+    at = _first_most(empty)
+    first, last = (days[at - 1] + DAY).date(), (days[at] - DAY).date()
+    return Record("break", int(empty[at]), first, last, equalled=_equalled(empty))
+
+
+def _top_song(song: pd.Series) -> str:
+    return str(song.value_counts(sort=False).idxmax())  # the first one played, of equals
+
+
+def _first_most(values: pd.Series) -> Any:
+    """Where the largest value is; of equals, the first."""
+    return values.idxmax()
+
+
+def _equalled(values: pd.Series) -> int:
+    return int((values == values.max()).sum()) - 1

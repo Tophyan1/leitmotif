@@ -62,8 +62,10 @@ export function Strip({ choices, period, go }) {
   </section>`;
 }
 
-/** Previous and next, a menu with everything, and any dates. */
-export function Picker({ choices, period, go }) {
+/** Previous and next, a menu with everything, and any dates. A second one on a page has a `name` of its own, and may have
+ * nothing chosen yet. */
+export function Picker({ choices, period: chosen, go, name }) {
+  const period = chosen ?? { id: "", label: "Choose a period", first: choices.first, last: choices.last };
   const [open, setOpen] = useState(false);
   const years = [...new Set(choices.months.map((m) => m.start.slice(0, 4)))].reverse();
   const listed = ["all", ...years, ...choices.era_sets.flatMap((set) => set.eras.map((era) => era.id))].includes(period.id);
@@ -75,14 +77,14 @@ export function Picker({ choices, period, go }) {
   };
   const step = (to, sign, label) => html`<button type="button" class="step" disabled=${!to} aria-label=${label} onClick=${() => go(to)}>${sign}</button>`;
   return html`<div class="picker">
-    ${step(period.previous, "‹", "Previous period")}
-    <select aria-label="Period" value=${period.id} onChange=${(event) => go(event.target.value)}>
-      ${!listed && html`<option value=${period.id} selected>${period.label}</option>`}
+    ${!name && step(period.previous, "‹", "Previous period")}
+    <select aria-label=${name ?? "Period"} value=${period.id} onChange=${(event) => go(event.target.value)}>
+      ${!listed && html`<option value=${period.id} selected disabled=${!period.id}>${period.label}</option>`}
       <option value="all" selected=${period.id === "all"}>All time</option>
       <optgroup label="Years">${years.map((year) => html`<option value=${year} selected=${period.id === year}>${year}</option>`)}</optgroup>
       ${choices.era_sets.map((set) => html`<optgroup label=${set.label}>${set.eras.map((era) => html`<option value=${era.id} selected=${period.id === era.id}>${era.label}</option>`)}</optgroup>`)}
     </select>
-    ${step(period.next, "›", "Next period")}
+    ${!name && step(period.next, "›", "Next period")}
     <button type="button" aria-expanded=${open} onClick=${() => setOpen(!open)}>Other dates</button>
     ${open && html`<form key=${period.id} onSubmit=${submit}>
       <label>From <input type="date" name="first" required value=${period.first} min=${choices.first} max=${choices.last} /></label>

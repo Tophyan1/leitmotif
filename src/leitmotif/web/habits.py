@@ -57,7 +57,7 @@ def habits_of(library: Library, text: str) -> Habits:
         # Of all plays: most skipped ones are too short to count elsewhere
         skips=Trend(
             names=SKIPS,
-            now=_skipped(library, plays),
+            now=skipped_shares(library, plays),
             parts=library.once("skips", lambda: _skip_parts(library)),
         ),
         sessions=_sessions(library, period),
@@ -72,7 +72,8 @@ def _years(library: Library, plays: pd.DataFrame) -> list[YearHours]:
     return [YearHours(year=year, plays=hours.tolist()) for year, hours in rows]
 
 
-def _skipped(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
+def skipped_shares(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
+    """The shares skipped of all these plays, with shuffle on, and with shuffle off; None without plays."""
     if plays.empty:
         return None
     skipped = library.once("skipped", lambda: early_skips(library.music)).reindex(plays.index)

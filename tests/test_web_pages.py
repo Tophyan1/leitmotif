@@ -320,6 +320,32 @@ def test_the_menu(page, address):
         expect(pages).to_be_hidden()
 
 
+def test_comparing(page, address):
+    page.goto(f"{address}/?period=2024")
+    page.locator(".lead a").click()
+    expect(page.locator("h1")).to_have_text("Compare")
+    expect(page.get_by_label("Compare with", exact=True)).to_have_value("2023")
+    expect(page.locator(".versions tbody tr")).to_have_count(11)
+    expect(page.get_by_role("heading", name="More in 2024")).to_have_count(2)
+    assert page.locator(".list .picture").first.bounding_box()["width"] == 44
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_label("Compare with", exact=True).select_option("era:detected:2023-01-01")
+    expect(page.get_by_text("the average per 30 days")).to_be_visible()
+    page.get_by_label("Period", exact=True).select_option("all")
+    expect(page.locator(".lead")).to_contain_text("in All time than in Winter songs")
+
+
+def test_records(page, address):
+    page.goto(f"{address}/records")
+    for title in ("Busiest times", "On repeat", "Streaks, breaks and comebacks", "Exploring"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    comeback = page.locator(".records li", has_text="Biggest comeback")
+    expect(comeback).to_contain_text(re.compile(r"First play in \d+ days.*Back on .*, last played on "))
+    page.locator(".records li", has_text="Most plays of a song in a day").get_by_role("link").last.click()
+    expect(page.locator("h1")).to_have_text("20 Apr 2024")
+
+
 def test_titles_are_only_text(page, address):
     page.goto(f"{address}/?period=2024")
     expect(page.locator(".wall b").first).to_have_text(TITLE)

@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from leitmotif.periods import PeriodKind
+from leitmotif.records import RecordKind
 
 
 class PeriodInfo(BaseModel):
@@ -347,6 +348,77 @@ class Taste(BaseModel):
     ages: Trend
     decades: list[Decade]  # of the plays with a known release date
     dated: float | None  # the share of plays that is; null without plays
+
+
+FigureUnit = Literal["hours", "minutes", "number", "share"]
+
+
+class Side(BaseModel):
+    """One of two compared periods, and the days that count: fewer than it has if the other one is unfinished."""
+
+    label: str
+    first: str
+    last: str
+
+
+class Figure(BaseModel):
+    """`one` is of the chosen period. `change` is a part of `other` (0.5 is 50 % more), or for shares the difference."""
+
+    name: str
+    unit: FigureUnit
+    one: float | None
+    other: float | None
+    change: float | None
+    total: bool = False  # of the whole period, also when the others are per 30 days
+
+
+class Mover(BaseModel):
+    """A song with its plays, or an artist with their hours."""
+
+    name: str
+    artist: str | None  # of a song, as `uri`
+    uri: str | None
+    picture: str | None
+    one: float
+    other: float
+
+
+class Movers(BaseModel):
+    more: list[Mover]  # in the chosen period than in the other
+    less: list[Mover]
+
+
+class Compare(BaseModel):
+    """Everything from `sides` on is empty without another period, or without music in one of them."""
+
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    other: PeriodInfo | None
+    sides: list[Side] | None  # the chosen one and the other
+    per_month: bool  # amounts are the average per 30 days, as the periods differ in length
+    figures: list[Figure]
+    artists: Movers | None
+    songs: Movers | None
+
+
+class RecordCard(BaseModel):
+    """`value` is as in `records.Record`."""
+
+    kind: RecordKind
+    value: int
+    first: str
+    last: str
+    period: str  # the ID of the days it happened
+    song: Song | None
+    artist: str | None
+    picture: str | None
+    equalled: int
+
+
+class Records(BaseModel):
+    period: PeriodInfo
+    cover: str | None
+    records: list[RecordCard]
 
 
 class Overview(BaseModel):

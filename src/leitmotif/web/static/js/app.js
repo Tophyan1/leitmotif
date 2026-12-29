@@ -1,3 +1,4 @@
+import { ComparePage } from "./compare.js";
 import { ErasPage } from "./eras.js";
 import { ArtistPage, SongPage } from "./item.js";
 import { HabitsPage } from "./habits.js";
@@ -5,6 +6,7 @@ import { go, html, Link, render, restoreScroll, startTips, useAddress, useEffect
 import { ArtistsPage, SongsPage } from "./lists.js";
 import { Head, Overview } from "./overview.js";
 import { Strip } from "./periods.js";
+import { RecordsPage } from "./records.js";
 import { Search } from "./search.js";
 import { TastePage } from "./taste.js";
 import { TimelinePage } from "./timeline.js";
@@ -19,6 +21,8 @@ const PAGES = {
   "/artists": { name: "Artists", data: "/api/artists", view: ArtistsPage },
   "/habits": { name: "Habits", data: "/api/habits", view: HabitsPage },
   "/taste": { name: "Taste", data: "/api/taste", view: TastePage },
+  "/compare": { name: "Compare", data: "/api/compare", view: ComparePage },
+  "/records": { name: "Records", data: "/api/records", view: RecordsPage },
   "/song": { under: "/songs", data: "/api/song", view: SongPage, title: (page) => page.song.name },
   "/artist": { under: "/artists", data: "/api/artist", view: ArtistPage, title: (page) => page.artist.name },
 };

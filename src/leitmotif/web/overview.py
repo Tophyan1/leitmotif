@@ -72,7 +72,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         return Overview(
             period=about, numbers=None, comparison=None, unit=unit, bars=[], week=None, songs=[], artists=[]
         )
-    numbers = _numbers(plays)
+    numbers = numbers_of(plays)
     songs: list[Any] = list(top_songs(plays, None, min_plays=1, merged=plays).itertuples())
     artists: list[Any] = list(top_artists(plays, None, min_plays=1, merged=plays).itertuples())
     return Overview(
@@ -99,7 +99,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
     )
 
 
-def _numbers(plays: pd.DataFrame) -> Numbers:
+def numbers_of(plays: pd.DataFrame) -> Numbers:
     row = overview(plays, None, 1, merged=plays).iloc[0]
     return Numbers(
         hours=row["hours"],
@@ -123,13 +123,14 @@ def _comparison(library: Library, period: Period, numbers: Numbers, compared: Pe
     change = numbers.hours / float(table["hours"].iloc[0])
     per_day = period.kind == "era"
     if per_day:
-        change *= _days(library, compared) / _days(library, period)
+        change *= days_covered(library, compared) / days_covered(library, period)
     return Comparison(label=compared.label, change=change - 1, per_day=per_day)
 
 
-def _days(library: Library, period: Period) -> int:
+def days_covered(library: Library, period: Period) -> int:
     """How many days of `period` the history covers."""
-    return (min(period.end, library.last + DAY) - max(period.start, library.first)).days
+    first = library.regular if period.kind == "all" else library.first  # not the stray plays before
+    return (min(period.end, library.last + DAY) - max(period.start, first)).days
 
 
 def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
