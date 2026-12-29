@@ -67,6 +67,21 @@ def test_favourite_artist_per_year(load):
     ]
 
 
+def test_numbers(load):
+    history = load(play("2022-05-01T10:00:00Z", "stray"), *daily(1, 2, "a"))
+    everything, year = history_data(history, {})["numbers"]
+    assert (everything["label"], everything["plays"], everything["songs"]) == ("All time", 57, 2)
+    # The first play ended at midnight, so it started in 2023
+    assert (year["label"], year["plays"], year["hours"], year["days"]) == ("2024", 55, 3.1, 28)
+    assert year["streak"] == ["2024-01-01", 28]
+    assert year["top_songs"] == [{"name": "Song a", "artist": "Artist A", "uri": "spotify:track:a", "plays": 55}]
+    assert year["top_artists"] == [{"name": "Artist A", "hours": 3.1}]
+
+
+def test_only_short_plays_have_no_numbers(load):
+    assert history_data(load(play("2024-01-01T10:00:00Z", "a", ms=5_000)), {})["numbers"] == []
+
+
 def test_sessions(load):
     history = load(*daily(1, 1), *daily(2, 1, "b"), play("2024-03-01T00:00:00Z", "c", ms=7_200_000))
     found = history_data(history, {})["sessions"]

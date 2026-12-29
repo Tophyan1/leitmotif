@@ -75,6 +75,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
   `metadata.cached_recordings`; fetches nothing.
+- `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
+  `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
 - `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);

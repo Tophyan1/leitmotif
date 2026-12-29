@@ -20,6 +20,7 @@ from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, EraKind, load_era
 from leitmotif.export import ARTIST, MS_PER_HOUR, filter_by_date, load_history, tracks_only
 from leitmotif.lookup import artist_profiles, song_profiles
 from leitmotif.obsessions import obsessions
+from leitmotif.overview import overview, top_artists, top_songs
 from leitmotif.paths import DATA_DIR
 from leitmotif.pictures import artist_pictures
 from leitmotif.scoring import listening_weights
@@ -89,6 +90,7 @@ def history_data(
             {"month": m, "hours": round(h, 1), "plays": int(p)}
             for m, h, p in zip(months.index, months["hours"], months["plays"], strict=True)
         ],
+        "numbers": _numbers(history),
         "years": _years(history),
         "sessions": _sessions(sessions(history)),
         "era_sets": [
@@ -157,6 +159,37 @@ def _period(
             for r in rows
         ],
     }
+
+
+def _numbers(history: pd.DataFrame) -> list[dict[str, Any]]:
+    """The basic numbers and top 10s over all time, then for each year with enough plays, latest first."""
+    found = []
+    for freq, min_plays in ((None, 1), ("YS", 50)):
+        table = overview(history, freq, min_plays)
+        songs, artists = top_songs(history, freq, min_plays=min_plays), top_artists(history, freq, min_plays=min_plays)
+        rows: list[Any] = list(table.iloc[::-1].itertuples())
+        for r in rows:
+            song_rows: list[Any] = list(songs[songs.index == r.Index].itertuples())
+            artist_rows: list[Any] = list(artists[artists.index == r.Index].itertuples())
+            found.append(
+                {
+                    "label": r.Index if freq is None else str(r.Index.year),
+                    "hours": round(r.hours, 1),
+                    "plays": int(r.plays),
+                    "songs": int(r.songs),
+                    "artists": int(r.artists),
+                    "days": int(r.days),
+                    "minutes_per_day": round(r.minutes_per_day),
+                    "busiest": [f"{r.busiest_day:%Y-%m-%d}", round(r.busiest_hours * 60)],
+                    "streak": [f"{r.streak_start:%Y-%m-%d}", int(r.streak_days)],
+                    "top_songs": [
+                        {"name": _text(s.name), "artist": _text(s.artist), "uri": s.spotify_track_uri, "plays": s.plays}
+                        for s in song_rows
+                    ],
+                    "top_artists": [{"name": _text(a.artist), "hours": round(a.hours, 1)} for a in artist_rows],
+                }
+            )
+    return found
 
 
 def _years(history: pd.DataFrame) -> list[dict[str, Any]]:
