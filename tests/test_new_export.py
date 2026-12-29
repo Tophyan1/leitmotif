@@ -1,9 +1,13 @@
 import zipfile
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from leitmotif import new_export
 from leitmotif.client import RateLimited
+from leitmotif.eras import save_eras
 from leitmotif.new_export import ExportError, era_changes, import_export
 
 from .conftest import RECORDS, era, play, write_export
@@ -132,6 +136,73 @@ def test_wrong_files_are_explained(tmp_path, current):
     write_export(double / "b", {AUDIO: RECORDS})
     with pytest.raises(ExportError, match="more than one export"):
         import_export(double, current)
+
+
+def test_export_without_history_files_is_explained(tmp_path, current):
+    with pytest.raises(ExportError, match="No Streaming_History_"):
+        import_export(zipped(tmp_path, [], "Userdata.json"), current)
+
+
+@pytest.fixture
+def run_main(tmp_path, monkeypatch):
+    """Runs the command on the export in `tmp_path`, with detection finding `found` and without Spotify."""
+    history, eras_file = tmp_path / "data" / "history", tmp_path / "detected-eras.toml"
+    monkeypatch.setattr(new_export, "HISTORY_DIR", history)
+    monkeypatch.setattr(new_export, "import_export", partial(import_export, history_dir=history))
+    monkeypatch.setattr(new_export, "DETECTED_ERAS_FILE", eras_file)
+    monkeypatch.setattr(new_export, "spotify_client", lambda: None)
+    monkeypatch.setattr(new_export, "listening_weights", lambda sp, plays: None)
+
+    def run(*args, known=(), found=()):
+        if known:
+            save_eras(list(known), eras_file)
+        monkeypatch.setattr(new_export, "run_detection", lambda *_: SimpleNamespace(id="abc", eras=list(found)))
+        monkeypatch.setattr("sys.argv", ["new_export", *map(str, args)])
+        new_export.main()
+
+    return run
+
+
+def test_command_for_a_first_export_leads_to_the_notebook(tmp_path, run_main, capsys):
+    run_main(zipped(tmp_path, RECORDS))
+    output = capsys.readouterr().out
+    assert "getting_started.ipynb" in output
+    assert "Detection" not in output  # it needs a Spotify app, which may not be there yet
+
+
+def test_command_reports_era_changes(tmp_path, current, run_main, capsys):
+    one, longer = era("One", "2024-01-01", "2024-02-01"), era("a", "2024-01-01", "2024-03-01")
+    run_main(zipped(tmp_path, NEWER), known=[one], found=[longer])
+    output = capsys.readouterr().out
+    assert "saved as run abc" in output
+    assert "1 known, 1 detected now:\n  moved: One: 2024-01-01 to 2024-02-01 is now 2024-01-01 to 2024-03-01" in output
+    assert "refresh_playlists()" in output
+
+
+def test_command_lists_the_eras_when_none_were_known(tmp_path, current, run_main, capsys):
+    run_main(zipped(tmp_path, NEWER), found=[era("a", "2024-01-01", "2024-03-01")])
+    assert "Eras: 1 detected\n  2024-01-01 to 2024-03-01" in capsys.readouterr().out
+
+
+def test_command_only_checks_when_asked(tmp_path, current, run_main, capsys):
+    before = contents(current)
+    run_main(zipped(tmp_path, NEWER), "--check")
+    assert contents(current) == before
+    output = capsys.readouterr().out
+    assert "Only checked" in output
+    assert "refresh_playlists()" not in output
+
+
+def test_command_stops_with_a_message_instead_of_a_traceback(tmp_path, current, run_main, monkeypatch):
+    with pytest.raises(SystemExit, match="1 of the current export's 7 plays are missing"):
+        run_main(zipped(tmp_path, NEWER[1:]))
+
+    def in_use(*args, **kwargs):
+        raise PermissionError("history")
+
+    monkeypatch.setattr(new_export, "import_export", in_use)
+    with pytest.raises(SystemExit, match="a file is in use"):
+        run_main(tmp_path)
 
 
 def test_era_changes():

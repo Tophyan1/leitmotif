@@ -1,5 +1,7 @@
 import pytest
+import requests
 import spotipy
+from spotipy.oauth2 import SpotifyOauthError
 from urllib3 import HTTPResponse
 
 from leitmotif import first_run
@@ -58,6 +60,9 @@ def test_check_setup_says_what_is_missing(export_dir, tmp_path, monkeypatch, cap
     [
         (KeyError("SPOTIFY_CLIENT_ID"), "SPOTIFY_CLIENT_ID is missing"),
         (spotipy.SpotifyException(403, -1, "no"), "Premium"),
+        (spotipy.SpotifyException(500, -1, "oops"), "refused the request: oops"),
+        (SpotifyOauthError("invalid_client"), "doesn't accept the client ID and secret"),
+        (requests.ConnectionError(), "internet connection"),
         (RateLimited(3600), "try again after"),
     ],
 )
@@ -68,6 +73,22 @@ def test_app_problems_are_explained(monkeypatch, error, hint):
     monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", "secret"))
     monkeypatch.setattr(first_run, "spotify_client", failing)
     assert hint in first_run._app_problem()
+
+
+def test_empty_credentials_are_explained_without_asking_spotify(monkeypatch):
+    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", ""))
+    monkeypatch.setattr(first_run, "spotify_client", lambda: pytest.fail("asked Spotify"))
+    assert "is empty in .env" in first_run._app_problem()
+
+
+def test_working_app_has_no_problem(monkeypatch):
+    class Working:
+        def track(self, uri):
+            return {}
+
+    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", "secret"))
+    monkeypatch.setattr(first_run, "spotify_client", Working)
+    assert first_run._app_problem() is None
 
 
 def test_corrected_env_file_counts_without_a_restart(tmp_path, monkeypatch):
