@@ -1,9 +1,9 @@
 import pytest
 from spotipy.cache_handler import MemoryCacheHandler
-from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
+from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
 
 from leitmotif import client
-from leitmotif.client import DEFAULT_REDIRECT_URI, _ShortRetry, spotify_client
+from leitmotif.client import DEFAULT_REDIRECT_URI, NoLogin, _ShortRetry, spotify_client
 
 
 @pytest.fixture(autouse=True)
@@ -39,3 +39,27 @@ def test_a_scope_means_login_with_a_kept_token(tmp_path, monkeypatch):
 def test_every_client_gives_up_on_long_waits(scope):
     retry = spotify_client(scope)._session.get_adapter("https://api.spotify.com").max_retries
     assert isinstance(retry, _ShortRetry)
+
+
+SAVED = {"access_token": "t", "refresh_token": "r", "scope": "playlist-modify-private"}
+
+
+@pytest.mark.parametrize("token", [None, SAVED | {"scope": "user-read-email", "expires_at": 9e9}])
+def test_a_saved_login_never_starts_a_new_one(token):
+    sp = spotify_client("playlist-modify-private", saved_login=True)
+    if token:
+        sp.auth_manager.cache_handler.save_token_to_cache(token)
+    with pytest.raises(NoLogin, match="playlist_cleanup"):
+        sp.current_user()
+
+
+@pytest.mark.parametrize(("error", "raised"), [("invalid_grant", NoLogin), ("invalid_client", SpotifyOauthError)])
+def test_a_saved_login_that_was_withdrawn(monkeypatch, error, raised):
+    def refuse(self, refresh_token):
+        raise SpotifyOauthError("no", error=error)
+
+    monkeypatch.setattr(SpotifyOAuth, "refresh_access_token", refuse)
+    sp = spotify_client("playlist-modify-private", saved_login=True)
+    sp.auth_manager.cache_handler.save_token_to_cache(SAVED | {"expires_at": 0})
+    with pytest.raises(raised):
+        sp.current_user()

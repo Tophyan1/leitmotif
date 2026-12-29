@@ -19,6 +19,7 @@ from leitmotif.web.library import Library
 from leitmotif.web.run import prepare
 
 from .conftest import era, history_from, play, plays
+from .fakes import FakeAccount
 
 pytestmark = pytest.mark.slow
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
@@ -482,6 +483,22 @@ def test_the_playlists(page, address):
     expect(page).to_have_url(re.compile("/playlist\\?id=w1"))
     page.goto(f"{address}/playlist?id=l1")
     expect(page.get_by_role("status").first).to_contain_text("Lost")
+
+
+def test_checking_the_playlists(page, address, monkeypatch):
+    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})  # and o1 was deleted
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    page.goto(f"{address}/playlists")
+    button = page.get_by_role("button", name="Check all against Spotify")
+    button.click()
+    expect(page.locator(".cards li", has_text="Winter songs")).to_contain_text("1 to remove")
+    expect(page.locator(".cards li", has_text="Obsessions")).to_contain_text("No longer on Spotify")
+    expect(button).to_be_enabled()
+    page.get_by_role("link", name="Winter songs").click()
+    expect(page.locator("h2").first).to_have_text("What an update would change")
+    expect(page.locator(".change-lists div", has_text="Removed (1)")).to_contain_text("Not mine")
+    expect(page.get_by_role("status")).to_contain_text("Checked on")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
 def test_titles_are_only_text(page, address):

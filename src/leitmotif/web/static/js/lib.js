@@ -15,6 +15,14 @@ export const day = (iso) => format(iso, { day: "numeric", month: "short", year: 
 export const month = (iso) => format(iso, { month: "short", year: "numeric" });
 export const shortMonth = (iso) => format(iso, { month: "short" });
 
+/** What the server answers; an error says in words what went wrong. */
+export async function ask(address, options) {
+  const response = await fetch(address, options).catch(() => { throw new Error("The server doesn't answer. Is it still running?"); });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(typeof data?.detail === "string" ? data.detail : "The server could not answer. Its window may say why.");
+  return data;
+}
+
 /** The server's answer for `address`. While the next one loads, `data` and `from` are still the last answer and its
  * address, and `loading` is true. Without an address there is nothing to load. */
 export function useServer(address) {
@@ -23,17 +31,9 @@ export function useServer(address) {
     if (!address) return setState({ data: null, from: null, error: null, loading: false });
     const stop = new AbortController();
     setState((old) => ({ ...old, loading: true }));
-    fetch(address, { signal: stop.signal })
-      .then(async (response) => {
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw new Error(typeof data?.detail === "string" ? data.detail : "The server could not answer. Its window may say why.");
-        setState({ data, from: address, error: null, loading: false });
-      })
-      .catch((error) => {
-        if (stop.signal.aborted) return;
-        const lost = error instanceof TypeError; // fetch's own error: there was no answer at all
-        setState({ data: null, from: null, error: lost ? "The server doesn't answer. Is it still running?" : error.message, loading: false });
-      });
+    ask(address, { signal: stop.signal })
+      .then((data) => setState({ data, from: address, error: null, loading: false }))
+      .catch((error) => { if (!stop.signal.aborted) setState({ data: null, from: null, error: error.message, loading: false }); });
     return () => stop.abort();
   }, [address]);
   return state;

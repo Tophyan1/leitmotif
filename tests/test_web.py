@@ -7,7 +7,7 @@ import requests
 from fastapi.testclient import TestClient
 
 from leitmotif import eras
-from leitmotif.client import NoSpotifyApp
+from leitmotif.client import NoLogin, NoSpotifyApp, RateLimited
 from leitmotif.playlists.refresh import playlist_tracks_for
 from leitmotif.playlists.registry import RegisteredPlaylist, current_entry, load_registry, save_registry
 from leitmotif.scoring import play_weights
@@ -19,6 +19,7 @@ from leitmotif.web.models import Song
 from leitmotif.web.playlists import different_covers
 
 from .conftest import era, history_from, play, plays
+from .fakes import FakeAccount
 from .test_pictures import Web, jpeg
 
 ALBUM, ARTIST = "a" * 22, "b" * 22
@@ -427,7 +428,7 @@ def test_other_websites_cannot_read_it(client):
     assert client.get("/api/history", headers={"Host": "evil.example"}).status_code == 400
     assert client.get("/api/history", headers={"Host": "localhost:8750"}).status_code == 200
     assert "access-control-allow-origin" not in client.get("/api/history", headers={"Origin": "http://x"}).headers
-    assert client.post("/api/history").status_code == 405
+    assert client.post("/api/history", headers={"Origin": "http://127.0.0.1:8750"}).status_code == 405
 
 
 def test_the_page_only_uses_its_own_files(client):
@@ -612,3 +613,76 @@ def test_playlists_have_the_songs_a_refresh_gives_them(playlists, history, tmp_p
         if entry.id in ("p1", "p2", "p4"):
             expected = playlist_tracks_for(current_entry(entry), history, play_weights(history))
             assert [song["uri"] for song in get(playlists, "playlist", id=entry.id)["songs"]] == expected
+
+
+SITE = {"Origin": "http://127.0.0.1:8750"}
+SONG_A, SONG_B = ("spotify:track:a", "Song a", "A"), ("spotify:track:b", "Song b", "B")
+OTHER = ("spotify:track:other", "Not in the history", "Somebody")
+
+
+@pytest.fixture
+def account(monkeypatch):
+    found = FakeAccount({"p1": [SONG_A], "p2": [OTHER, SONG_A], "p4": []})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: found)
+    return found
+
+
+def check(client, playlist, headers=SITE):
+    return client.post("/api/check", params={"id": playlist}, headers=headers)
+
+
+def test_checking_a_playlist(playlists, account):
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None
+    found = check(playlists, "p2").json()
+    assert [song["name"] for song in found["added"]] == ["Song b"]
+    assert [(song["name"], song["plays"]) for song in found["removed"]] == [("Not in the history", 0), ("Song a", 84)]
+    assert (found["replaced"], found["reordered"], found["outdated"], found["gone"]) == ([], False, False, False)
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"] == found  # kept
+    same = check(playlists, "p1").json()
+    assert (same["added"], same["removed"], same["reordered"]) == ([], [], False)
+    cards = {p["name"]: p["check"] for one in get(playlists, "playlists")["sets"] for p in one["playlists"]}
+    assert cards["Two"] == found and cards["First"] == same and cards["Gone"] is None
+
+
+def test_a_check_is_kept_after_a_restart_until_the_songs_change(playlists, account, history, tmp_path):
+    found = check(playlists, "p2").json()
+    file = tmp_path / "eras.toml"
+    again = TestClient(create_app(Library(history, {"detected": file}, tmp_path / "registry.toml")), headers=SITE)
+    again.base_url = "http://127.0.0.1:8750"
+    assert get(again, "playlist", id="p2")["playlist"]["check"] == found
+    eras.save_eras([era("Two", "2023-01-01", "2023-02-01")], file)
+    os.utime(file, ns=(1, 1))
+    assert get(again, "playlist", id="p2")["playlist"]["check"] == found | {"outdated": True}
+
+
+def test_a_playlist_deleted_on_spotify(playlists, account):
+    account.listed.remove("p2")
+    assert check(playlists, "p2").json()["gone"]
+    assert get(playlists, "playlist", id="p2")["songs"]
+
+
+@pytest.mark.parametrize(
+    ("problem", "said"),
+    [
+        (NoLogin(), "logged in"),
+        (NoSpotifyApp("No app"), "No app"),
+        (RateLimited(3600), "limit"),
+        (requests.ConnectionError(), "internet"),
+    ],
+)
+def test_a_check_that_cannot_ask_spotify(playlists, account, problem, said):
+    account.problem = problem
+    answer = check(playlists, "p2")
+    assert answer.status_code == 503 and said in answer.json()["detail"]
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None
+
+
+def test_what_cannot_be_checked(playlists, account):
+    assert check(playlists, "p3").status_code == 409
+    assert check(playlists, "unknown").status_code == 404
+
+
+@pytest.mark.parametrize("origin", [None, "null", "http://evil.example", "http://127.0.0.1:9999"])
+def test_only_the_site_itself_can_start_a_check(playlists, account, origin):
+    assert check(playlists, "p2", {"Origin": origin} if origin else {}).status_code == 403
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None

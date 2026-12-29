@@ -57,6 +57,8 @@ def test_playlist_items_keeps_positions_and_original_uris():
         [4, "u:4", True],
         [5, "u:5", False],
     ]
+    everything = cleanup.playlist_items(sp, "p1", only_tracks=False)
+    assert everything["spotify_track_uri"].tolist() == ["u:1", "u:local", "u:4", "u:5", "u:6"]
 
 
 def test_song_skips_counts_early_skips_of_all_releases(tmp_path):

@@ -33,8 +33,15 @@ class NoSpotifyApp(RuntimeError):
     """The client ID or secret of your Spotify app isn't known; the message says what to do."""
 
 
+class NoLogin(RuntimeError):
+    """There is no saved Spotify login that can be used; the message says what to do."""
+
+    def __init__(self) -> None:
+        super().__init__("You aren't logged in to Spotify; run notebooks/playlist_cleanup.ipynb, which logs you in")
+
+
 # What can go wrong when asking Spotify for something; `explain` puts it in words
-PROBLEMS = (NoSpotifyApp, RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException)
+PROBLEMS = (NoSpotifyApp, NoLogin, RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException)
 
 
 def explain(problem: Exception) -> str:
@@ -64,6 +71,22 @@ class _ShortRetry(Retry):  # type: ignore[misc]  # spotipy has no type hints
         if response is not None and response.status == 429 and wait.isdigit() and int(wait) > MAX_WAIT_S:
             raise RateLimited(int(wait))
         return super().increment(method, url, response, *args, **kwargs)
+
+
+class _SavedLogin(SpotifyOAuth):  # type: ignore[misc]  # spotipy has no type hints
+    """The login saved earlier. Without one that works it raises `NoLogin`, where spotipy would open a browser and
+    wait for you."""
+
+    def get_auth_response(self, open_browser: bool | None = None) -> str:
+        raise NoLogin
+
+    def refresh_access_token(self, refresh_token: str) -> Any:
+        try:
+            return super().refresh_access_token(refresh_token)
+        except SpotifyOauthError as error:
+            if error.error == "invalid_grant":  # the login was withdrawn or has expired
+                raise NoLogin from error
+            raise
 
 
 def _session() -> requests.Session:
@@ -101,12 +124,13 @@ def spotify_credentials() -> tuple[str, str]:
     raise NoSpotifyApp(f"{name} {todo}, see step 2 of notebooks/getting_started.ipynb")
 
 
-def spotify_client(scope: str | None = None) -> spotipy.Spotify:
+def spotify_client(scope: str | None = None, saved_login: bool = False) -> spotipy.Spotify:
     """A Spotify client.
 
     Without `scope`: app-only access (client credentials), enough for public catalogue data.
     With `scope` (e.g. "playlist-modify-private"): user login via OAuth. The redirect URI comes from
     SPOTIFY_REDIRECT_URI and must be registered in the Spotify app; the token is cached in the repo root.
+    With `saved_login` too, only a login saved earlier is used: requests raise `NoLogin` instead of starting a new one.
     Raises `NoSpotifyApp` without an app's ID and secret, and `RateLimited` instead of waiting when Spotify asks
     for more than a minute.
     """
@@ -117,7 +141,7 @@ def spotify_client(scope: str | None = None) -> spotipy.Spotify:
             client_id=client_id, client_secret=client_secret, cache_handler=MemoryCacheHandler()
         )
     else:
-        auth = SpotifyOAuth(
+        auth = (_SavedLogin if saved_login else SpotifyOAuth)(
             client_id=client_id,
             client_secret=client_secret,
             redirect_uri=os.environ.get("SPOTIFY_REDIRECT_URI", DEFAULT_REDIRECT_URI),

@@ -42,6 +42,7 @@ The owner is the main user; friends may later clone it and run it with their own
   Era detection (`detection.coherent_eras`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute, `NoSpotifyApp` without keys;
+  `saved_login=True` never starts a login (`NoLogin` instead; use it on the website).
   `explain(problem)` words any of `PROBLEMS`. Everything but playlists must work without an app. Quota (since July 2026, unpublished)
   counts every looked-up ID, also in batches; read a playlist entry's `item`, `track` is deprecated.
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
@@ -112,12 +113,12 @@ The owner is the main user; friends may later clone it and run it with their own
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
   `trends.py` has the shares per quarter that the last two use.
-  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; asks Spotify nothing).
+  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; only `check_of` asks Spotify).
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
-- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
+- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
-  `periods.js` (strip and menu), `songs.js` (covers and lists), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `checks.js` (playlist checks, which go on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 
@@ -126,6 +127,9 @@ The owner is the main user; friends may later clone it and run it with their own
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
   `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
 - `reading.py`: `own_playlists`, `playlist_items`, `playlist_track_uris`: what is on Spotify now.
+- `checking.py`: `check_playlist` → `PlaylistCheck`: what an update would change (added, removed, replaced by another release,
+  reordered); `save_check` / `load_checks` keep the last one per playlist in `data/playlist-checks.json`. It is outdated once the
+  playlist should have other songs (`expected`).
 - `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
   same song before a playlist is written.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they

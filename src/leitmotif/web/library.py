@@ -68,6 +68,8 @@ class Library:
 
         self._era_files = ERA_FILES if era_files is None else era_files
         self.playlists_file = REGISTRY_FILE if playlists_file is None else playlists_file
+        self.checks_file = self.playlists_file.with_name("playlist-checks.json")
+        self.own_playlists: tuple[float, set[str]] = (0.0, set())  # known until when (time.monotonic), and their IDs
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
         self._results: dict[Hashable, Any] = {}
         self._locks: defaultdict[Path, Lock] = defaultdict(Lock)
