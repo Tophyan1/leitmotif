@@ -1,7 +1,7 @@
 // The page of a song or an artist: the whole history with it, and the chosen period in it.
 import { AsTable, clock, Columns } from "./charts.js";
 import { useTone } from "./colour.js";
-import { count, day, hours, html, Link, month, number, percent } from "./lib.js";
+import { count, day, hours, html, Link, long, month, number, percent } from "./lib.js";
 import { Facts } from "./overview.js";
 import { DAY, monthEnd, Picker, placeAmong, span, time } from "./periods.js";
 import { ArtistLink, Picture, SongWall, trackId } from "./songs.js";
@@ -83,10 +83,16 @@ function Body({ page, choices, go, what, children }) {
     ${hoursOfDay.length > 0 && html`<section class="two"><${Columns} title="Through the day" items=${hoursOfDay} unit="Plays" /></section>`}`;
 }
 
+/** When a song reached 10, 50, 100 ... plays; nothing below 10. */
+const Milestones = ({ found }) => found.length > 0 && html`<section><h2>Milestones</h2>
+  <ol class="milestones">${found.map(({ plays, date, days }) => html`<li key=${plays}><b>${number(plays)} plays</b>
+    <${Link} to="/" period=${`${date}..${date}`}>${day(date)}<//>
+    <span>${days ? `${long(days)} after the first play` : "within a day of the first play"}</span></li>`)}</ol></section>`;
+
 export const SongPage = ({ page, choices, go }) => ({
   head: html`<${Head} what="Song" name=${page.song.name} by=${page.song.artist} picture=${page.song.cover} profile=${page.profile}
     spotify=${`https://open.spotify.com/track/${encodeURIComponent(trackId(page.song.uri))}`} more=${[["skipped before half of it", percent(page.skip_share)]]} />`,
-  body: html`<${Body} page=${page} choices=${choices} go=${go} what="song" />`,
+  body: html`<${Body} page=${page} choices=${choices} go=${go} what="song"><${Milestones} found=${page.milestones} /><//>`,
 });
 
 export const ArtistPage = ({ page, choices, go }) => ({

@@ -4,6 +4,8 @@ export { h, html, render, useEffect, useLayoutEffect, useMemo, useRef, useState 
 
 export const number = (n) => Math.round(n).toLocaleString("en");
 export const count = (n, unit) => `${number(n)} ${unit}${Math.round(n) === 1 ? "" : "s"}`;
+/** Many days, in years from two years. */
+export const long = (days) => (days < 730 ? count(days, "day") : `${(days / 365.25).toFixed(1)} years`);
 export const percent = (share) => `${Math.round(share * 100)}%`;
 export const hours = (h) => (h < 10 ? `${h.toLocaleString("en", { maximumFractionDigits: 1 })} ${h === 1 ? "hour" : "hours"}` : count(h, "hour"));
 export const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);

@@ -66,7 +66,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `lookup.py`: `artist_profiles` / `song_profiles(history, eras, weights)`: one row per artist or song with ≥ 5 plays (of
   ≥ 30 s; only `skip_share` and the best 90 days count shorter ones): rank, first and last play, hours per year, plays by
   local hour, share per era. `find(profiles, text)` ignores case and accents; the website's `lib.js` has its own copy of that
-  rule (`plain`). `song_table` / `artist_table(plays)` list everything in some plays.
+  rule (`plain`). `song_table` / `artist_table(plays)` list everything in some plays;
+  `milestones(plays)`: when a song reached 10, 50, 100, 200 … plays.
 - `pictures.py`: `saved_picture(url, file, size)`: a cover or profile picture as a small WebP in `data/cache/`, downloaded
   once, None if that fails; `picture_address` picks one of Spotify's sizes; `artist_uris(history)`: artist name → URI.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting

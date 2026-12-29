@@ -221,10 +221,17 @@ class Profile(BaseModel):
     inside: Inside | None  # null for all time, or if not played in the period
 
 
+class Milestone(BaseModel):
+    plays: int
+    date: str
+    days: int  # since the first play
+
+
 class SongPage(BaseModel):
     period: PeriodInfo
     song: SongRow
     skip_share: float  # of all plays, short ones included
+    milestones: list[Milestone]
     profile: Profile
 
 

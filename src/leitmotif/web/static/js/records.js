@@ -1,10 +1,9 @@
 // Your personal bests in the chosen period.
 import { useTone } from "./colour.js";
-import { count, day, duration, html, Link, month } from "./lib.js";
+import { count, day, duration, html, Link, long, month } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
-const long = (days) => (days < 730 ? count(days, "day") : `${(days / 365.25).toFixed(1)} years`);
 const mostly = ({ song }) => html`Most played: <${SongLink} uri=${song.uri}>${song.name}<//> by <${ArtistLink} name=${song.artist} />`;
 const about = ({ song }) => html`<${SongLink} uri=${song.uri}>${song.name}<//> by <${ArtistLink} name=${song.artist} />`;
 const artist = (record) => record.artist && html`<${ArtistLink} name=${record.artist} />`;

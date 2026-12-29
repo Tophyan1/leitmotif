@@ -6,7 +6,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.export import ARTIST, counted
-from leitmotif.lookup import artist_profiles, artist_table, find, song_profiles, song_table
+from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles, song_table
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.web.library import ERA_LABELS, Library
@@ -18,6 +18,7 @@ from leitmotif.web.models import (
     EraShares,
     Found,
     Inside,
+    Milestone,
     Profile,
     SongPage,
     SongRow,
@@ -78,10 +79,13 @@ def song_page(library: Library, text: str, track: str) -> SongPage:
     period = calendar.period(text)
     uri = library.song_of(f"spotify:track:{track}")
     _, row = _row(_table(library, calendar.period("all"), "song"), "spotify_track_uri", uri)
+    plays = library.merged_by_start
+    plays = plays[plays["spotify_track_uri"] == uri]
     return SongPage(
         period=period_info(calendar, period),
         song=_songs(library, row)[0],
         skip_share=round(float(profiles(library, calendar)["song"]["skip_share"][uri]), 4),
+        milestones=[Milestone(plays=n, date=f"{at:%Y-%m-%d}", days=days) for n, at, days in milestones(plays)],
         profile=_profile(library, calendar, period, "song", uri),
     )
 

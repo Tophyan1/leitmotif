@@ -275,6 +275,22 @@ def test_back_returns_to_the_same_place(page, address):
     page.wait_for_function("y => Math.abs(scrollY - y) < 2", arg=before)
 
 
+def test_the_milestones_of_a_song(page, address):
+    page.goto(f"{address}/song?id=x")
+    cards = page.locator(".milestones li")
+    expect(cards.locator("b")).to_have_text(["10 plays", "50 plays", "100 plays"])
+    expect(cards.first).to_contain_text("within a day of the first play")
+    page.goto(f"{address}/song?id=s1")
+    expect(cards).to_contain_text(re.compile(r"10 plays.*93 days after the first play", re.DOTALL))
+    cards.get_by_role("link").click()
+    expect(page.locator("h1")).to_have_text("4 Apr 2023")
+    page.goto(f"{address}/song?id=binge")
+    expect(page.get_by_role("heading", name="Milestones")).to_have_count(1)
+    page.goto(f"{address}/artist?id=Binge")
+    expect(page.locator("h1")).to_have_text("Binge")
+    expect(page.get_by_role("heading", name="Milestones")).to_have_count(0)
+
+
 def test_a_song_and_its_artist(page, address):
     page.goto(f"{address}/song?id=s1&period=2023")
     expect(page.locator(".inside")).to_contain_text("2023:")
