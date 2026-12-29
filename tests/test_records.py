@@ -69,5 +69,29 @@ def test_new_songs_count_after_a_year(tmp_path):
     assert "new_songs" not in found(tmp_path, items, "2023-01-01", "2024-01-01")
 
 
+def test_the_first_and_quickest_song_to_100_plays(tmp_path):
+    def hourly(track, start, count):
+        times = [dt.datetime.fromisoformat(start) + dt.timedelta(hours=n) for n in range(count)]
+        return [play(f"{time:%Y-%m-%dT%H:%M:%S}Z", track) for time in times]
+
+    known = hourly("known", "2022-01-01T00:10", 100)  # quicker than all, but maybe known before the history starts
+    slow = hourly("slow", "2023-06-01T00:10", 99) + hourly("slow", "2024-02-01T00:10", 3)
+    quick = hourly("quick", "2024-03-01T00:20", 100) + hourly("almost", "2024-03-01T00:30", 99)
+    items = known + slow + quick
+
+    best = found(tmp_path, items)
+    first, quickest = best["first_100"], best["quickest_100"]
+    assert (first.uri, first.first, first.last) == ("spotify:track:slow", dt.date(2023, 6, 1), dt.date(2024, 2, 1))
+    assert first.value == 245  # its plays from before the period count
+    assert (quickest.uri, quickest.first, quickest.value) == ("spotify:track:quick", dt.date(2024, 3, 1), 4)
+    assert quickest.last == dt.date(2024, 3, 5)
+
+    ever = found(tmp_path, items, "2022-01-01")
+    assert (ever["first_100"].uri, ever["quickest_100"].uri) == ("spotify:track:known", "spotify:track:quick")
+    alone = found(tmp_path, items, "2024-03-01")
+    assert alone["first_100"].uri == "spotify:track:quick" and "quickest_100" not in alone
+    assert "first_100" not in found(tmp_path, items, "2023-01-01", "2024-01-01")
+
+
 def test_no_records_without_music(tmp_path):
     assert found(tmp_path, plays("a", 1, 3), "2025-01-01", "2026-01-01") == {}

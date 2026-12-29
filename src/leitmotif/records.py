@@ -1,4 +1,4 @@
-"""Personal bests in some period: the most music, repeats and exploring in a day, streaks, breaks and comebacks.
+"""Personal bests in some period: the most music, repeats and exploring in a day, 100 plays, streaks and breaks.
 
 Made from `discovery.song_plays`, so only plays of at least 30 seconds count, and songs, not tracks. Days are in UTC, by
 when a play started; weeks start on Monday. Of equal records, the first one counts.
@@ -17,20 +17,22 @@ from leitmotif.patterns import to_periods
 RecordKind = Literal[
     "day", "week", "month", "session",
     "song_day", "in_a_row", "artist_day",
+    "first_100", "quickest_100",
     "streak", "break", "comeback",
     "songs", "artists", "new_songs",
 ]  # fmt: skip
 BREAK_FROM = 2  # days without music
 COMEBACK_FROM = 30  # days
+MANY = 100  # plays of a song
 DAY = pd.Timedelta(days=1)
 MS_PER_MINUTE = 60_000
 
 
 @dataclass(frozen=True)
 class Record:
-    """`value` is in minutes (`day`, `week`, `month`, `session`, `artist_day`), days (`streak`, `break`, `comeback`),
-    or a number of plays, songs or artists. It lasted from `first` to `last`; a comeback from the play before to the
-    return.
+    """`value` is in minutes (`day`, `week`, `month`, `session`, `artist_day`), days (`streak`, `break`, `comeback`,
+    `first_100`, `quickest_100`), or a number of plays, songs or artists. It lasted from `first` to `last`; a
+    comeback from the play before to the return, 100 plays from the song's discovery to its 100th play.
     """
 
     kind: RecordKind
@@ -48,12 +50,14 @@ def records(
     """The records between `start` and `end` (excluded), from all `song_plays` and `sessions` of the history.
 
     Kinds that make no sense there are left out: a busiest month needs more than one month with music. Breaks before
-    `regular` listening began don't count, nor do new songs in its first 12 months.
+    `regular` listening began don't count, nor do new songs in its first 12 months. A song's 100 plays are counted
+    from its first one ever, and belong to where the 100th was.
     """
     plays = plays.sort_values("started", kind="stable")
     plays = plays.assign(day=plays["started"].dt.normalize())
     song = plays["spotify_track_uri"].astype("object")
     before = plays["started"].groupby(song).shift()
+    number = plays.groupby(song).cumcount() + 1
     chosen = plays[(plays["started"] >= pd.Timestamp(start)) & (plays["started"] < pd.Timestamp(end))]
     if chosen.empty:
         return []
@@ -86,6 +90,8 @@ def records(
         day, name = _first_most(time)
         found.append(Record("artist_day", float(time.max()) / MS_PER_MINUTE, day.date(), day.date(), artist=name))
 
+    found += _hundreds(chosen[number[chosen.index] == MANY], warmed_up(plays))
+
     days = pd.Series(chosen["day"].unique())
     streaks = days.groupby((days.diff() != DAY).cumsum()).agg(["size", "min", "max"])
     if streaks["size"].max() > 1:
@@ -104,6 +110,26 @@ def records(
     found.append(_most(artist.groupby(chosen["day"]).nunique(), "artists", chosen, song))
     found.append(_most(new.groupby("day").size(), "new_songs", new, song[new.index]))
     return [record for record in found if record]
+
+
+def _hundreds(reached: pd.DataFrame, warm: pd.Timestamp) -> list[Record]:
+    """The first and the quickest song to 100 plays, from the 100th plays in time order.
+
+    There is no quickest of only one. Songs that were there before `warm` can't be it: you may have known them already.
+    """
+
+    def record(kind: RecordKind, at: Any) -> Record:
+        first, last = reached["discovered"][at].date(), reached["started"][at].date()
+        return Record(kind, int(took[at].days), first, last, uri=str(reached["spotify_track_uri"][at]))
+
+    if reached.empty:
+        return []
+    took = reached["started"] - reached["discovered"]
+    found = [record("first_100", reached.index[0])]
+    known = took[reached["discovered"] >= warm]
+    if len(reached) > 1 and len(known):
+        found.append(record("quickest_100", known.idxmin()))
+    return found
 
 
 def _busiest(

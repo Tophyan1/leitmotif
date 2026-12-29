@@ -22,6 +22,10 @@ const GROUPS = [
     in_a_row: { title: "Most plays of a song in a row", value: (n) => count(n, "play"), who: about },
     artist_day: { title: "Most time with an artist in a day", value: duration, who: artist },
   }],
+  ["100 plays", {
+    first_100: { title: "First song to reach 100 plays", value: (n, record) => day(record.last), who: about },
+    quickest_100: { title: "Quickest to 100 plays", value: (n) => (n ? long(n) : "Under a day"), who: about },
+  }],
   ["Streaks, breaks and comebacks", {
     streak: { title: "Most days in a row with music", value: long },
     break: { title: "Longest break without music", value: long },
@@ -33,11 +37,16 @@ const GROUPS = [
     new_songs: { title: "Most songs discovered in a day", value: (n) => count(n, "song"), who: (record) => html`Such as ${about(record)}` },
   }],
 ];
-const when = (record) => (record.kind === "comeback" ? `Back on ${day(record.last)}, last played on ${day(record.first)}` : record.period.length === 7 ? month(record.first) : span(record));
+const WHEN = {
+  comeback: ({ first, last }) => `Back on ${day(last)}, last played on ${day(first)}`,
+  first_100: ({ first, value }) => (value ? `${long(value)} after its first play, on ${day(first)}` : "On the day of its first play"),
+  quickest_100: ({ first, last }) => `First played on ${day(first)}, 100th play on ${day(last)}`,
+};
+const when = (record) => (WHEN[record.kind] ? WHEN[record.kind](record) : record.period.length === 7 ? month(record.first) : span(record));
 
 const Card = ({ record, title, value, who }) => html`<li>
   <${Link} to="/" period=${record.period} aria-hidden="true" tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>` : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>
-  <b>${value(record.value)}</b><p>${typeof title === "function" ? title(record.value) : title}</p>
+  <b>${value(record.value, record)}</b><p>${typeof title === "function" ? title(record.value) : title}</p>
   <p>${who && html`${who(record)}<br />`}<${Link} to="/" period=${record.period}>${when(record)}<//>${record.equalled > 0 && `, and ${record.equalled === 1 ? "once" : `${record.equalled} times`} since`}</p></li>`;
 
 export function RecordsPage({ page, choices, go }) {

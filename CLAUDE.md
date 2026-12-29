@@ -82,7 +82,7 @@ The owner is the main user; friends may later clone it and run it with their own
   (`artist_genres`, from the metadata cache); a play counts for each of them, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
-- `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, streaks, breaks,
+- `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, 100 plays, streaks, breaks,
   comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`.
 - `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
 - `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
