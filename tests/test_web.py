@@ -305,6 +305,60 @@ def test_sessions(tmp_path):
     assert get(client, "habits", period="2024-01-02..2024-01-04")["sessions"]["count"] == 0  # it began the day before
 
 
+def test_taste(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    released = {"a": "1985", "b": "2023-12-01", "c": None}
+    tracks = {
+        f"spotify:track:{track}": {
+            "duration_ms": 200_000,
+            "album": {"release_date": date},
+            "artists": [{"uri": f"spotify:artist:{track}", "name": track.upper()}],
+        }
+        for track, date in released.items()
+    }
+    artists = {"spotify:artist:a": {"name": "A", "genres": ["rock", "metal"]}, "spotify:artist:b": {"genres": ["pop"]}}
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (cache / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
+    records = [r for month in range(1, 13) for r in plays("a", month, 28, "A", year=2022)]
+    records += plays("a", 1, 28, "A") + plays("b", 1, 14, "B") + plays("c", 1, 14, "C") + plays("a", 9, 28, "A")
+    client = site(history_from(tmp_path, records))
+
+    page = get(client, "taste", period="2024-01")
+    genres = page["genres"]
+    assert genres["known"] == 0.75  # nothing is known about C
+    assert [(g["name"], g["hours"], g["artist_count"]) for g in genres["top"]] == [
+        ("metal", 1.56, 1),
+        ("rock", 1.56, 1),
+        ("pop", 0.78, 1),
+    ]
+    assert genres["top"][2]["artists"][0]["name"] == "B"
+    assert (genres["years"]["years"], genres["years"]["names"]) == ([2022, 2024], ["metal", "rock", "pop"])
+    assert genres["years"]["shares"] == [[1, 0.8], [1, 0.8], [0, 0.2]]
+    assert page["variety"]["artists"] is None  # too few plays
+    assert [(y["year"], y["favourite"]["name"]) for y in page["variety"]["years"]] == [(2022, "A"), (2024, "A")]
+    new = page["new"]
+    assert (new["since"], new["new"], new["discovered"], new["kept"]) == ("2023-01-01", 0.5, 2, 0)
+    assert [(song["uri"][-1], song["plays"]) for song in new["songs"]] == [("b", 14), ("c", 14)]
+    assert new["parts"][0]["new"] == 0.5 and new["parts"][0]["period"] == "2024-01-01..2024-03-31"
+    assert page["ages"]["now"] == [0.3333, 0, 0.6667] and page["dated"] == 0.75
+    assert [(d["name"], d["plays"]) for d in page["decades"]] == [("1980s", 28), ("2020s", 14)]
+
+    first_year = get(client, "taste", period="2022")["new"]  # every song looks new then
+    assert first_year["new"] is None and first_year["discovered"] == 0
+    everything = get(client, "taste")["new"]
+    assert everything["new"] == 0.3333 and everything["discovered"] == 2
+
+
+def test_taste_without_music_or_details(client):
+    page = get(client, "taste", period="2022")
+    assert page["genres"]["known"] is page["ages"]["now"] is page["dated"] is page["cover"] is None
+    assert page["genres"]["top"] == page["decades"] == []
+    page = get(client, "taste", period="2024")
+    assert page["genres"]["known"] == page["dated"] == 0 and page["ages"]["now"] is None
+    assert page["genres"]["years"] == {"years": [], "names": [], "shares": []}
+
+
 def test_other_websites_cannot_read_it(client):
     assert client.get("/api/history", headers={"Host": "evil.example"}).status_code == 400
     assert client.get("/api/history", headers={"Host": "localhost:8750"}).status_code == 200

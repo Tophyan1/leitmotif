@@ -76,6 +76,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
   `metadata.cached_recordings`; fetches nothing.
+- `genres.py`: `top_genres`, `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artist
+  (`artist_genres`, from the metadata cache); a play counts for each of them, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
 - `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`); IDs `all`, `2025`,
@@ -103,7 +105,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
 - `models.py`: what pages receive (pydantic); `overview.py`, `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
-  (from `patterns.py`, `skips.py`, `sessions.py`) build it. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
+  (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
+  `trends.py` has the shares per quarter that the last two use. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
   `periods.js` (strip and menu), `songs.js` (covers and lists), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
