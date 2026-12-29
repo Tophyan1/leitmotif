@@ -38,7 +38,7 @@ export function Week({ title, week }) {
   </figure>`;
 }
 
-function AsTable({ head, rows }) {
+export function AsTable({ head, rows }) {
   return html`<details class="as-table">
     <summary>Show as a table</summary>
     <div class="scroll"><table>

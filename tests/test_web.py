@@ -186,6 +186,82 @@ def test_a_mosaic_shows_each_song_once():
     assert _covers(songs, 9) == ["/1", "/3"]
 
 
+def get(client, page, **asked):
+    response = client.get(f"/api/{page}", params=asked)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_lists_have_everything_of_the_period(client):
+    songs = get(client, "songs", period="2024")
+    assert [(row["name"], row["artist"], row["plays"]) for row in songs["rows"]] == [("Song b", "B", 84)]
+    assert (songs["rows"][0]["first"], songs["rows"][0]["last"]) == ("2024-01-01", "2024-02-28")
+    assert len(get(client, "songs")["rows"]) == 3
+    artists = get(client, "artists")["rows"]
+    assert [(row["name"], row["songs"], row["plays"]) for row in artists][:2] == [("A", 1, 84), ("B", 1, 84)]
+    assert get(client, "songs", period="2022")["rows"] == get(client, "artists", period="2022")["rows"] == []
+
+
+def test_the_songs_of_an_artist(client):
+    found = get(client, "songs", id="B")
+    assert found["artist"] == "B" and [row["name"] for row in found["rows"]] == ["Song b"]
+    assert get(client, "songs", id="B", period="2023")["rows"] == []
+    assert client.get("/api/songs", params={"id": "Nobody"}).status_code == 404
+
+
+def test_a_song(client):
+    page = get(client, "song", id="b", period="era:detected:2024-01-01")
+    profile = page["profile"]
+    assert page["song"]["name"] == "Song b" and page["skip_share"] == 0
+    assert (profile["rank"], profile["count"], profile["plays"]) == (2, 3, 84)
+    assert (profile["first"], profile["last"]) == ("2024-01-01", "2024-02-28") and profile["best_plays"] == 84
+    assert profile["months"][0]["start"] == "2023-01-01" and sum(month["plays"] for month in profile["months"]) == 84
+    assert profile["inside"]["plays"] == 48 and profile["inside"]["rank"] == 1
+    assert sum(profile["clock"]) == 84
+    assert [(era["label"], era["share"]) for era in profile["era_sets"][0]["eras"]] == [("One", 0), ("Two", 1)]
+    assert get(client, "song", id="b", period="2023")["profile"]["inside"] is None
+    assert get(client, "song", id="b")["profile"]["inside"] is None
+    assert client.get("/api/song", params={"id": "nothing"}).status_code == 404
+
+
+def test_an_artist(client):
+    page = get(client, "artist", id="A", period="2023")
+    assert (page["artist"]["name"], page["song_count"], page["songs"][0]["name"]) == ("A", 1, "Song a")
+    assert page["profile"]["inside"]["plays"] == page["profile"]["plays"] == 84
+    assert client.get("/api/artist", params={"id": "Nobody"}).status_code == 404
+
+
+def test_shares_belong_to_the_right_era_of_the_right_set(tmp_path, history):
+    detected, life = tmp_path / "detected.toml", tmp_path / "life.toml"
+    eras.save_eras([era("Same", "2023-01-01", "2023-03-01"), era("Later", "2024-01-01", "2024-02-01")], detected)
+    eras.save_eras([era("Early", "2020-01-01", "2021-01-01"), era("Same", "2023-01-01", "2025-01-01")], life)
+    page = get(site(history, {"detected": detected, "life": life}), "song", id="a")
+    shares = [[(e["label"], e["share"]) for e in found["eras"]] for found in page["profile"]["era_sets"]]
+    assert shares == [[("Same", 1), ("Later", 0)], [("Early", 0), ("Same", 0.5)]]
+
+
+def test_any_release_leads_to_its_song_and_artist(tmp_path):
+    """The same recording, known by its ISRC, was released by two artists; the less played one has nothing left."""
+    single = [record | {"master_metadata_track_name": "Song"} for record in plays("single", 1, 20, "Other")]
+    album = [record | {"master_metadata_track_name": "Song"} for record in plays("album", 2, 25, "Main")]
+    known = {"duration_ms": 200_000, "external_ids": {"isrc": "X"}, "artists": []}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    tracks = {f"spotify:track:{name}": known for name in ("single", "album")}
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    client = site(history_from(tmp_path, single + album))
+    assert get(client, "song", id="single")["song"]["uri"] == "spotify:track:album"
+    assert get(client, "artist", id="Other")["artist"]["name"] == "Main"
+    assert get(client, "artist", id="Main")["profile"]["plays"] == 45
+
+
+def test_search(client):
+    found = get(client, "search", text=" SÓNG b")
+    assert [song["name"] for song in found["songs"]] == ["Song b"] and found["artist_count"] == 0
+    assert get(client, "search", text="song")["song_count"] == 3
+    assert get(client, "search", text="  ")["songs"] == []
+
+
 def test_other_websites_cannot_read_it(client):
     assert client.get("/api/history", headers={"Host": "evil.example"}).status_code == 400
     assert client.get("/api/history", headers={"Host": "localhost:8750"}).status_code == 200

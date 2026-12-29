@@ -1,11 +1,9 @@
 // Obsessions over time: when each song had its best days, and how intense they were.
 import { useTone } from "./colour.js";
 import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
-import { Picker } from "./periods.js";
-import { InSpotify, Picture } from "./songs.js";
+import { DAY, Picker, time } from "./periods.js";
+import { Picture, SongLink } from "./songs.js";
 
-const DAY = 86400000;
-const time = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const KINDS = {
   week: { label: "Best week", days: "7 days", show: "Show this week", then: "that week", lowest: 7 },
@@ -16,7 +14,7 @@ const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bott
 
 const pen = document.createElement("canvas").getContext("2d");
 function textWidth(text) {
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`; // as .name in style.css
+  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`; // as .song-name in style.css
   return pen.measureText(text).width;
 }
 
@@ -109,14 +107,14 @@ function Chart({ page, choices, found, kind, go }) {
         ${[...covers].reverse().map(({ one, at, label }) => html`
           <button type="button" class="cover" key=${one.uri} aria-label=${tip(one)} data-tip=${tip(one)} aria-expanded=${open === one} onClick=${show(one)}
             style=${{ left: `${at.x - size / 2}px`, top: `${at.y - size / 2}px`, width: `${size}px` }}><${Picture} big src=${one.cover} /></button>
-          ${label && html`<span class="name" aria-hidden="true" style=${{ left: `${label.left}px`, top: `${at.y - 10}px`, width: `${label.wide}px` }}>${one.name}</span>`}`)}
+          ${label && html`<span class="song-name" aria-hidden="true" style=${{ left: `${label.left}px`, top: `${at.y - 10}px`, width: `${label.wide}px` }}>${one.name}</span>`}`)}
         ${dots.map(({ one, at }) => html`<button type="button" class="dot" key=${one.uri} aria-label=${tip(one)} data-tip=${tip(one)} aria-expanded=${open === one} onClick=${show(one)}
           style=${{ left: `${at.x}px`, top: `${at.y}px` }}></button>`)}
         ${open && html`<${Card} one=${open} kind=${kind} close=${close} go=${go} left=${Math.max(0, Math.min(x(time(open.first)) + size / 2 + 8, width - 330))} top=${Math.max(TOP, Math.min(y(open.burst) - 40, height - 240))} />`}`}
     </div>
     <details class="as-table"><summary>Show as a table</summary><div class="scroll"><table>
       <thead><tr><th scope="col">Song</th><th scope="col">Artist</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Plays</th><th scope="col">Weighted</th><th scope="col">Share</th></tr></thead>
-      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row">${one.name}</th><td>${one.artist}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td><td>${percent(one.share)}</td></tr>`)}</tbody>
+      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row"><${SongLink} uri=${one.uri}>${one.name}<//></th><td>${one.artist}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td><td>${percent(one.share)}</td></tr>`)}</tbody>
     </table></div></details>
   </div>`;
 }
@@ -136,7 +134,7 @@ function Card({ one, kind, close, go, left, top }) {
       <p>${day(one.first)} – ${day(one.last)}</p>
       <p>${count(one.plays, "play")}, ${percent(one.share)} of your listening in ${KINDS[kind].then}</p>
     </div>
-    <p class="actions"><${Link} to="/" period=${`${one.first}..${one.last}`} go=${go}>${KINDS[kind].show}<//><${InSpotify} uri=${one.uri}>Open in Spotify<//></p>
+    <p class="actions"><${Link} to="/" period=${`${one.first}..${one.last}`}>${KINDS[kind].show}<//><${SongLink} uri=${one.uri}>About this song<//></p>
   </div>`;
 }
 

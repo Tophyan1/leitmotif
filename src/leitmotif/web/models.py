@@ -134,6 +134,91 @@ class Timeline(BaseModel):
     quarter: list[Obsession]  # its best 90 days, versions counted together
 
 
+class SongRow(Song):
+    hours: float
+    first: str  # play in the period, as `last`
+    last: str
+
+
+class ArtistRow(Artist):
+    plays: int
+    songs: int
+    first: str
+    last: str
+
+
+class Songs(BaseModel):
+    period: PeriodInfo
+    artist: str | None  # if the list is only of their songs
+    rows: list[SongRow]  # most played first
+
+
+class Artists(BaseModel):
+    period: PeriodInfo
+    rows: list[ArtistRow]  # most time first
+
+
+class Found(BaseModel):
+    """Search results: the best matches, and how many there are."""
+
+    artists: list[ArtistRow]
+    songs: list[SongRow]
+    artist_count: int
+    song_count: int
+
+
+class EraShare(BaseModel):
+    id: str
+    label: str
+    share: float  # of the listening time in that era
+
+
+class EraShares(BaseModel):
+    label: str
+    eras: list[EraShare]
+
+
+class Inside(BaseModel):
+    """A song or artist in the chosen period."""
+
+    plays: int
+    hours: float
+    rank: int
+
+
+class Profile(BaseModel):
+    """The whole history with a song or an artist."""
+
+    rank: int  # songs by plays, artists by time
+    count: int  # of all songs or artists
+    plays: int
+    hours: float
+    first: str
+    last: str
+    best_first: str  # the best 90 days
+    best_last: str
+    best_plays: int
+    months: list[Bar]
+    clock: list[int]  # plays per hour of the day in local time; empty if no country is known
+    era_sets: list[EraShares]
+    inside: Inside | None  # null for all time, or if not played in the period
+
+
+class SongPage(BaseModel):
+    period: PeriodInfo
+    song: SongRow
+    skip_share: float  # of all plays, short ones included
+    profile: Profile
+
+
+class ArtistPage(BaseModel):
+    period: PeriodInfo
+    artist: Artist
+    songs: list[SongRow]  # the most played ones
+    song_count: int
+    profile: Profile
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 
