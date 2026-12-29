@@ -1,0 +1,442 @@
+"""What the pages receive. Dates are ISO strings (UTC days), and a period's last day is included."""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+from leitmotif.periods import PeriodKind
+from leitmotif.records import RecordKind
+
+
+class PeriodInfo(BaseModel):
+    id: str
+    label: str
+    kind: PeriodKind
+    first: str
+    last: str
+    description: str
+    previous: str | None  # IDs of the periods before and after
+    next: str | None
+
+
+class EraInfo(BaseModel):
+    id: str
+    label: str
+    first: str
+    last: str
+
+
+class Between(BaseModel):
+    id: str
+    first: str
+    last: str
+
+
+class EraSet(BaseModel):
+    label: str
+    eras: list[EraInfo]
+    between: list[Between]  # the periods with music that are in no era
+
+
+class Bar(BaseModel):
+    start: str
+    hours: float
+    plays: int
+    period: str | None  # the ID of the bar's own period; days have none
+
+
+class History(BaseModel):
+    """What there is to choose from."""
+
+    first: str
+    last: str
+    months: list[Bar]  # from the start of regular listening
+    era_sets: list[EraSet]
+
+
+class Numbers(BaseModel):
+    hours: float
+    plays: int
+    songs: int
+    artists: int
+    days: int
+    minutes_per_day: int  # on days with music
+    busiest_day: str
+    busiest_minutes: int
+    streak_days: int
+    streak_start: str
+
+
+class Comparison(BaseModel):
+    label: str
+    change: float  # of the hours: 0.5 is 50 % more
+    per_day: bool  # for eras, which differ in length
+
+
+class Song(BaseModel):
+    name: str
+    artist: str
+    uri: str
+    plays: int
+    cover: str | None
+
+
+class Artist(BaseModel):
+    name: str
+    hours: float
+    picture: str | None
+
+
+class Obsession(BaseModel):
+    """A song's best days: as many as the kind of obsession has, from `first` to `last`."""
+
+    name: str
+    artist: str
+    uri: str
+    cover: str | None
+    first: str
+    last: str
+    burst: float  # weighted plays
+    plays: int
+    share: float  # of all weighted listening in those days
+
+
+class EraStory(BaseModel):
+    """What an era's page has besides the statistics of any period."""
+
+    set_label: str
+    number: int  # its place among the `count` eras of the set
+    count: int
+    story: str  # its description, or a sentence from the data
+    covers: list[str]
+    defining: list[Song]
+    obsessions: list[Obsession]
+
+
+class EraCard(BaseModel):
+    id: str
+    label: str
+    first: str
+    last: str  # at most the last day of the history
+    hours: float
+    covers: list[str]
+
+
+class EraCards(BaseModel):
+    label: str
+    eras: list[EraCard]
+
+
+class Eras(BaseModel):
+    period: PeriodInfo
+    sets: list[EraCards]
+
+
+class Timeline(BaseModel):
+    """`first` and `last` are the days the chart runs from and to."""
+
+    period: PeriodInfo
+    first: str
+    last: str
+    week: list[Obsession]  # each song's best 7 days
+    quarter: list[Obsession]  # its best 90 days, versions counted together
+
+
+class SongRow(Song):
+    hours: float
+    first: str  # play in the period, as `last`
+    last: str
+
+
+class ArtistRow(Artist):
+    plays: int
+    songs: int
+    first: str
+    last: str
+
+
+class Songs(BaseModel):
+    period: PeriodInfo
+    artist: str | None  # if the list is only of their songs
+    rows: list[SongRow]  # most played first
+
+
+class Artists(BaseModel):
+    period: PeriodInfo
+    rows: list[ArtistRow]  # most time first
+
+
+class Found(BaseModel):
+    """Search results: the best matches, and how many there are."""
+
+    artists: list[ArtistRow]
+    songs: list[SongRow]
+    artist_count: int
+    song_count: int
+
+
+class EraShare(BaseModel):
+    id: str
+    label: str
+    share: float  # of the listening time in that era
+
+
+class EraShares(BaseModel):
+    label: str
+    eras: list[EraShare]
+
+
+class Inside(BaseModel):
+    """A song or artist in the chosen period."""
+
+    plays: int
+    hours: float
+    rank: int
+
+
+class Profile(BaseModel):
+    """The whole history with a song or an artist."""
+
+    rank: int  # songs by plays, artists by time
+    count: int  # of all songs or artists
+    plays: int
+    hours: float
+    first: str
+    last: str
+    best_first: str  # the best 90 days
+    best_last: str
+    best_plays: int
+    months: list[Bar]
+    clock: list[int]  # plays per hour of the day in local time; empty if no country is known
+    era_sets: list[EraShares]
+    inside: Inside | None  # null for all time, or if not played in the period
+
+
+class SongPage(BaseModel):
+    period: PeriodInfo
+    song: SongRow
+    skip_share: float  # of all plays, short ones included
+    profile: Profile
+
+
+class ArtistPage(BaseModel):
+    period: PeriodInfo
+    artist: Artist
+    songs: list[SongRow]  # the most played ones
+    song_count: int
+    profile: Profile
+
+
+class Part(BaseModel):
+    """What one column of a trend shows; null if there were too few plays."""
+
+    start: str
+    period: str  # the ID of the period
+    values: list[float | None] | None
+    counts: list[int] | None = None  # only for skips: the plays each value is about, also of a missing one
+
+
+class Trend(BaseModel):
+    """Shares, over the chosen period and per quarter of the whole history. `values` and `now` go with `names`."""
+
+    names: list[str]
+    now: list[float | None] | None  # null without plays
+    parts: list[Part]
+
+
+class YearHours(BaseModel):
+    year: int
+    plays: list[int]  # per hour of the day, local time
+
+
+class Session(BaseModel):
+    period: str  # the ID of the day, or days, it was on
+    start: str
+    minutes: int
+    plays: int
+    artist: str  # listened to longest
+    picture: str | None
+
+
+class SessionYear(BaseModel):
+    year: int
+    sessions: int
+    typical: int  # minutes: the median
+    long: int  # one in ten was longer
+
+
+class Sessions(BaseModel):
+    count: int
+    typical: int
+    long: int
+    longest: list[Session]
+    years: list[SessionYear]
+
+
+class Habits(BaseModel):
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    week: list[list[int]] | None  # null without plays or a known country
+    years: list[YearHours]
+    devices: Trend
+    starts: Trend
+    skips: Trend  # not parts of a whole: the share skipped of all plays, with shuffle on, and with shuffle off
+    sessions: Sessions
+
+
+class Genre(BaseModel):
+    name: str
+    hours: float
+    artists: list[Artist]  # the ones you listened to longest
+    artist_count: int
+
+
+class GenreYears(BaseModel):
+    """The share of each genre (rows) in each year (columns)."""
+
+    years: list[int]
+    names: list[str]
+    shares: list[list[float]]
+
+
+class Genres(BaseModel):
+    known: float | None  # the share of the listening time with artists whose genre is known; null without plays
+    top: list[Genre]
+    years: GenreYears
+
+
+class VarietyYear(BaseModel):
+    year: int
+    top_ten: float | None  # null, as `artists`, below 1,000 plays
+    artists: float | None
+    favourite: Artist
+    share: float  # of the year's listening time
+
+
+class Variety(BaseModel):
+    """`top_ten` is the share of plays of the ten most played artists, `artists` how many 1,000 random plays have."""
+
+    top_ten: float | None
+    artists: float | None
+    years: list[VarietyYear]
+
+
+class NewPart(BaseModel):
+    """A quarter. `new` is null if there were too few plays, `kept` also while it's too early to say."""
+
+    start: str
+    period: str
+    new: float | None
+    discovered: int
+    kept: float | None
+
+
+class NewSongs(BaseModel):
+    since: str  # from when they count: at first every song looks new
+    new: float | None  # null if nothing in the period counts
+    discovered: int
+    kept: float | None
+    songs: list[Song]  # discovered in the period, with their plays in it
+    parts: list[NewPart]
+
+
+class Decade(BaseModel):
+    name: str
+    plays: int
+    share: float
+
+
+class Taste(BaseModel):
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    genres: Genres
+    variety: Variety
+    new: NewSongs | None  # null without a year of regular listening
+    ages: Trend
+    decades: list[Decade]  # of the plays with a known release date
+    dated: float | None  # the share of plays that is; null without plays
+
+
+FigureUnit = Literal["hours", "minutes", "number", "share"]
+
+
+class Side(BaseModel):
+    """One of two compared periods, and the days that count: fewer than it has if the other one is unfinished."""
+
+    label: str
+    first: str
+    last: str
+
+
+class Figure(BaseModel):
+    """`one` is of the chosen period. `change` is a part of `other` (0.5 is 50 % more), or for shares the difference."""
+
+    name: str
+    unit: FigureUnit
+    one: float | None
+    other: float | None
+    change: float | None
+    total: bool = False  # of the whole period, also when the others are per 30 days
+
+
+class Mover(BaseModel):
+    """A song with its plays, or an artist with their hours."""
+
+    name: str
+    artist: str | None  # of a song, as `uri`
+    uri: str | None
+    picture: str | None
+    one: float
+    other: float
+
+
+class Movers(BaseModel):
+    more: list[Mover]  # in the chosen period than in the other
+    less: list[Mover]
+
+
+class Compare(BaseModel):
+    """Everything from `sides` on is empty without another period, or without music in one of them."""
+
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    other: PeriodInfo | None
+    sides: list[Side] | None  # the chosen one and the other
+    per_month: bool  # amounts are the average per 30 days, as the periods differ in length
+    figures: list[Figure]
+    artists: Movers | None
+    songs: Movers | None
+
+
+class RecordCard(BaseModel):
+    """`value` is as in `records.Record`."""
+
+    kind: RecordKind
+    value: int
+    first: str
+    last: str
+    period: str  # the ID of the days it happened
+    song: Song | None
+    artist: str | None
+    picture: str | None
+    equalled: int
+
+
+class Records(BaseModel):
+    period: PeriodInfo
+    cover: str | None
+    records: list[RecordCard]
+
+
+class Overview(BaseModel):
+    """`numbers` is null if there was no music in the period; the rest is empty then."""
+
+    period: PeriodInfo
+    numbers: Numbers | None
+    comparison: Comparison | None
+    unit: Literal["day", "month", "year"]
+    bars: list[Bar]
+    week: list[list[int]] | None  # plays per weekday, from Monday, and hour in local time
+    songs: list[Song]
+    artists: list[Artist]
+    era: EraStory | None = None  # only for eras

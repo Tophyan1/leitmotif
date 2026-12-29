@@ -43,17 +43,20 @@ Besides the eras found in your listening, you can write down your own: copy `era
 
 Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 
-## Music history page
+## Website
 
 ```sh
-uv run python -m leitmotif.history_page
+uv run python -m leitmotif.web
 ```
 
-writes `data/reports/music-history.html`: a timeline of your listening, eras and obsessions, and a chapter per era with
-its songs and artists. Search it for any artist or song you played at least 5 times to see your history with it: rank, first
-and last play, best 90 days, hours per year, time of day and share per detected era. Artists have their profile
-picture; the first time, building the page downloads those from Spotify. It uses `data/eras.toml` and, if present,
-`data/detected-eras.toml`. The page is one file that loads nothing from the internet, but it does contain your listening data, so share it only if you mean to.
+opens your music history in the browser: numbers, top songs and artists, and when you listened, for all time, a year, a
+month, an era or any dates. Eras have pages of their own, and the timeline shows the songs you couldn't stop playing.
+Every song and artist has a page, found through the lists or the search (press `/`), and Habits shows when, on what and
+how you listen. Taste is about genres, variety, songs new to you and the age of the music. Compare puts two periods
+beside each other, and Records has your personal bests. Choose a period on the strip at the top (drag over months for
+several) or in the menu. Stop it with Ctrl+C. It runs on your computer only and changes nothing. Add `--update` to first
+fetch the details of songs that are new since last time; covers and artist pictures are downloaded from Spotify when
+first shown. Faint gaps between the eras on the strip are periods that fit no era.
 
 ## A new export
 
@@ -86,7 +89,7 @@ One-off checks that aren't part of the package:
 - `eras`: eras as named periods, and the files they are saved in
 - `era_ranking`: the top songs of an era (ranked by `scoring` by default)
 - `songs`: which tracks are the same song (single, album, re-upload, radio edit, extended mix)
-- `pictures`: artists' profile pictures, downloaded once and kept small in `data/cache/`
+- `pictures`: covers and artists' profile pictures, downloaded once and kept small in `data/cache/`
 - `obsessions`: each song's most intense week, and the biggest ones per month or year
 - `lookup`: your history with one artist or song (`artist_profiles`, `song_profiles`, `find`)
 - `timeline`: a chart of the obsessions over your eras
@@ -94,13 +97,15 @@ One-off checks that aren't part of the package:
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `discovery`: how much of your listening is new to you, and how old the music was when you played it
 - `overview`: the basics per year or overall: hours, plays, busiest day, longest streak, top songs and artists
+- `periods`: periods to look at: all time, a year, a month, an era or any dates
 - `variety`: whether you play a few artists heavily or many lightly, and your favourite artist of each year
 - `sessions`: listening sessions, how long they usually are and the longest ones
 - `localtime`: when plays really started, in the time zone of the country you were in
 - `charts`: small SVG charts for the patterns
-- `history_page`: your music history as one local web page
 - `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
+
+`web/`: the website (`library`: the loaded history, `app`: the server, `static/`: the pages)
 
 `playlists/`: what goes in a playlist, and creating and updating it on Spotify
 
@@ -123,8 +128,9 @@ One-off checks that aren't part of the package:
 ## Development
 
 ```sh
+uv run playwright install chromium   # once, for the website's tests
 uv run pytest         # add --cov for coverage; CI needs at least 90 %
-uv run pytest -m "not slow"   # without running the notebooks
+uv run pytest -m "not slow"   # without the notebooks and the browser
 uv run mypy           # type checks
 uv run ruff check     # lint
 ```

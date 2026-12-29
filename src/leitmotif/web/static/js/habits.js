@@ -1,0 +1,51 @@
+// When, on what and how you listen: the chosen period in figures, beside the whole history.
+import { AsTable, Hours, Week } from "./charts.js";
+import { useTone } from "./colour.js";
+import { count, day, duration, html, Link, number } from "./lib.js";
+import { overlaps, Picker } from "./periods.js";
+import { ArtistLink, Picture } from "./songs.js";
+import { COLOURS, exact, Lines, Shares, Topic } from "./trends.js";
+
+function SessionLengths({ page, go }) {
+  const { years } = page.sessions;
+  const most = Math.max(...years.map((year) => year.long));
+  const chosen = (year) => overlaps(page.period, `${year.year}-01-01`, `${year.year}-12-31`);
+  const tip = (year) => `${year.year}: ${count(year.sessions, "session")}, typically ${duration(year.typical)}, one in ten over ${duration(year.long)}`;
+  return html`<div class="scaled"><span class="most" aria-hidden="true">${duration(most)}</span><div class="columns pairs" aria-hidden="true">${years.map((year) => html`
+      <button type="button" tabindex="-1" key=${year.year} class=${chosen(year) ? "column" : "column outside"} data-tip=${tip(year)} onClick=${() => go(String(year.year))}>
+        <span class="part tint-one" style=${{ height: `${(year.typical / most) * 100}%` }}></span><span class="part tint-two" style=${{ height: `${(year.long / most) * 100}%` }}></span></button>`)}</div></div>
+    <div class="ticks" aria-hidden="true">${years.map((year) => html`<span>${year.year}</span>`)}</div>
+    <${AsTable} head=${["", "Sessions", "Typical", "One in ten over"]} rows=${years.map((year) => [year.year, number(year.sessions), duration(year.typical), duration(year.long)])} />`;
+}
+
+const Longest = ({ sessions }) => html`<ol class="list longest">${sessions.map((session, i) => html`<li key=${session.start + i}>
+  <span class="rank">${i + 1}</span><span class="round"><${Picture} src=${session.picture} /></span>
+  <span class="what"><${Link} to="/" period=${session.period}><b>${duration(session.minutes)}</b>, ${day(session.start)}<//><span>Mostly <${ArtistLink} name=${session.artist} /></span></span>
+  <span>${count(session.plays, "play")}</span></li>`)}</ol>`;
+
+export function HabitsPage({ page, choices, go }) {
+  const { period, week, years, devices, starts, skips, sessions } = page;
+  useTone(page.cover);
+  const skipped = (i) => (skips.now ? exact(skips.now[i]) : "–");
+  return {
+    head: html`<div class="head plain"><div>
+      <${Picker} choices=${choices} period=${period} go=${go} />
+      <h1 class="long">Habits</h1>
+      <p class="lead">${skips.now ? "When, on what and how you listen. The figures are about the chosen period, the charts beside them about your whole history." : "No music in this period."}</p>
+    </div></div>`,
+    body: html`
+      ${week && html`<section><${Week} large title="Through the week" week=${week} /></section>`}
+      ${years.length > 0 && html`<section><${Hours} title="Hours of the day, year by year" note="The stronger the colour, the more of that year's plays. In local time." rows=${years.map(({ year, plays }) => ({
+        name: year, short: html`<${Link} to="/habits" period=${String(year)} aria-current=${period.id === String(year) ? "true" : null}>${year}<//>`, plays, most: Math.max(...plays) }))} /></section>`}
+      <${Shares} title="Devices" page=${page} trend=${devices} go=${go} />
+      <${Shares} title="How songs start" page=${page} trend=${starts} go=${go} />
+      <${Topic} title="Skips" note="Skipped before half of the song. A line has a gap where a quarter has fewer than 50 plays of that kind."
+        figures=${[{ name: "of all plays", value: skipped(0) }, { name: "Shuffle on", colour: COLOURS[0], value: skipped(1) }, { name: "Shuffle off", colour: COLOURS[1], value: skipped(2) }]}>
+        <${Lines} page=${page} trend=${skips} shown=${[1, 2]} go=${go} /><//>
+      <${Topic} title="Listening sessions" note="Music without a break of more than half an hour, counted without the pauses."
+        figures=${[{ name: sessions.count === 1 ? "session" : "sessions", value: number(sessions.count) }, { name: "Typical length", colour: COLOURS[0], value: sessions.count ? duration(sessions.typical) : "–" },
+          { name: "1 in 10 is over", colour: COLOURS[1], value: sessions.count ? duration(sessions.long) : "–" }]}>
+        ${sessions.years.length > 0 && html`<${SessionLengths} page=${page} go=${go} />`}<//>
+      ${sessions.longest.length > 0 && html`<section><h2>Longest sessions</h2><${Longest} sessions=${sessions.longest} /></section>`}`,
+  };
+}

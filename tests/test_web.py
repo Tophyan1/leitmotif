@@ -1,0 +1,506 @@
+import json
+import os
+
+import pytest
+import requests
+from fastapi.testclient import TestClient
+
+from leitmotif import eras
+from leitmotif.web import __main__ as command
+from leitmotif.web import run
+from leitmotif.web.app import create_app
+from leitmotif.web.eras import _covers
+from leitmotif.web.library import Library
+from leitmotif.web.models import Song
+
+from .conftest import era, history_from, play, plays
+from .test_pictures import Web, jpeg
+
+ALBUM, ARTIST = "a" * 22, "b" * 22
+
+
+def site(history, era_files=None):
+    return TestClient(create_app(Library(history, era_files or {})), base_url="http://127.0.0.1:8750")
+
+
+@pytest.fixture
+def history(tmp_path):
+    """A plays a song daily in January to March 2023; B in January and (twice) in February 2024. One stray in 2020."""
+    records = [play("2020-05-01T10:00:00Z", "stray")]
+    records += [r for month in (1, 2, 3) for r in plays("a", month, 28, "A", year=2023)]
+    records += plays("b", 1, 28, "B") + [r for _ in range(2) for r in plays("b", 2, 28, "B")]
+    return history_from(tmp_path, records)
+
+
+@pytest.fixture
+def client(tmp_path, history):
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2023-01-01", "2023-03-01"), era("Two", "2024-01-01", "2024-02-11")], file)
+    return site(history, {"detected": file, "life": tmp_path / "missing.toml"})
+
+
+def overview(client, period):
+    response = client.get("/api/overview", params={"period": period})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_what_there_is_to_choose_from(client):
+    found = client.get("/api/history").json()
+    assert (found["first"], found["last"]) == ("2020-05-01", "2024-02-28")
+    assert [month["period"] for month in found["months"]][:2] == ["2023-01", "2023-02"]  # without the stray play
+    assert len(found["months"]) == 14 and found["months"][5]["hours"] == 0
+    assert [s["label"] for s in found["era_sets"]] == ["Detected eras"]
+    assert found["era_sets"][0]["eras"][1] == {
+        "id": "era:detected:2024-01-01",
+        "label": "Two",
+        "first": "2024-01-01",
+        "last": "2024-02-10",
+    }
+
+
+def test_the_periods_between_eras(client):
+    between = client.get("/api/history").json()["era_sets"][0]["between"]
+    assert [gap["id"] for gap in between] == ["2023-03-01..2023-12-31", "2024-02-11..2024-02-28"]  # not the stray play
+
+
+def test_a_year(client):
+    page = overview(client, "2023")
+    assert page["period"]["next"] == "2024" and page["period"]["last"] == "2023-12-31"
+    assert (page["numbers"]["plays"], page["numbers"]["days"], page["numbers"]["streak_days"]) == (84, 84, 56)
+    assert page["comparison"] is None  # the only play in 2022 or before is a stray one
+    assert [song["name"] for song in page["songs"]] == ["Song a"]
+    assert page["unit"] == "month" and [bar["plays"] for bar in page["bars"]] == [28, 28, 28] + [0] * 9
+    assert len(page["week"]) == 7 and sum(map(sum, page["week"])) == 84
+
+
+def test_an_unfinished_year_is_compared_with_the_same_days(client):
+    page = overview(client, "2024")
+    assert page["comparison"]["label"] == "the same days of 2023"
+    assert page["comparison"]["change"] == pytest.approx(84 / 56 - 1, abs=0.02)
+    assert len(page["bars"]) == 59 and page["bars"][0]["period"] is None  # days, up to the last one with music
+
+
+def test_eras_are_compared_per_day(client):
+    page = overview(client, "era:detected:2024-01-01")
+    assert page["comparison"]["per_day"] and page["comparison"]["label"] == "One"
+    assert page["comparison"]["change"] == pytest.approx((48 / 41) / (56 / 59) - 1)
+
+
+def test_all_time(client):
+    page = overview(client, "all")
+    assert page["numbers"]["plays"] == 169 and page["period"]["first"] == "2020-05-01"
+    assert page["bars"][0]["period"] == "2023-01"
+    assert [artist["name"] for artist in page["artists"]] == ["A", "B", "Artist A"]
+
+
+def test_a_period_without_music(client):
+    page = overview(client, "2022")
+    assert page["numbers"] is None and page["songs"] == [] and page["bars"] == []
+    assert overview(client, "2031-01-01..2031-02-01")["numbers"] is None
+
+
+def test_no_such_period(client):
+    response = client.get("/api/overview", params={"period": "2023-99"})
+    assert response.status_code == 404 and "2023-99" in response.json()["detail"]
+
+
+def test_changed_eras_count_at_once(client, tmp_path):
+    assert overview(client, "era:detected:2023-01-01")["period"]["label"] == "One"
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("Renamed", "2023-01-01", "2023-02-01")], file)
+    os.utime(file, ns=(1, 1))
+    page = overview(client, "era:detected:2023-01-01")
+    assert (page["period"]["label"], page["numbers"]["plays"]) == ("Renamed", 28)
+
+
+def test_a_song_is_the_same_one_in_every_period(tmp_path):
+    same = {"master_metadata_track_name": "Song"}
+    single = [record | same for record in plays("single", 1, 20, "A")]
+    album = [record | same for record in plays("album", 2, 25, "A")]
+    client = site(history_from(tmp_path, single + album))
+    assert [s["uri"] for s in overview(client, "2024-01")["songs"]] == ["spotify:track:album"]
+
+
+def test_a_play_belongs_to_the_period_it_started_in(tmp_path):
+    late = play("2024-01-01T00:01:00Z", "late", ms=180_000)
+    client = site(history_from(tmp_path, [late, *plays("a", 1, 28)]))
+    assert overview(client, "2023")["numbers"]["plays"] == 1
+
+
+def test_without_countries_there_are_no_local_hours(tmp_path):
+    client = site(history_from(tmp_path, [r | {"conn_country": None} for r in plays("a", 1, 28)]))
+    assert overview(client, "2024")["week"] is None
+
+
+def test_only_eras_have_a_story(client):
+    assert overview(client, "2023")["era"] is None
+    story = overview(client, "era:detected:2024-01-01")["era"]
+    assert (story["set_label"], story["number"], story["count"]) == ("Detected eras", 2, 2)
+    assert story["story"] == "Mostly B."
+    assert [(song["name"], song["plays"]) for song in story["defining"]] == [("Song b", 48)]
+
+
+def test_an_era_can_have_a_description_or_no_music(tmp_path, history):
+    file = tmp_path / "eras.toml"
+    described = era("Described", "2023-01-01", "2023-02-01", description="Mostly rain")
+    eras.save_eras([described, era("Silent", "2023-06-01", "2023-07-01")], file)
+    client = site(history, {"life": file})
+    assert overview(client, "era:life:2023-01-01")["era"]["story"] == "Mostly rain"
+    assert overview(client, "era:life:2023-06-01")["era"] is None
+    cards = client.get("/api/eras").json()["sets"][0]["eras"]
+    assert [(card["label"], card["covers"]) for card in cards] == [("Described", []), ("Silent", [])]
+    assert cards[0]["hours"] > 0 and cards[1]["hours"] == 0
+
+
+def test_the_story_names_up_to_three_artists(tmp_path):
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2024-01-01", "2024-02-01")], file)
+    records = [r for n, artist in enumerate("ABCD") for r in plays(artist.lower(), 1, 28 - n, artist)]
+    page = overview(site(history_from(tmp_path, records), {"life": file}), "era:life:2024-01-01")
+    assert page["era"]["story"] == "Mostly A, B and C."
+
+
+def test_defining_songs_count_plays_like_the_rest_of_the_page(tmp_path):
+    """Under 30 seconds isn't a play, and one after midnight still belongs to the day it started."""
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2024-01-01", "2024-02-01")], file)
+    late = [play("2024-02-01T00:01:00Z", "a", ms=180_000, artist="A"), play("2024-01-30T10:00:00Z", "a", ms=5_000)]
+    page = overview(site(history_from(tmp_path, plays("a", 1, 28, "A") + late), {"life": file}), "era:life:2024-01-01")
+    assert page["era"]["defining"][0]["plays"] == page["songs"][0]["plays"] == 29
+
+
+def test_the_timeline(tmp_path):
+    binge = [play(f"2024-03-0{day}T{hour}:00:00Z", "b", artist="B") for day in (4, 5, 6) for hour in (10, 11, 12)]
+    client = site(history_from(tmp_path, plays("a", 1, 28, "A") + binge + plays("c", 5, 3, "C")))
+    found = client.get("/api/timeline").json()
+    assert [(one["name"], one["first"], one["plays"]) for one in found["week"]] == [
+        ("Song b", "2024-03-04", 9),
+        ("Song a", "2024-01-01", 7),
+    ]
+    assert (found["first"], found["last"]) == ("2024-01-01", "2024-05-03")
+    assert [(one["name"], one["plays"]) for one in found["quarter"]] == [("Song a", 28)]
+    assert found["week"][0]["share"] == 1 and found["week"][0]["last"] == "2024-03-10"
+    march = client.get("/api/timeline", params={"period": "2024-03"}).json()
+    assert [one["name"] for one in march["week"]] == ["Song b"]
+    assert client.get("/api/timeline", params={"period": "x"}).status_code == 404
+
+
+def test_a_mosaic_shows_each_song_once():
+    names = ["Song", "Song - DJ Edit", "Other", "None", "Same album"]
+    covers = ["/1", "/2", "/3", None, "/3"]
+    songs = [Song(name=n, artist="A", uri=n, plays=1, cover=c) for n, c in zip(names, covers, strict=True)]
+    assert _covers(songs, 9) == ["/1", "/3"]
+
+
+def get(client, page, **asked):
+    response = client.get(f"/api/{page}", params=asked)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_lists_have_everything_of_the_period(client):
+    songs = get(client, "songs", period="2024")
+    assert [(row["name"], row["artist"], row["plays"]) for row in songs["rows"]] == [("Song b", "B", 84)]
+    assert (songs["rows"][0]["first"], songs["rows"][0]["last"]) == ("2024-01-01", "2024-02-28")
+    assert len(get(client, "songs")["rows"]) == 3
+    artists = get(client, "artists")["rows"]
+    assert [(row["name"], row["songs"], row["plays"]) for row in artists][:2] == [("A", 1, 84), ("B", 1, 84)]
+    assert get(client, "songs", period="2022")["rows"] == get(client, "artists", period="2022")["rows"] == []
+
+
+def test_the_songs_of_an_artist(client):
+    found = get(client, "songs", id="B")
+    assert found["artist"] == "B" and [row["name"] for row in found["rows"]] == ["Song b"]
+    assert get(client, "songs", id="B", period="2023")["rows"] == []
+    assert client.get("/api/songs", params={"id": "Nobody"}).status_code == 404
+
+
+def test_a_song(client):
+    page = get(client, "song", id="b", period="era:detected:2024-01-01")
+    profile = page["profile"]
+    assert page["song"]["name"] == "Song b" and page["skip_share"] == 0
+    assert (profile["rank"], profile["count"], profile["plays"]) == (2, 3, 84)
+    assert (profile["first"], profile["last"]) == ("2024-01-01", "2024-02-28") and profile["best_plays"] == 84
+    assert profile["months"][0]["start"] == "2023-01-01" and sum(month["plays"] for month in profile["months"]) == 84
+    assert profile["inside"]["plays"] == 48 and profile["inside"]["rank"] == 1
+    assert sum(profile["clock"]) == 84
+    assert [(era["label"], era["share"]) for era in profile["era_sets"][0]["eras"]] == [("One", 0), ("Two", 1)]
+    assert get(client, "song", id="b", period="2023")["profile"]["inside"] is None
+    assert get(client, "song", id="b")["profile"]["inside"] is None
+    assert client.get("/api/song", params={"id": "nothing"}).status_code == 404
+
+
+def test_the_hours_of_a_song_are_when_it_started(tmp_path):
+    late = [play(f"2024-01-{day:02}T10:04:00Z", "a", ms=200_000) for day in range(1, 29)]
+    client = site(history_from(tmp_path, late))
+    clock = get(client, "song", id="a")["profile"]["clock"]
+    assert clock[11] == sum(clock) == 28  # started at 10:00:40 UTC, 11 in Austria
+
+
+def test_an_artist(client):
+    page = get(client, "artist", id="A", period="2023")
+    assert (page["artist"]["name"], page["song_count"], page["songs"][0]["name"]) == ("A", 1, "Song a")
+    assert page["profile"]["inside"]["plays"] == page["profile"]["plays"] == 84
+    assert client.get("/api/artist", params={"id": "Nobody"}).status_code == 404
+
+
+def test_shares_belong_to_the_right_era_of_the_right_set(tmp_path, history):
+    detected, life = tmp_path / "detected.toml", tmp_path / "life.toml"
+    eras.save_eras([era("Same", "2023-01-01", "2023-03-01"), era("Later", "2024-01-01", "2024-02-01")], detected)
+    eras.save_eras([era("Early", "2020-01-01", "2021-01-01"), era("Same", "2023-01-01", "2025-01-01")], life)
+    page = get(site(history, {"detected": detected, "life": life}), "song", id="a")
+    shares = [[(e["label"], e["share"]) for e in found["eras"]] for found in page["profile"]["era_sets"]]
+    assert shares == [[("Same", 1), ("Later", 0)], [("Early", 0), ("Same", 0.5)]]
+
+
+def test_any_release_leads_to_its_song_and_artist(tmp_path):
+    """The same recording, known by its ISRC, was released by two artists; the less played one has nothing left."""
+    single = [record | {"master_metadata_track_name": "Song"} for record in plays("single", 1, 20, "Other")]
+    album = [record | {"master_metadata_track_name": "Song"} for record in plays("album", 2, 25, "Main")]
+    known = {"duration_ms": 200_000, "external_ids": {"isrc": "X"}, "artists": []}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    tracks = {f"spotify:track:{name}": known for name in ("single", "album")}
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    client = site(history_from(tmp_path, single + album))
+    assert get(client, "song", id="single")["song"]["uri"] == "spotify:track:album"
+    assert get(client, "artist", id="Other")["artist"]["name"] == "Main"
+    assert get(client, "artist", id="Main")["profile"]["plays"] == 45
+
+
+def test_search(client):
+    found = get(client, "search", text=" SÓNG b")
+    assert [song["name"] for song in found["songs"]] == ["Song b"] and found["artist_count"] == 0
+    assert get(client, "search", text="song")["song_count"] == 3
+    assert get(client, "search", text="  ")["songs"] == []
+
+
+def test_habits(tmp_path):
+    phone = plays("a", 1, 30, "A")
+    computer = [r | {"platform": "windows 10", "shuffle": True, "reason_start": "trackdone"} for r in plays("b", 2, 28)]
+    skipped = [r | {"ms_played": 5_000, "reason_end": "fwdbtn"} for r in computer]
+    client = site(history_from(tmp_path, phone + computer + skipped))
+    page = get(client, "habits", period="2024-02")
+    assert dict(zip(page["devices"]["names"], page["devices"]["now"], strict=True)) == {
+        "Phone or tablet": 0,
+        "Computer": 1,
+        "Speaker, TV or car": 0,
+        "Other": 0,
+    }
+    assert page["starts"]["now"] == [1, 0, 0]
+    assert page["skips"]["now"] == [0.5, 0.5, None]  # nothing without shuffle
+    [quarter] = page["devices"]["parts"]
+    assert quarter["period"] == "2024-01-01..2024-03-31" and quarter["values"] == [0.5172, 0.4828, 0, 0]
+    skips = page["skips"]["parts"][0]
+    assert (skips["values"], skips["counts"]) == ([0.3256, 0.5, None], [86, 56, 30])  # too few without shuffle
+    assert sum(map(sum, page["week"])) == 28 and sum(page["years"][0]["plays"]) == 58
+    assert get(client, "habits")["skips"]["now"] == [0.3256, 0.5, 0]
+
+
+def test_habits_without_music(client):
+    page = get(client, "habits", period="2022")
+    assert page["week"] is page["cover"] is page["devices"]["now"] is page["skips"]["now"] is None
+    assert page["sessions"]["count"] == 0 and page["sessions"]["longest"] == []
+
+
+def test_sessions(tmp_path):
+    def at(day, hour, minute, artist):
+        return play(f"2024-01-{day:02}T{hour:02}:{minute:02}:00Z", artist.lower(), ms=1_200_000, artist=artist)
+
+    night = [at(1, 23, 50, "A"), at(2, 0, 10, "A"), at(2, 0, 30, "B")]
+    client = site(history_from(tmp_path, [*night, at(5, 12, 0, "B")]))
+    page = get(client, "habits", period="2024-01")["sessions"]
+    assert page["count"] == 2 and page["typical"] == 40 and page["years"] == []
+    assert [(s["period"], s["minutes"], s["plays"], s["artist"]) for s in page["longest"]] == [
+        ("2024-01-01..2024-01-02", 60, 3, "A"),
+        ("2024-01-05..2024-01-05", 20, 1, "B"),
+    ]
+    assert get(client, "habits", period="2024-01-02..2024-01-04")["sessions"]["count"] == 0  # it began the day before
+
+
+def test_taste(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    released = {"a": "1985", "b": "2023-12-01", "c": None}
+    tracks = {
+        f"spotify:track:{track}": {
+            "duration_ms": 200_000,
+            "album": {"release_date": date},
+            "artists": [{"uri": f"spotify:artist:{track}", "name": track.upper()}],
+        }
+        for track, date in released.items()
+    }
+    artists = {"spotify:artist:a": {"name": "A", "genres": ["rock", "metal"]}, "spotify:artist:b": {"genres": ["pop"]}}
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (cache / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
+    records = [r for month in range(1, 13) for r in plays("a", month, 28, "A", year=2022)]
+    records += plays("a", 1, 28, "A") + plays("b", 1, 14, "B") + plays("c", 1, 14, "C") + plays("a", 9, 28, "A")
+    client = site(history_from(tmp_path, records))
+
+    page = get(client, "taste", period="2024-01")
+    genres = page["genres"]
+    assert genres["known"] == 0.75  # nothing is known about C
+    assert [(g["name"], g["hours"], g["artist_count"]) for g in genres["top"]] == [
+        ("metal", 1.56, 1),
+        ("rock", 1.56, 1),
+        ("pop", 0.78, 1),
+    ]
+    assert genres["top"][2]["artists"][0]["name"] == "B"
+    assert (genres["years"]["years"], genres["years"]["names"]) == ([2022, 2024], ["metal", "rock", "pop"])
+    assert genres["years"]["shares"] == [[1, 0.8], [1, 0.8], [0, 0.2]]
+    assert page["variety"]["artists"] is None  # too few plays
+    assert [(y["year"], y["favourite"]["name"]) for y in page["variety"]["years"]] == [(2022, "A"), (2024, "A")]
+    new = page["new"]
+    assert (new["since"], new["new"], new["discovered"], new["kept"]) == ("2023-01-01", 0.5, 2, 0)
+    assert [(song["uri"][-1], song["plays"]) for song in new["songs"]] == [("b", 14), ("c", 14)]
+    assert new["parts"][0]["new"] == 0.5 and new["parts"][0]["period"] == "2024-01-01..2024-03-31"
+    assert page["ages"]["now"] == [0.3333, 0, 0.6667] and page["dated"] == 0.75
+    assert [(d["name"], d["plays"]) for d in page["decades"]] == [("1980s", 28), ("2020s", 14)]
+
+    first_year = get(client, "taste", period="2022")["new"]  # every song looks new then
+    assert first_year["new"] is None and first_year["discovered"] == 0
+    everything = get(client, "taste")["new"]
+    assert everything["new"] == 0.3333 and everything["discovered"] == 2
+
+
+def test_taste_without_music_or_details(client):
+    page = get(client, "taste", period="2022")
+    assert page["genres"]["known"] is page["ages"]["now"] is page["dated"] is page["cover"] is None
+    assert page["genres"]["top"] == page["decades"] == []
+    page = get(client, "taste", period="2024")
+    assert page["genres"]["known"] == page["dated"] == 0 and page["ages"]["now"] is None
+    assert page["genres"]["years"] == {"years": [], "names": [], "shares": []}
+
+
+def test_comparing_an_unfinished_year(client):
+    page = get(client, "compare", period="2024")
+    assert (page["other"]["id"], page["per_month"]) == ("2023", False)
+    assert [(side["label"], side["last"]) for side in page["sides"]] == [("2024", "2024-02-28"), ("2023", "2023-02-28")]
+    figures = {figure["name"]: figure for figure in page["figures"]}
+    assert (figures["Plays"]["one"], figures["Plays"]["other"], figures["Plays"]["change"]) == (84, 56, 0.5)
+    assert figures["Hours of music"]["change"] == pytest.approx(overview(client, "2024")["comparison"]["change"])
+    assert figures["Songs discovered"]["other"] is None  # the first year of listening
+    assert [(a["name"], a["other"]) for a in page["artists"]["more"]] == [("B", 0)]
+    assert [(s["name"], s["one"], s["other"]) for s in page["songs"]["less"]] == [("Song a", 0, 56)]
+    turned = get(client, "compare", period="2023", id="2024")  # as many days, whichever comes first
+    assert [side["last"] for side in turned["sides"]] == ["2023-02-28", "2024-02-28"]
+
+
+def test_comparing_periods_of_different_length(client):
+    page = get(client, "compare", period="era:detected:2024-01-01", id="2023")
+    assert page["per_month"]
+    figures = {figure["name"]: figure for figure in page["figures"]}
+    assert figures["Plays"]["one"] == pytest.approx(48 / 41 * 30, abs=0.01)
+    assert figures["Plays"]["other"] == pytest.approx(84 / 365 * 30, abs=0.01)
+    songs = figures["Different songs"]
+    assert (songs["one"], songs["total"], songs["change"]) == (1, True, None)
+    by_era = get(client, "compare", period="era:detected:2024-01-01")
+    change = overview(client, "era:detected:2024-01-01")["comparison"]["change"]
+    assert by_era["figures"][0]["change"] == pytest.approx(change, abs=0.001)
+
+
+@pytest.mark.parametrize("period, other", [("all", ""), ("2023", ""), ("2023", "2023"), ("2022", "2023")])
+def test_nothing_to_compare_with(client, period, other):
+    page = get(client, "compare", period=period, id=other)
+    assert page["sides"] is page["artists"] is None and page["figures"] == []
+
+
+def test_records(client):
+    page = get(client, "records")
+    best = {record["kind"]: record for record in page["records"]}
+    assert best["song_day"]["value"] == 2 and best["song_day"]["equalled"] == 27
+    assert best["song_day"]["song"]["name"] == "Song b"
+    assert (best["month"]["period"], best["day"]["period"]) == ("2024-02", "2024-02-01..2024-02-01")
+    assert (best["streak"]["value"], best["streak"]["first"], best["streak"]["equalled"]) == (56, "2023-02-01", 0)
+    assert get(client, "records", period="2022")["records"] == []
+
+
+def test_other_websites_cannot_read_it(client):
+    assert client.get("/api/history", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/api/history", headers={"Host": "localhost:8750"}).status_code == 200
+    assert "access-control-allow-origin" not in client.get("/api/history", headers={"Origin": "http://x"}).headers
+    assert client.post("/api/history").status_code == 405
+
+
+def test_the_page_only_uses_its_own_files(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "default-src 'none'" in page.headers["content-security-policy"]
+    assert "http" not in page.text.replace("http-equiv", "")
+    for file, kind in {"style.css": "css", "js/app.js": "javascript", "vendor/htm-preact.js": "javascript"}.items():
+        assert client.get(f"/static/{file}").headers["content-type"].startswith(f"text/{kind}")
+    assert client.get("/static/../app.py").status_code == 404
+
+
+@pytest.fixture
+def pictured(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    artist = {"name": "A", "uri": f"spotify:artist:{ARTIST}"}
+    images = [{"url": "cover", "width": 640}]
+    track = {"duration_ms": 200_000, "album": {"id": ALBUM, "images": images}, "artists": [artist]}
+    (cache / "tracks.json").write_text(json.dumps({"spotify:track:a": track}), encoding="utf-8")
+    known = {artist["uri"]: {"name": "A", "images": [{"url": "face", "width": 320}]}}
+    (cache / "artists.json").write_text(json.dumps(known), encoding="utf-8")
+    web = Web({"cover": jpeg(640, 640)})
+    monkeypatch.setattr("leitmotif.pictures.requests.Session", web)
+    return site(history_from(tmp_path, plays("a", 1, 28, "A") + plays("b", 2, 28, "B"))), web
+
+
+def test_covers_are_downloaded_when_first_shown(pictured):
+    client, web = pictured
+    page = overview(client, "2024")
+    assert [song["cover"] for song in page["songs"]] == [f"/covers/{ALBUM}", None]
+    assert [artist["picture"] for artist in page["artists"]] == [f"/pictures/{ARTIST}", None]
+    assert web.asked == []
+    for _ in range(2):
+        cover = client.get(f"/covers/{ALBUM}")
+        assert (cover.status_code, cover.headers["content-type"]) == (200, "image/webp")
+    assert web.asked == ["cover"]
+
+
+def test_a_picture_that_is_not_there(pictured):
+    client, _ = pictured
+    assert client.get(f"/pictures/{ARTIST}").status_code == 404  # Spotify no longer has it
+    assert client.get("/covers/..%2Ftracks.json").status_code == 404
+    assert client.get("/covers/unknown").status_code == 404
+
+
+def test_the_command(tmp_path, history, monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(command, "history_files", lambda: ["file"])
+    monkeypatch.setattr(command, "load_history", lambda: history)
+    monkeypatch.setattr(command, "Library", lambda history: Library(history, {}))
+    monkeypatch.setattr(command.uvicorn, "run", lambda app, **options: ran.append(options))
+    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    command.main(["--no-browser", "--update", "--port", "8751"])
+    assert (ran[0]["host"], ran[0]["port"]) == ("127.0.0.1", 8751)
+    printed = capsys.readouterr().out
+    assert "http://127.0.0.1:8751/" in printed and "SPOTIFY_CLIENT_ID is missing" in printed
+
+
+def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
+    monkeypatch.setattr(command, "history_files", list)
+    with pytest.raises(SystemExit, match="No history files"):
+        command.main(["--no-browser", "--port", "8751"])
+    podcasts = history_from(tmp_path, [play("2024-01-01T10:00:00Z", episode="e")])
+    monkeypatch.setattr(command, "history_files", lambda: ["file"])
+    monkeypatch.setattr(command, "load_history", lambda: podcasts)
+    with pytest.raises(SystemExit, match="no music"):
+        command.main(["--no-browser", "--port", "8751"])
+
+
+def test_a_site_from_a_notebook(history, monkeypatch):
+    opened = []
+    monkeypatch.setattr(run.webbrowser, "open", opened.append)
+    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    monkeypatch.setattr(run, "in_use", lambda port: True)  # so it takes a free one
+    try:
+        first = run.open_site(history)
+        assert requests.get(f"{first}api/history", timeout=10).json()["last"] == "2024-02-28"
+        second = run.open_site(history)
+        assert opened == [first, second] and len(run._running) == 1
+    finally:
+        run.close_site()
+    with pytest.raises(requests.ConnectionError):
+        requests.get(second, timeout=10)

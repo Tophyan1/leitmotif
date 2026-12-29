@@ -21,7 +21,8 @@ The owner is the main user; friends may later clone it and run it with their own
   the stubs can't know their columns.
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
-  `-m "not slow"` skips the notebook runs.
+  `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error.
+  `-m "not slow"` skips the notebook runs and the browser.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 
@@ -52,7 +53,8 @@ The owner is the main user; friends may later clone it and run it with their own
   without them, raises if they don't cover the plays), `era_scores(history, start, end, weights)`: log volume × smoothed lift, clipped 1–10; volume is the most weighted plays in
   any 7 calendar days (`volume="burst"`, ADR 0003) or all of them (`"total"`); `best_window` computes the burst, `best_windows` also when.
 - `eras.py`: `Era` (`start` and `end` are `datetime.date`; optional `description` for its playlist), `load_eras` / `save_eras` (`data/eras.toml`, and
-  `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`, `closest_era`.
+  `DETECTED_ERAS_FILE` for found ones), `music_eras_only`, `era_overlap`, `closest_era`, `periods_between(history, eras)`
+  ("transition" or "quiet"; the website's strip shows them).
 - `era_ranking.py`: `era_ranking` / `era_top_tracks` (`ranking="score"` by default, or `"streams"`; the era's 15 most played
   of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
 - `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
@@ -60,14 +62,14 @@ The owner is the main user; friends may later clone it and run it with their own
   `days=90, versions=True, min_burst=30` finds songs played steadily for months.
 - `lookup.py`: `artist_profiles` / `song_profiles(history, eras, weights)`: one row per artist or song with ≥ 5 plays (of
   ≥ 30 s; only `skip_share` and the best 90 days count shorter ones): rank, first and last play, hours per year, plays by
-  local hour, share per era. `find(profiles, text)` ignores case and accents; the page's search has its own copy of that
-  rule (`plain`).
-- `pictures.py`: `artist_pictures(sp, history)`: artist name → profile picture as a `data:` address (160 px WebP, cached in
-  `data/cache/artist-pictures/`), embedded in the history page so it still loads nothing. Never raises for network trouble.
+  local hour, share per era. `find(profiles, text)` ignores case and accents; the website's `lib.js` has its own copy of that
+  rule (`plain`). `song_table` / `artist_table(plays)` list everything in some plays.
+- `pictures.py`: `saved_picture(url, file, size)`: a cover or profile picture as a small WebP in `data/cache/`, downloaded
+  once, None if that fails; `picture_address` picks one of Spotify's sizes; `artist_uris(history)`: artist name → URI.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
   dependency.
 - `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
-  known. `local_times` adds country, zone and local wall time (from
+  known (or the column `begun`, which `web`'s `by_start` has, as its `ts` is the start already). `local_times` adds country, zone and local wall time (from
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
@@ -75,16 +77,20 @@ The owner is the main user; friends may later clone it and run it with their own
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
   `metadata.cached_recordings`; fetches nothing.
+- `genres.py`: `top_genres`, `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artist
+  (`artist_genres`, from the metadata cache); a play counts for each of them, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
+- `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, streaks, breaks,
+  comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`.
+- `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
+- `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
+  `2025-03`, `era:detected:<start>`, `<first>..<last>`. A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
 - `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);
   length = minutes listened, without pauses; under 30 s of music isn't one. `session_lengths(found)`: median and top
   tenth per year.
-- `history_page.py`: `history_data(history, era_sets, weights)` → JSON-ready dict, `history_page(data)` puts it in
-  `templates/music_history.html` (plain JS, nothing loaded from the internet, blocked by its CSP; insert data only via
-  `textContent`). Its search uses `lookup.py`'s profiles, with shares of the "Detected eras" only. `uv run python -m leitmotif.history_page` writes git-ignored `data/reports/music-history.html`.
 - `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
@@ -93,6 +99,20 @@ The owner is the main user; friends may later clone it and run it with their own
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
+
+`web/` (ADR 0011): `uv run python -m leitmotif.web`, on 127.0.0.1:8750, read-only.
+
+- `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
+  `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
+- `models.py`: what pages receive (pydantic); `overview.py`, `eras.py` (cards, an era's story and defining songs) and `timeline.py`
+  (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
+  (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
+  `trends.py` has the shares per quarter that the last two use.
+  `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
+- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles) and the host check.
+- `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
+- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
+  `periods.js` (strip and menu), `songs.js` (covers and lists), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

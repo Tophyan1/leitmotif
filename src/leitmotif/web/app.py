@@ -1,0 +1,159 @@
+"""The web server: the pages, and the data they ask for. It only answers this computer, and only reads."""
+
+import mimetypes
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from leitmotif.periods import PeriodError
+from leitmotif.web.compare import compare_of
+from leitmotif.web.eras import eras_page
+from leitmotif.web.habits import habits_of
+from leitmotif.web.library import Library
+from leitmotif.web.models import (
+    ArtistPage,
+    Artists,
+    Compare,
+    Eras,
+    Found,
+    Habits,
+    History,
+    Overview,
+    Records,
+    SongPage,
+    Songs,
+    Taste,
+    Timeline,
+)
+from leitmotif.web.music import NotFound, artist_page, artists_page, search, song_page, songs_page
+from leitmotif.web.overview import history_choices, overview_of
+from leitmotif.web.records import records_of
+from leitmotif.web.taste import taste_of
+from leitmotif.web.timeline import timeline_of
+
+STATIC = Path(__file__).parent / "static"
+PAGES = [
+    "/",
+    "/timeline",
+    "/eras",
+    "/songs",
+    "/artists",
+    "/song",
+    "/artist",
+    "/habits",
+    "/taste",
+    "/compare",
+    "/records",
+]
+HEADERS = {
+    # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",  # other websites can't show your pictures or run the scripts
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+A_WEEK = "private, max-age=604800"
+# Python takes these from the Windows registry, where other programs change them; browsers don't run "text/plain"
+FILE_TYPES = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+
+
+def create_app(library: Library) -> FastAPI:
+    """The site for this library."""
+    for ending, kind in FILE_TYPES.items():
+        mimetypes.add_type(kind, ending)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    # Another website can point its own name at this computer, and the browser would let it read everything here. Its
+    # requests still carry that name, so they are refused.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    @app.middleware("http")
+    async def add_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        response = await call_next(request)
+        response.headers.update(HEADERS)
+        response.headers.setdefault("Cache-Control", "no-cache")  # so a new version or export shows at once
+        return response
+
+    @app.exception_handler(PeriodError)
+    @app.exception_handler(NotFound)
+    def not_found(request: Request, error: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.get("/api/history")
+    def history() -> History:
+        return history_choices(library)
+
+    @app.get("/api/overview")
+    def overview(period: str = "all") -> Overview:
+        return overview_of(library, period)
+
+    @app.get("/api/timeline")
+    def timeline(period: str = "all") -> Timeline:
+        return timeline_of(library, period)
+
+    @app.get("/api/eras")
+    def eras(period: str = "all") -> Eras:
+        return eras_page(library, period)
+
+    @app.get("/api/songs")
+    def songs(period: str = "all", id: str = "") -> Songs:
+        return songs_page(library, period, id or None)
+
+    @app.get("/api/artists")
+    def artists(period: str = "all") -> Artists:
+        return artists_page(library, period)
+
+    @app.get("/api/song")
+    def song(id: str, period: str = "all") -> SongPage:
+        return song_page(library, period, id)
+
+    @app.get("/api/artist")
+    def artist(id: str, period: str = "all") -> ArtistPage:
+        return artist_page(library, period, id)
+
+    @app.get("/api/habits")
+    def habits(period: str = "all") -> Habits:
+        return habits_of(library, period)
+
+    @app.get("/api/taste")
+    def taste(period: str = "all") -> Taste:
+        return taste_of(library, period)
+
+    @app.get("/api/compare")
+    def compare(period: str = "all", id: str = "") -> Compare:
+        return compare_of(library, period, id or None)
+
+    @app.get("/api/records")
+    def records(period: str = "all") -> Records:
+        return records_of(library, period)
+
+    @app.get("/api/search")
+    def find(text: str) -> Found:
+        return search(library, text)
+
+    @app.get("/covers/{album}")
+    def cover(album: str) -> FileResponse:
+        return _picture(library.cover(album))
+
+    @app.get("/pictures/{artist}")
+    def picture(artist: str) -> FileResponse:
+        return _picture(library.picture(artist))
+
+    for page in PAGES:
+        app.add_api_route(page, _index, methods=["GET"], include_in_schema=False)
+    app.mount("/static", StaticFiles(directory=STATIC))
+    return app
+
+
+def _index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
+def _picture(file: Path | None) -> FileResponse:
+    if file is None:
+        raise HTTPException(404, "No picture")
+    return FileResponse(file, media_type="image/webp", headers={"Cache-Control": A_WEEK})

@@ -1,0 +1,401 @@
+"""The site in a real browser: every kind of period, on a computer and a phone, without any error."""
+
+import json
+import os
+import re
+import socket
+import time
+from threading import Thread
+
+import pytest
+import uvicorn
+from playwright.sync_api import Error, expect, sync_playwright
+
+from leitmotif import eras
+from leitmotif.web.app import create_app
+from leitmotif.web.library import Library
+from leitmotif.web.run import prepare
+
+from .conftest import era, history_from, play, plays
+
+pytestmark = pytest.mark.slow
+SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
+TITLE = "<img src=x onerror=alert(1)>"
+
+
+@pytest.fixture(scope="module")
+def address(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("site")
+    songs = [
+        record
+        for n in range(12)
+        for year in (2023, 2024)
+        for month in (1, 4, 9)
+        for record in plays(f"s{n}", month, 5 + n, f"Artist {n % 4}", year)
+    ]
+    hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(99)]
+    binge = [play(f"2024-04-{d}T1{h}:00:00Z", "binge", artist="Binge") for d in (10, 11, 12) for h in range(5)]
+    file = folder / "eras.toml"
+    eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
+    credits = {f"s{n}": f"Artist {n % 4}" for n in range(12)}
+    tracks = {
+        f"spotify:track:{track}": {
+            "duration_ms": 200_000,
+            "album": {"release_date": "1999"},
+            "artists": [{"uri": f"spotify:artist:{name[-1]}", "name": name}],
+        }
+        for track, name in credits.items()
+    }
+    artists = {f"spotify:artist:{n}": {"name": f"Artist {n}", "genres": ["pop", f"genre {n}"]} for n in range(4)}
+    (folder / "cache").mkdir()
+    (folder / "cache" / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (folder / "cache" / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
+        library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file})
+        prepare(library)  # as the site does; the tests themselves have an empty cache
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(create_app(library), host="127.0.0.1", port=port, log_level="warning"))
+        thread = Thread(target=server.run)
+        thread.start()
+        while not server.started and thread.is_alive():
+            time.sleep(0.05)
+        yield f"http://127.0.0.1:{port}"
+        server.should_exit = True
+        thread.join()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as playwright:
+        try:
+            found = playwright.chromium.launch()
+        except Error as error:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip(f"No test browser; run `uv run playwright install chromium` ({error.message.splitlines()[0]})")
+        yield found
+        found.close()
+
+
+@pytest.fixture(params=SIZES)
+def page(request, browser):
+    """A page that fails the test if anything in it goes wrong, also what the content security policy blocks."""
+    opened = browser.new_page(viewport=SIZES[request.param])
+    opened.set_default_timeout(10_000)
+    problems = []
+    opened.on("pageerror", lambda error: problems.append(str(error)))
+    opened.on(
+        "console", lambda message: problems.append(message.text) if message.type in ("error", "warning") else None
+    )
+    yield opened
+    opened.close()
+    assert problems == []
+
+
+def open_page(page, name):
+    menu = page.get_by_role("button", name="Pages, now")
+    if menu.is_visible():  # on a phone
+        menu.click()
+    page.locator("#pages").get_by_role("link", name=name).click()
+
+
+@pytest.mark.parametrize(
+    "period, title",
+    [
+        ("all", "All time"),
+        ("2024", "2024"),
+        ("2024-04", "April 2024"),
+        ("2023-02", "February 2023"),
+        ("era:detected:2023-01-01", "Winter songs"),
+        ("2023-01-02..2023-01-05", "2 Jan 2023 – 5 Jan 2023"),
+    ],
+)
+def test_every_kind_of_period(page, address, period, title):
+    page.goto(f"{address}/?period={period}")
+    expect(page.locator("h1")).to_have_text(title)
+    expect(page.get_by_label("Period", exact=True)).to_have_value(period)
+    if period == "2023-02":
+        expect(page.get_by_text("No music in this period.")).to_be_visible()
+    else:
+        assert page.locator(".wall li").count() > 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_choosing_periods(page, address):
+    page.goto(address)
+    heading = page.locator("h1")
+    page.get_by_role("button", name="2023", exact=True).first.click()
+    expect(heading).to_have_text("2023")
+    page.get_by_role("button", name="Next period").click()
+    expect(heading).to_have_text("2024")
+    page.get_by_label("Period", exact=True).select_option("era:detected:2023-06-01")
+    expect(heading).to_have_text("Autumn")
+    page.go_back()
+    expect(heading).to_have_text("2024")
+    page.reload()
+    expect(heading).to_have_text("2024")
+    expect(page).to_have_title("2024 · Music history")
+    page.get_by_role("button", name="Other dates").click()
+    page.get_by_label("From").fill("2023-01-01")
+    page.get_by_label("to", exact=True).fill("2023-01-03")
+    page.get_by_role("button", name="Show", exact=True).click()
+    expect(heading).to_have_text("1 Jan 2023 – 3 Jan 2023")
+    assert page.url.endswith("?period=2023-01-01..2023-01-03")
+
+
+def test_dates_from_before_the_history(page, address):
+    page.goto(f"{address}/?period=2022-01-01..2023-01-20")
+    page.get_by_role("button", name="Other dates").click()
+    page.get_by_label("to", exact=True).fill("2023-01-10")
+    page.get_by_role("button", name="Show", exact=True).click()  # the browser refuses a day before the first play
+    expect(page.locator("h1")).to_contain_text("– 10 Jan 2023")
+
+
+def test_an_address_without_its_song(browser, address):
+    page = browser.new_page()
+    page.goto(f"{address}/song")
+    expect(page.get_by_role("alert")).to_contain_text("The server could not answer")
+    page.close()
+
+
+@pytest.mark.parametrize("width", [360, 570, 730])
+def test_the_period_menu_is_between_its_arrows(browser, address, width):
+    page = browser.new_page(viewport={"width": width, "height": 740})
+    page.goto(f"{address}/?period=2023")
+    previous, menu, following, dates = (
+        found.bounding_box()
+        for found in (
+            page.get_by_role("button", name="Previous period"),
+            page.get_by_label("Period", exact=True),
+            page.get_by_role("button", name="Next period"),
+            page.get_by_role("button", name="Other dates"),
+        )
+    )
+    assert abs(previous["y"] - menu["y"]) < 5 and abs(following["y"] - menu["y"]) < 5
+    assert previous["x"] < menu["x"] < following["x"] and (dates["y"] > menu["y"] + 30 or dates["x"] > following["x"])
+    page.close()
+
+
+def test_dragging_over_months(page, address):
+    page.goto(address)
+    box = page.locator(".months").bounding_box()
+    month, middle = box["width"] / page.locator(".months > span").count(), box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + month * 0.5, middle)
+    page.mouse.down()
+    page.mouse.move(box["x"] + month * 3.5, middle, steps=4)
+    page.mouse.up()
+    expect(page.locator("h1")).to_have_text("1 Jan 2023 – 30 Apr 2023")
+    page.mouse.click(box["x"] + month * 3.5, middle)
+    expect(page.locator("h1")).to_have_text("April 2023")
+
+
+def test_an_era_has_its_own_page(page, address):
+    page.goto(f"{address}/eras")
+    page.get_by_role("link", name="Winter songs").click()
+    expect(page.locator("h1")).to_have_text("Winter songs")
+    expect(page.locator(".which")).to_have_text("Detected eras, 1 of 2")
+    expect(page.get_by_role("heading", name="Songs that define it")).to_be_visible()
+    assert page.url.endswith("/?period=era:detected:2023-01-01")
+    open_page(page, "Eras")
+    expect(page.locator("h1")).to_have_text("Eras")
+    page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: opens the year
+    expect(page.locator("h1")).to_have_text("2024")
+    page.go_back()
+    expect(page.locator("h1")).to_have_text("Eras")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_between_eras(page, address):
+    page.goto(address)
+    gap = page.get_by_role("button", name="Between eras: 1 Feb 2024")
+    if page.viewport_size["width"] < 560:
+        expect(gap).to_be_hidden()  # as the eras: too narrow to press
+    else:
+        gap.click()
+        expect(page.locator("h1")).to_contain_text("1 Feb 2024")
+
+
+def test_the_timeline(page, address):
+    page.goto(f"{address}/timeline")
+    expect(page.locator("h1")).to_have_text("Timeline")
+    page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: stays here
+    expect(page).to_have_url(f"{address}/timeline?period=2024")
+    expect(page.locator(".lead")).to_contain_text("began in 2024")
+    song = page.get_by_role("button", name="Song binge")
+    song.click()
+    card = page.get_by_role("dialog", name="Song binge")
+    expect(card).to_contain_text("15 plays")
+    expect(page.locator("#tip")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(card).to_be_hidden()
+    expect(song).to_be_focused()
+    song.press("Enter")
+    page.get_by_role("link", name="Show this week").click()
+    expect(page.locator("h1")).to_have_text("10 Apr 2024 – 16 Apr 2024")
+    page.go_back()
+    page.get_by_role("button", name="Best 90 days").click()
+    expect(page.get_by_text("their best 90 days")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_lists(page, address):
+    page.goto(f"{address}/songs")
+    rows = page.locator(".music tbody tr")
+    expect(rows).to_have_count(14)
+    page.get_by_label("Sort by").select_option("name")
+    expect(rows.nth(1)).to_contain_text("Song binge")
+    page.get_by_label("Filter").fill("sóng S1")
+    expect(rows).to_have_count(3)  # s1, s10 and s11
+    page.get_by_role("link", name="Song s10").click()
+    expect(page.locator("h1")).to_have_text("Song s10")
+    page.go_back()
+    expect(page.get_by_label("Filter")).to_have_value("sóng S1")
+    expect(rows).to_have_count(3)
+    page.get_by_role("button", name="Grid").click()
+    expect(page.locator(".wall.even li")).to_have_count(3)
+    open_page(page, "Artists")
+    expect(page.locator(".faces.grid li")).to_have_count(6)  # the grid stays chosen
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_back_returns_to_the_same_place(page, address):
+    page.goto(f"{address}/songs")
+    link = page.locator(".music tbody tr").last.get_by_role("link").first
+    link.scroll_into_view_if_needed()
+    before = page.evaluate("scrollY")
+    link.click()
+    expect(page.locator(".which")).to_contain_text("Song, number")
+    assert before > 0 and page.evaluate("scrollY") == 0
+    page.go_back()
+    expect(page.locator(".music")).to_be_visible()
+    page.wait_for_function("y => Math.abs(scrollY - y) < 2", arg=before)
+
+
+def test_a_song_and_its_artist(page, address):
+    page.goto(f"{address}/song?id=s1&period=2023")
+    expect(page.locator(".inside")).to_contain_text("2023:")
+    expect(page.get_by_role("link", name="Open in Spotify")).to_have_attribute("href", re.compile("/track/s1$"))
+    page.get_by_role("button", name="Next period").click()
+    expect(page.locator(".inside")).to_contain_text("2024:")
+    page.get_by_role("link", name="Artist 1").click()
+    expect(page.locator("h1")).to_have_text("Artist 1")
+    expect(page).to_have_url(f"{address}/artist?id=Artist%201&period=2024")
+    page.locator(".over-eras .column").first.click()
+    expect(page.locator("h1")).to_have_text("January 2023")
+    page.go_back()
+    expect(page.locator("h1")).to_have_text("Artist 1")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_searching(page, address):
+    page.goto(f"{address}/timeline?period=2024")
+    expect(page.locator("h1")).to_have_text("Timeline")
+    page.keyboard.press("/")
+    field = page.get_by_role("combobox", name="Search songs and artists")
+    expect(field).to_be_focused()
+    field.fill("binge")
+    expect(page.locator(".results li")).to_have_count(2)  # the artist and the song
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_have_text("Song binge")
+    page.keyboard.press("/")
+    page.keyboard.type("artist 2")
+    page.keyboard.press("Enter")  # maybe before the results are there
+    expect(page.locator("h1")).to_have_text("Artist 2")
+    page.keyboard.press("/")
+    field.fill("<img src=x>")
+    expect(page.get_by_text("Nothing in your history matches.")).to_be_visible()
+
+
+def test_habits(page, address):
+    page.goto(f"{address}/habits?period=2024")
+    expect(page.locator("h1")).to_have_text("Habits")
+    for title in ("Through the week", "Hours of the day, year by year", "Devices", "How songs start", "Skips"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    assert page.locator(".topic .swatch").first.bounding_box()["width"] == 12
+    assert page.locator(".stacked .part").first.bounding_box()["height"] > 100
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    expect(page.locator(".lines .column").first).to_have_attribute(
+        "data-tip", re.compile(r"shuffle on too few plays \(0\)")
+    )
+    page.locator(".stacked").first.locator(".column").first.click()  # a quarter: stays here
+    expect(page).to_have_url(f"{address}/habits?period=2023-01-01..2023-03-31")
+    expect(page.get_by_label("Period", exact=True)).to_have_value("2023-01-01..2023-03-31")
+    page.locator(".longest a").first.click()
+    expect(page.locator("h1")).to_contain_text("2023")
+    expect(page.get_by_role("heading", name="Most played songs")).to_be_visible()
+
+
+def test_taste(page, address):
+    page.goto(f"{address}/taste?period=2024")
+    expect(page.locator("h1")).to_have_text("Taste")
+    for title in ("Biggest genres", "Genres, year by year", "Variety", "New to you", "Age of the music"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    page.locator(".genres button").first.click()
+    expect(page.locator(".genres .faces li")).to_have_count(4)
+    expect(page.get_by_role("heading", name="Most played songs you discovered then")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.locator(".genre-years").get_by_role("link", name="2023").click()
+    expect(page.get_by_label("Period", exact=True)).to_have_value("2023")
+    expect(page.locator("h1")).to_have_text("Taste")
+
+
+def test_the_menu(page, address):
+    page.goto(f"{address}/songs?period=2024")
+    pages, button = page.locator("#pages"), page.get_by_role("button", name="Pages, now Songs")
+    if page.viewport_size["width"] > 900:
+        expect(button).to_be_hidden()
+    else:
+        expect(pages).to_be_hidden()
+        button.click()
+        expect(pages).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(pages).to_be_hidden()
+        button.click()
+    pages.get_by_role("link", name="Taste").click()
+    expect(page.locator("h1")).to_have_text("Taste")
+    expect(page).to_have_url(f"{address}/taste?period=2024")
+    if page.viewport_size["width"] < 900:
+        expect(pages).to_be_hidden()
+
+
+def test_comparing(page, address):
+    page.goto(f"{address}/?period=2024")
+    page.locator(".lead a").click()
+    expect(page.locator("h1")).to_have_text("Compare")
+    expect(page.get_by_label("Compare with", exact=True)).to_have_value("2023")
+    expect(page.locator(".versions tbody tr")).to_have_count(11)
+    expect(page.get_by_role("heading", name="More in 2024")).to_have_count(2)
+    assert page.locator(".list .picture").first.bounding_box()["width"] == 44
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_label("Compare with", exact=True).select_option("era:detected:2023-01-01")
+    expect(page.get_by_text("the average per 30 days")).to_be_visible()
+    page.get_by_label("Period", exact=True).select_option("all")
+    expect(page.locator(".lead")).to_contain_text("in All time than in Winter songs")
+
+
+def test_records(page, address):
+    page.goto(f"{address}/records")
+    for title in ("Busiest times", "On repeat", "Streaks, breaks and comebacks", "Exploring"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    comeback = page.locator(".records li", has_text="Biggest comeback")
+    expect(comeback).to_contain_text(re.compile(r"First play in \d+ days.*Back on .*, last played on "))
+    page.locator(".records li", has_text="Most plays of a song in a day").get_by_role("link").last.click()
+    expect(page.locator("h1")).to_have_text("20 Apr 2024")
+
+
+def test_titles_are_only_text(page, address):
+    page.goto(f"{address}/?period=2024")
+    expect(page.locator(".wall b").first).to_have_text(TITLE)
+
+
+def test_an_unknown_period_says_so(browser, address):
+    page = browser.new_page()
+    page.goto(f"{address}/?period=2024-99")
+    expect(page.get_by_role("alert")).to_contain_text("2024-99")
+    page.close()

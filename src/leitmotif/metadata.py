@@ -38,6 +38,8 @@ class TrackArtist(TypedDict):
 
 class Album(TypedDict):
     name: str
+    id: NotRequired[str | None]
+    images: NotRequired[list[dict[str, Any]] | None]
     release_date: NotRequired[str | None]
 
 
@@ -72,6 +74,11 @@ def get_artists(sp: spotipy.Spotify, uris: Iterable[str], cache_dir: Path | None
 def cached_tracks(cache_dir: Path | None = None) -> dict[str, Track | None]:
     """The track objects in the cache; fetches nothing."""
     return _read_cache(_cache_file("tracks", cache_dir))
+
+
+def cached_artists(cache_dir: Path | None = None) -> dict[str, Artist | None]:
+    """The artist objects in the cache; fetches nothing."""
+    return _read_cache(_cache_file("artists", cache_dir))
 
 
 def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:

@@ -5,6 +5,7 @@ description = "Better Wrapped: Spotify listening statistics from an Extended Str
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "fastapi>=0.170",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
     "pillow>=13.0.0",
@@ -13,15 +14,18 @@ dependencies = [
     "spotipy>=2.26.0",
     "tzdata>=2026.6",
     "urllib3>=2.8.1",
+    "uvicorn>=0.58",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29",
     "ipykernel>=7.4.0",
     "ipywidgets>=8.1.9",
     "jupyter>=1.1.1",
     "mypy>=2.5.0",
     "pandas-stubs>=3.1.2.261202",
+    "playwright>=1.66",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
