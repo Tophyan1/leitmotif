@@ -4,7 +4,7 @@ import pytest
 from leitmotif.charts import heatmap, share_lines, stacked_shares
 from leitmotif.export import read_history_files
 from leitmotif.localtime import country_zones, local_times, play_starts, zones_used
-from leitmotif.patterns import device_shares, plays_by_hour, skip_shares, start_shares
+from leitmotif.patterns import device_shares, plays_by_hour, skip_shares, start_shares, to_periods
 
 from .conftest import play
 
@@ -120,3 +120,20 @@ def test_charts_draw_every_value(load):
 @pytest.mark.parametrize("chart", [share_lines, stacked_shares])
 def test_share_charts_explain_too_little_data(load, chart):
     assert "Not enough listening" in chart(skip_shares(load(at("2024-01-01T10:00:00Z"))))
+
+
+@pytest.mark.parametrize(
+    ("freq", "starts"),
+    [
+        ("MS", ["2024-03-01", "2024-03-01", "2024-04-01", "2023-12-01"]),
+        ("QS", ["2024-01-01", "2024-01-01", "2024-04-01", "2023-10-01"]),
+        ("YS", ["2024-01-01", "2024-01-01", "2024-01-01", "2023-01-01"]),
+    ],
+)
+def test_periods_start_on_their_first_day(freq, starts):
+    times = ["2024-03-31T08:00Z", "2024-03-31T23:59Z", "2024-04-01T00:00Z", "2023-12-31T23:59Z"]
+    started = pd.Series(pd.to_datetime(times), index=[7, 3, 5, 1])
+    periods = to_periods(started, freq)
+    assert periods.index.tolist() == [7, 3, 5, 1]
+    assert periods.dt.strftime("%Y-%m-%d").tolist() == starts
+    assert to_periods(started[:0], freq).dtype == periods.dtype
