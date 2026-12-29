@@ -1,5 +1,6 @@
 """The site in a real browser: every kind of period, on a computer and a phone, without any error."""
 
+import json
 import os
 import re
 import socket
@@ -11,6 +12,7 @@ import uvicorn
 from playwright.sync_api import Error, expect, sync_playwright
 
 from leitmotif import eras
+from leitmotif.web.__main__ import prepare
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 
@@ -35,9 +37,23 @@ def address(tmp_path_factory):
     binge = [play(f"2024-04-{d}T1{h}:00:00Z", "binge", artist="Binge") for d in (10, 11, 12) for h in range(5)]
     file = folder / "eras.toml"
     eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
+    credits = {f"s{n}": f"Artist {n % 4}" for n in range(12)}
+    tracks = {
+        f"spotify:track:{track}": {
+            "duration_ms": 200_000,
+            "album": {"release_date": "1999"},
+            "artists": [{"uri": f"spotify:artist:{name[-1]}", "name": name}],
+        }
+        for track, name in credits.items()
+    }
+    artists = {f"spotify:artist:{n}": {"name": f"Artist {n}", "genres": ["pop", f"genre {n}"]} for n in range(4)}
+    (folder / "cache").mkdir()
+    (folder / "cache" / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (folder / "cache" / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
         library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file})
+        prepare(library)  # as the site does; the tests themselves have an empty cache
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
@@ -77,6 +93,13 @@ def page(request, browser):
     yield opened
     opened.close()
     assert problems == []
+
+
+def open_page(page, name):
+    menu = page.get_by_role("button", name="Pages, now")
+    if menu.is_visible():  # on a phone
+        menu.click()
+    page.locator("#pages").get_by_role("link", name=name).click()
 
 
 @pytest.mark.parametrize(
@@ -143,7 +166,7 @@ def test_an_era_has_its_own_page(page, address):
     expect(page.locator(".which")).to_have_text("Detected eras, 1 of 2")
     expect(page.get_by_role("heading", name="Songs that define it")).to_be_visible()
     assert page.url.endswith("/?period=era:detected:2023-01-01")
-    page.get_by_role("link", name="Eras", exact=True).click()
+    open_page(page, "Eras")
     expect(page.locator("h1")).to_have_text("Eras")
     page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: opens the year
     expect(page.locator("h1")).to_have_text("2024")
@@ -190,7 +213,7 @@ def test_lists(page, address):
     expect(rows).to_have_count(3)
     page.get_by_role("button", name="Grid").click()
     expect(page.locator(".wall.even li")).to_have_count(3)
-    page.get_by_role("link", name="Artists", exact=True).click()
+    open_page(page, "Artists")
     expect(page.locator(".faces.grid li")).to_have_count(6)  # the grid stays chosen
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
@@ -248,7 +271,6 @@ def test_searching(page, address):
 def test_habits(page, address):
     page.goto(f"{address}/habits?period=2024")
     expect(page.locator("h1")).to_have_text("Habits")
-    expect(page.get_by_role("link", name="Habits")).to_be_in_viewport()
     for title in ("Through the week", "Hours of the day, year by year", "Devices", "How songs start", "Skips"):
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     assert page.locator(".topic .swatch").first.bounding_box()["width"] == 12
@@ -263,6 +285,39 @@ def test_habits(page, address):
     page.locator(".longest a").first.click()
     expect(page.locator("h1")).to_contain_text("2023")
     expect(page.get_by_role("heading", name="Most played songs")).to_be_visible()
+
+
+def test_taste(page, address):
+    page.goto(f"{address}/taste?period=2024")
+    expect(page.locator("h1")).to_have_text("Taste")
+    for title in ("Biggest genres", "Genres, year by year", "Variety", "New to you", "Age of the music"):
+        expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    page.locator(".genres button").first.click()
+    expect(page.locator(".genres .faces li")).to_have_count(4)
+    expect(page.get_by_role("heading", name="Most played songs you discovered then")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.locator(".genre-years").get_by_role("link", name="2023").click()
+    expect(page.get_by_label("Period", exact=True)).to_have_value("2023")
+    expect(page.locator("h1")).to_have_text("Taste")
+
+
+def test_the_menu(page, address):
+    page.goto(f"{address}/songs?period=2024")
+    pages, button = page.locator("#pages"), page.get_by_role("button", name="Pages, now Songs")
+    if page.viewport_size["width"] > 900:
+        expect(button).to_be_hidden()
+    else:
+        expect(pages).to_be_hidden()
+        button.click()
+        expect(pages).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(pages).to_be_hidden()
+        button.click()
+    pages.get_by_role("link", name="Taste").click()
+    expect(page.locator("h1")).to_have_text("Taste")
+    expect(page).to_have_url(f"{address}/taste?period=2024")
+    if page.viewport_size["width"] < 900:
+        expect(pages).to_be_hidden()
 
 
 def test_titles_are_only_text(page, address):

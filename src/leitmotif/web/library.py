@@ -11,6 +11,7 @@ import pandas as pd
 
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, tracks_only
+from leitmotif.genres import artist_genres
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
 from leitmotif.overview import listening
@@ -72,7 +73,9 @@ class Library:
         artists = cached_artists()
         self._artist_ids: dict[str, str] = {}
         self._picture_urls: dict[str, str] = {}
-        for name, uri in artist_uris(self.music, min_plays=1, tracks=tracks).items():
+        uris = artist_uris(self.music, min_plays=1, tracks=tracks)
+        self.genres = artist_genres(uris, artists)
+        for name, uri in uris.items():
             artist = artists.get(uri)
             if artist and (url := picture_address(artist.get("images"), PICTURE_SIZE)):
                 self._artist_ids[name] = uri.rsplit(":", 1)[-1]

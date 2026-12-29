@@ -1,11 +1,12 @@
 import { ErasPage } from "./eras.js";
 import { ArtistPage, SongPage } from "./item.js";
 import { HabitsPage } from "./habits.js";
-import { go, html, Link, render, restoreScroll, startTips, useAddress, useEffect, useLayoutEffect, useRef, useServer } from "./lib.js";
+import { go, html, Link, render, restoreScroll, startTips, useAddress, useEffect, useLayoutEffect, useRef, useServer, useState } from "./lib.js";
 import { ArtistsPage, SongsPage } from "./lists.js";
 import { Head, Overview } from "./overview.js";
 import { Strip } from "./periods.js";
 import { Search } from "./search.js";
+import { TastePage } from "./taste.js";
 import { TimelinePage } from "./timeline.js";
 
 // A page is a component that returns its coloured top and the rest, so both can share what is chosen on it
@@ -17,24 +18,33 @@ const PAGES = {
   "/songs": { name: "Songs", data: "/api/songs", view: SongsPage, title: (page) => (page.artist ? `Songs by ${page.artist}` : "Songs") },
   "/artists": { name: "Artists", data: "/api/artists", view: ArtistsPage },
   "/habits": { name: "Habits", data: "/api/habits", view: HabitsPage },
+  "/taste": { name: "Taste", data: "/api/taste", view: TastePage },
   "/song": { under: "/songs", data: "/api/song", view: SongPage, title: (page) => page.song.name },
   "/artist": { under: "/artists", data: "/api/artist", view: ArtistPage, title: (page) => page.artist.name },
 };
 
+/** The links to the pages; behind a button where they don't fit beside each other. */
+function Menu({ path, period }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null), button = useRef(null);
+  const current = PAGES[path].under ?? path;
+  const key = (event) => { if (event.key === "Escape" && open) { setOpen(false); button.current.focus(); } };
+  return html`<nav aria-label="Pages" ref=${box} onKeyDown=${key} onFocusOut=${(event) => !box.current.contains(event.relatedTarget) && setOpen(false)}>
+    <button type="button" class="menu" ref=${button} aria-expanded=${open} aria-controls="pages" aria-label=${`Pages, now ${PAGES[current].name}`} onClick=${() => setOpen(!open)}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>${PAGES[current].name}</button>
+    <div id="pages" class=${open ? "pages open" : "pages"} onClick=${() => setOpen(false)}>
+      ${Object.entries(PAGES).map(([to, { name }]) => name && html`<${Link} to=${to} period=${period} aria-current=${to === current ? "page" : null}>${name}<//>`)}
+    </div>
+  </nav>`;
+}
+
 function Frame({ path, view, page, choices }) {
-  const pages = useRef(null);
-  useEffect(() => { // on a phone not all of them fit
-    const chosen = pages.current.querySelector("[aria-current]");
-    pages.current.scrollLeft = chosen.offsetLeft + chosen.offsetWidth - pages.current.clientWidth + 40;
-  }, []);
   const { head, body } = view({ page, choices, go });
   const choose = (period) => (path === "/eras" ? go(period, "/") : go(period)); // the list of eras has no period of its own
   return html`
     <header>
       <div class="site">
-        <nav aria-label="Pages" ref=${pages}>
-          ${Object.entries(PAGES).map(([to, { name }]) => name && html`<${Link} to=${to} period=${page.period.id} aria-current=${to === (PAGES[path].under ?? path) ? "page" : null}>${name}<//>`)}
-        </nav>
+        <${Menu} path=${path} period=${page.period.id} />
         <${Search} />
       </div>
       <${Strip} choices=${choices} period=${page.period} go=${choose} />

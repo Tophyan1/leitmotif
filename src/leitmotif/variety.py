@@ -23,13 +23,20 @@ def variety(history: pd.DataFrame, freq: str = "YS") -> pd.DataFrame:
     """
     music = plays(history, min_ms_played=FULL_LISTEN_MS)
     counts = music.groupby([period_starts(music, freq), music[ARTIST]], observed=True).size()
-    rows = {
-        start: [artists.nlargest(TOP_ARTISTS).sum() / artists.sum(), _expected_artists(artists.to_numpy(), SAMPLE)]
-        for start, artists in counts.groupby(level=0)
-        if artists.sum() >= SAMPLE
-    }
+    rows = {start: _figures(artists) for start, artists in counts.groupby(level=0) if artists.sum() >= SAMPLE}
     columns = ["Top 10 artists", "Artists per 1,000 plays"]
     return every_period(pd.DataFrame.from_dict(rows, orient="index", columns=columns), freq)
+
+
+def variety_of(history: pd.DataFrame) -> tuple[float, float] | None:
+    """The two figures of `variety` for all of these plays together; None if there are fewer than 1,000."""
+    artists = plays(history, min_ms_played=FULL_LISTEN_MS)[ARTIST].value_counts()
+    return _figures(artists[artists > 0]) if artists.sum() >= SAMPLE else None
+
+
+def _figures(artists: pd.Series) -> tuple[float, float]:
+    top = float(artists.nlargest(TOP_ARTISTS).sum() / artists.sum())
+    return top, _expected_artists(artists.to_numpy(), SAMPLE)
 
 
 def favourite_artists(history: pd.DataFrame, freq: str = "YS", by: By = "time", min_plays: int = 50) -> pd.DataFrame:

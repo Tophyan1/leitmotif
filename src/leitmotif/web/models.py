@@ -276,6 +276,79 @@ class Habits(BaseModel):
     sessions: Sessions
 
 
+class Genre(BaseModel):
+    name: str
+    hours: float
+    artists: list[Artist]  # the ones you listened to longest
+    artist_count: int
+
+
+class GenreYears(BaseModel):
+    """The share of each genre (rows) in each year (columns)."""
+
+    years: list[int]
+    names: list[str]
+    shares: list[list[float]]
+
+
+class Genres(BaseModel):
+    known: float | None  # the share of the listening time with artists whose genre is known; null without plays
+    top: list[Genre]
+    years: GenreYears
+
+
+class VarietyYear(BaseModel):
+    year: int
+    top_ten: float | None  # null, as `artists`, below 1,000 plays
+    artists: float | None
+    favourite: Artist
+    share: float  # of the year's listening time
+
+
+class Variety(BaseModel):
+    """`top_ten` is the share of plays of the ten most played artists, `artists` how many 1,000 random plays have."""
+
+    top_ten: float | None
+    artists: float | None
+    years: list[VarietyYear]
+
+
+class NewPart(BaseModel):
+    """A quarter. `new` is null if there were too few plays, `kept` also while it's too early to say."""
+
+    start: str
+    period: str
+    new: float | None
+    discovered: int
+    kept: float | None
+
+
+class NewSongs(BaseModel):
+    since: str  # from when they count: at first every song looks new
+    new: float | None  # null if nothing in the period counts
+    discovered: int
+    kept: float | None
+    songs: list[Song]  # discovered in the period, with their plays in it
+    parts: list[NewPart]
+
+
+class Decade(BaseModel):
+    name: str
+    plays: int
+    share: float
+
+
+class Taste(BaseModel):
+    period: PeriodInfo
+    cover: str | None  # of the most played song, for the page's colour
+    genres: Genres
+    variety: Variety
+    new: NewSongs | None  # null without a year of regular listening
+    ages: Trend
+    decades: list[Decade]  # of the plays with a known release date
+    dated: float | None  # the share of plays that is; null without plays
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 

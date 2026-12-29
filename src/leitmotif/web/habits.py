@@ -25,6 +25,7 @@ from leitmotif.web.models import Habits, Part, Session, Sessions, SessionYear, T
 from leitmotif.web.music import songs_page
 from leitmotif.web.overview import week_hours
 from leitmotif.web.periods import period_info
+from leitmotif.web.trends import quarters, rounded, shares_of
 
 SKIPS = ["All plays", "Shuffle on", "Shuffle off"]
 LONGEST = 10
@@ -45,13 +46,13 @@ def habits_of(library: Library, text: str) -> Habits:
         years=library.once("hours per year", lambda: _years(library, every)),
         devices=Trend(
             names=DEVICE_ORDER,
-            now=_shares(devices(heard), DEVICE_ORDER),
-            parts=library.once("devices", lambda: _parts(device_shares(every), DEVICE_ORDER, 0.0)),
+            now=shares_of(devices(heard), DEVICE_ORDER),
+            parts=library.once("devices", lambda: quarters(device_shares(every), DEVICE_ORDER, 0.0)),
         ),
         starts=Trend(
             names=START_ORDER,
-            now=_shares(starts(heard), START_ORDER),
-            parts=library.once("starts", lambda: _parts(start_shares(every), START_ORDER, 0.0)),
+            now=shares_of(starts(heard), START_ORDER),
+            parts=library.once("starts", lambda: quarters(start_shares(every), START_ORDER, 0.0)),
         ),
         # Of all plays: most skipped ones are too short to count elsewhere
         skips=Trend(
@@ -71,18 +72,12 @@ def _years(library: Library, plays: pd.DataFrame) -> list[YearHours]:
     return [YearHours(year=year, plays=hours.tolist()) for year, hours in rows]
 
 
-def _shares(labels: pd.Series, order: list[str]) -> list[float | None] | None:
-    if labels.empty:
-        return None
-    return _values(labels.value_counts(normalize=True).reindex(order, fill_value=0.0))
-
-
 def _skipped(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
     if plays.empty:
         return None
     skipped = library.once("skipped", lambda: early_skips(library.music)).reindex(plays.index)
     shuffle = plays["shuffle"].fillna(False).astype(bool)
-    return _values(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
+    return rounded(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
 
 
 def _skip_parts(library: Library) -> list[Part]:
@@ -90,28 +85,11 @@ def _skip_parts(library: Library) -> list[Part]:
     shuffle = library.music["shuffle"].fillna(False).astype(bool)
     quarter = period_starts(library.music, "QS").dt.strftime("%Y-%m-%d")
     on, off = quarter[shuffle].value_counts().to_dict(), quarter[~shuffle].value_counts().to_dict()
-    parts = _parts(skip_shares(library.music), SKIPS)
+    parts = quarters(skip_shares(library.music), SKIPS)
     for part in parts:
         with_shuffle, without = on.get(part.start, 0), off.get(part.start, 0)
         part.counts = [with_shuffle + without, with_shuffle, without]
     return parts
-
-
-def _parts(table: pd.DataFrame, order: list[str], missing: float | None = None) -> list[Part]:
-    """A part per quarter; `missing` is what a share is that isn't in the table, in a quarter that has others."""
-    rows: list[Any] = list(table.reindex(columns=order).iterrows())
-    return [
-        Part(
-            start=f"{start:%Y-%m-%d}",
-            period=f"{start:%Y-%m-%d}..{(start + pd.offsets.QuarterEnd()).date()}",
-            values=None if shares.isna().all() else _values(shares, missing),
-        )
-        for start, shares in rows
-    ]
-
-
-def _values(shares: pd.Series, missing: float | None = None) -> list[float | None]:
-    return [missing if pd.isna(share) else round(float(share), 4) for share in shares]
 
 
 def _sessions(library: Library, period: Period) -> Sessions:
