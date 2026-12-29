@@ -81,7 +81,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         comparison=_comparison(library, period, numbers, compared) if compared else None,
         unit=unit,
         bars=bars(listening(plays, FREQ[unit]), unit, start, end),
-        week=_week(plays),
+        week=week_hours(plays),
         songs=[
             Song(
                 name=_text(s.name),
@@ -132,7 +132,7 @@ def _days(library: Library, period: Period) -> int:
     return (min(period.end, library.last + DAY) - max(period.start, library.first)).days
 
 
-def _week(plays: pd.DataFrame) -> list[list[int]] | None:
+def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
     heard = plays[plays["ms_played"] >= FULL_LISTEN_MS]
     if not heard["conn_country"].isin(country_zones().keys()).any():
         return None  # no country, so no local time

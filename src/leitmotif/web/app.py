@@ -11,14 +11,26 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from leitmotif.periods import PeriodError
 from leitmotif.web.eras import eras_page
+from leitmotif.web.habits import habits_of
 from leitmotif.web.library import Library
-from leitmotif.web.models import ArtistPage, Artists, Eras, Found, History, Overview, SongPage, Songs, Timeline
+from leitmotif.web.models import (
+    ArtistPage,
+    Artists,
+    Eras,
+    Found,
+    Habits,
+    History,
+    Overview,
+    SongPage,
+    Songs,
+    Timeline,
+)
 from leitmotif.web.music import NotFound, artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
 from leitmotif.web.timeline import timeline_of
 
 STATIC = Path(__file__).parent / "static"
-PAGES = ["/", "/timeline", "/eras", "/songs", "/artists", "/song", "/artist"]
+PAGES = ["/", "/timeline", "/eras", "/songs", "/artists", "/song", "/artist", "/habits"]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -84,6 +96,10 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/artist")
     def artist(id: str, period: str = "all") -> ArtistPage:
         return artist_page(library, period, id)
+
+    @app.get("/api/habits")
+    def habits(period: str = "all") -> Habits:
+        return habits_of(library, period)
 
     @app.get("/api/search")
     def find(text: str) -> Found:
