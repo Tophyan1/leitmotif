@@ -34,7 +34,7 @@ def address(tmp_path_factory):
         for month in (1, 4, 9)
         for record in plays(f"s{n}", month, 5 + n, f"Artist {n % 4}", year)
     ]
-    hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(99)]
+    hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(100)]
     binge = [play(f"2024-04-{d}T1{h}:00:00Z", "binge", artist="Binge") for d in (10, 11, 12) for h in range(5)]
     file = folder / "eras.toml"
     eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
@@ -410,6 +410,14 @@ def test_records(page, address):
     expect(comeback).to_contain_text(re.compile(r"First play in \d+ days.*Back on .*, last played on "))
     page.locator(".records li", has_text="Most plays of a song in a day").get_by_role("link").last.click()
     expect(page.locator("h1")).to_have_text("20 Apr 2024")
+
+
+def test_the_first_song_to_100_plays(page, address):
+    page.goto(f"{address}/records")
+    card = page.locator("section", has=page.get_by_role("heading", name="100 plays")).get_by_role("listitem")
+    expect(card).to_contain_text("20 Apr 2024First song to reach 100 plays")  # the only one, so there is no quickest
+    card.get_by_role("link", name="On the day of its first play").click()
+    expect(page).to_have_url(f"{address}/?period=2024-04-20..2024-04-20")
 
 
 def test_titles_are_only_text(page, address):

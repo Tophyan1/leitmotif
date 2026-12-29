@@ -30,7 +30,7 @@ def records_of(library: Library, text: str) -> Records:
 
 def _card(library: Library, record: Record) -> RecordCard:
     first, last = record.first, record.last
-    if record.kind == "comeback":
+    if record.kind in ("comeback", "first_100"):
         shown = f"{last}..{last}"
     elif record.kind == "session":
         shown = f"{first}..{min(last, first + DAY)}"
