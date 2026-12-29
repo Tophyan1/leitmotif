@@ -101,7 +101,8 @@ def refresh_playlists(
 
     Returns playlist name -> `writing.PlaylistDiff`; playlists with the same name have their id added to it.
     With `dry_run` (the default) nothing changes on Spotify. All track lists are built before the first playlist is
-    changed, so one that can't be built leaves every playlist alone.
+    changed, so one that can't be built leaves every playlist alone. If Spotify can't be reached partway, the ones
+    after that aren't updated either; running it again finishes the job.
     Without `weights`, plays are weighted by `scoring.listening_weights`.
 
     A playlist whose era was renamed keeps its own name. Unless it is a dry run, the registry takes over the era's
@@ -127,6 +128,8 @@ def refresh_playlists(
             save_registry(updated, path)
     uses = Counter(e.name for e in entries)
     return {
-        e.name if uses[e.name] == 1 else f"{e.name} ({e.id})": update_playlist(sp, e.id, uris, dry_run=dry_run)
+        e.name if uses[e.name] == 1 else f"{e.name} ({e.id})": update_playlist(
+            sp, e.id, uris, dry_run=dry_run, name=e.name
+        )
         for e, uris in rebuilt
     }
