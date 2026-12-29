@@ -1,0 +1,198 @@
+import json
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from leitmotif import eras
+from leitmotif.web import __main__ as command
+from leitmotif.web.app import create_app
+from leitmotif.web.library import Library
+
+from .conftest import era, history_from, play, plays
+from .test_pictures import Web, jpeg
+
+ALBUM, ARTIST = "a" * 22, "b" * 22
+
+
+def site(history, era_files=None):
+    return TestClient(create_app(Library(history, era_files or {})), base_url="http://127.0.0.1:8750")
+
+
+@pytest.fixture
+def history(tmp_path):
+    """A plays a song daily in January to March 2023; B in January and (twice) in February 2024. One stray in 2020."""
+    records = [play("2020-05-01T10:00:00Z", "stray")]
+    records += [r for month in (1, 2, 3) for r in plays("a", month, 28, "A", year=2023)]
+    records += plays("b", 1, 28, "B") + [r for _ in range(2) for r in plays("b", 2, 28, "B")]
+    return history_from(tmp_path, records)
+
+
+@pytest.fixture
+def client(tmp_path, history):
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("One", "2023-01-01", "2023-03-01"), era("Two", "2024-01-01", "2024-02-11")], file)
+    return site(history, {"detected": file, "life": tmp_path / "missing.toml"})
+
+
+def overview(client, period):
+    response = client.get("/api/overview", params={"period": period})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_what_there_is_to_choose_from(client):
+    found = client.get("/api/history").json()
+    assert (found["first"], found["last"]) == ("2020-05-01", "2024-02-28")
+    assert [month["period"] for month in found["months"]][:2] == ["2023-01", "2023-02"]  # without the stray play
+    assert len(found["months"]) == 14 and found["months"][5]["hours"] == 0
+    assert [s["label"] for s in found["era_sets"]] == ["Detected eras"]
+    assert found["era_sets"][0]["eras"][1] == {
+        "id": "era:detected:2024-01-01",
+        "label": "Two",
+        "first": "2024-01-01",
+        "last": "2024-02-10",
+    }
+
+
+def test_a_year(client):
+    page = overview(client, "2023")
+    assert page["period"]["next"] == "2024" and page["period"]["last"] == "2023-12-31"
+    assert (page["numbers"]["plays"], page["numbers"]["days"], page["numbers"]["streak_days"]) == (84, 84, 56)
+    assert page["comparison"] is None  # the only play in 2022 or before is a stray one
+    assert [song["name"] for song in page["songs"]] == ["Song a"]
+    assert page["unit"] == "month" and [bar["plays"] for bar in page["bars"]] == [28, 28, 28] + [0] * 9
+    assert len(page["week"]) == 7 and sum(map(sum, page["week"])) == 84
+
+
+def test_an_unfinished_year_is_compared_with_the_same_days(client):
+    page = overview(client, "2024")
+    assert page["comparison"]["label"] == "the same days of 2023"
+    assert page["comparison"]["change"] == pytest.approx(84 / 56 - 1, abs=0.02)
+    assert len(page["bars"]) == 59 and page["bars"][0]["period"] is None  # days, up to the last one with music
+
+
+def test_eras_are_compared_per_day(client):
+    page = overview(client, "era:detected:2024-01-01")
+    assert page["comparison"]["per_day"] and page["comparison"]["label"] == "One"
+    assert page["comparison"]["change"] == pytest.approx((48 / 41) / (56 / 59) - 1)
+
+
+def test_all_time(client):
+    page = overview(client, "all")
+    assert page["numbers"]["plays"] == 169 and page["period"]["first"] == "2020-05-01"
+    assert page["bars"][0]["period"] == "2023-01"
+    assert [artist["name"] for artist in page["artists"]] == ["A", "B", "Artist A"]
+
+
+def test_a_period_without_music(client):
+    page = overview(client, "2022")
+    assert page["numbers"] is None and page["songs"] == [] and page["bars"] == []
+    assert overview(client, "2031-01-01..2031-02-01")["numbers"] is None
+
+
+def test_no_such_period(client):
+    response = client.get("/api/overview", params={"period": "2023-99"})
+    assert response.status_code == 404 and "2023-99" in response.json()["detail"]
+
+
+def test_changed_eras_count_at_once(client, tmp_path):
+    assert overview(client, "era:detected:2023-01-01")["period"]["label"] == "One"
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("Renamed", "2023-01-01", "2023-02-01")], file)
+    os.utime(file, ns=(1, 1))
+    page = overview(client, "era:detected:2023-01-01")
+    assert (page["period"]["label"], page["numbers"]["plays"]) == ("Renamed", 28)
+
+
+def test_a_song_is_the_same_one_in_every_period(tmp_path):
+    same = {"master_metadata_track_name": "Song"}
+    single = [record | same for record in plays("single", 1, 20, "A")]
+    album = [record | same for record in plays("album", 2, 25, "A")]
+    client = site(history_from(tmp_path, single + album))
+    assert [s["uri"] for s in overview(client, "2024-01")["songs"]] == ["spotify:track:album"]
+
+
+def test_a_play_belongs_to_the_period_it_started_in(tmp_path):
+    late = play("2024-01-01T00:01:00Z", "late", ms=180_000)
+    client = site(history_from(tmp_path, [late, *plays("a", 1, 28)]))
+    assert overview(client, "2023")["numbers"]["plays"] == 1
+
+
+def test_without_countries_there_are_no_local_hours(tmp_path):
+    client = site(history_from(tmp_path, [r | {"conn_country": None} for r in plays("a", 1, 28)]))
+    assert overview(client, "2024")["week"] is None
+
+
+def test_other_websites_cannot_read_it(client):
+    assert client.get("/api/history", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/api/history", headers={"Host": "localhost:8750"}).status_code == 200
+    assert "access-control-allow-origin" not in client.get("/api/history", headers={"Origin": "http://x"}).headers
+    assert client.post("/api/history").status_code == 405
+
+
+def test_the_page_only_uses_its_own_files(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "default-src 'none'" in page.headers["content-security-policy"]
+    assert "http" not in page.text.replace("http-equiv", "")
+    for file, kind in {"style.css": "css", "js/app.js": "javascript", "vendor/htm-preact.js": "javascript"}.items():
+        assert client.get(f"/static/{file}").headers["content-type"].startswith(f"text/{kind}")
+    assert client.get("/static/../app.py").status_code == 404
+
+
+@pytest.fixture
+def pictured(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    artist = {"name": "A", "uri": f"spotify:artist:{ARTIST}"}
+    images = [{"url": "cover", "width": 640}]
+    track = {"duration_ms": 200_000, "album": {"id": ALBUM, "images": images}, "artists": [artist]}
+    (cache / "tracks.json").write_text(json.dumps({"spotify:track:a": track}), encoding="utf-8")
+    known = {artist["uri"]: {"name": "A", "images": [{"url": "face", "width": 320}]}}
+    (cache / "artists.json").write_text(json.dumps(known), encoding="utf-8")
+    web = Web({"cover": jpeg(640, 640)})
+    monkeypatch.setattr("leitmotif.pictures.requests.Session", web)
+    return site(history_from(tmp_path, plays("a", 1, 28, "A") + plays("b", 2, 28, "B"))), web
+
+
+def test_covers_are_downloaded_when_first_shown(pictured):
+    client, web = pictured
+    page = overview(client, "2024")
+    assert [song["cover"] for song in page["songs"]] == [f"/covers/{ALBUM}", None]
+    assert [artist["picture"] for artist in page["artists"]] == [f"/pictures/{ARTIST}", None]
+    assert web.asked == []
+    for _ in range(2):
+        cover = client.get(f"/covers/{ALBUM}")
+        assert (cover.status_code, cover.headers["content-type"]) == (200, "image/webp")
+    assert web.asked == ["cover"]
+
+
+def test_a_picture_that_is_not_there(pictured):
+    client, _ = pictured
+    assert client.get(f"/pictures/{ARTIST}").status_code == 404  # Spotify no longer has it
+    assert client.get("/covers/..%2Ftracks.json").status_code == 404
+    assert client.get("/covers/unknown").status_code == 404
+
+
+def test_the_command(tmp_path, history, monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(command, "history_files", lambda: ["file"])
+    monkeypatch.setattr(command, "load_history", lambda: history)
+    monkeypatch.setattr(command, "Library", lambda history: Library(history, {}))
+    monkeypatch.setattr(command.uvicorn, "run", lambda app, **options: ran.append(options))
+    monkeypatch.setattr(command, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    command.main(["--no-browser", "--update", "--port", "8751"])
+    assert (ran[0]["host"], ran[0]["port"]) == ("127.0.0.1", 8751)
+    printed = capsys.readouterr().out
+    assert "http://127.0.0.1:8751/" in printed and "SPOTIFY_CLIENT_ID is missing" in printed
+
+
+def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
+    monkeypatch.setattr(command, "history_files", list)
+    with pytest.raises(SystemExit, match="No history files"):
+        command.main(["--no-browser", "--port", "8751"])
+    podcasts = history_from(tmp_path, [play("2024-01-01T10:00:00Z", episode="e")])
+    monkeypatch.setattr(command, "history_files", lambda: ["file"])
+    monkeypatch.setattr(command, "load_history", lambda: podcasts)
+    with pytest.raises(SystemExit, match="no music"):
+        command.main(["--no-browser", "--port", "8751"])

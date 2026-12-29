@@ -43,6 +43,18 @@ Besides the eras found in your listening, you can write down your own: copy `era
 
 Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 
+## Website
+
+```sh
+uv run python -m leitmotif.web
+```
+
+opens your music history in the browser: numbers, top songs and artists, and when you listened, for all time, a year, a month, an
+era or any dates. Choose a period on the strip at the top (drag over months for several) or in the menu. Stop it with Ctrl+C.
+It runs on your computer only and changes nothing. Add `--update` to first fetch the details of songs that are new since
+last time; covers and artist pictures are downloaded from Spotify when first shown. It is being built, and will replace
+the page below.
+
 ## Music history page
 
 ```sh
@@ -94,6 +106,7 @@ One-off checks that aren't part of the package:
 - `patterns`: when you listen (in local time), on what device, on shuffle or by choice, and how much you skip
 - `discovery`: how much of your listening is new to you, and how old the music was when you played it
 - `overview`: the basics per year or overall: hours, plays, busiest day, longest streak, top songs and artists
+- `periods`: periods to look at: all time, a year, a month, an era or any dates
 - `variety`: whether you play a few artists heavily or many lightly, and your favourite artist of each year
 - `sessions`: listening sessions, how long they usually are and the longest ones
 - `localtime`: when plays really started, in the time zone of the country you were in
@@ -101,6 +114,8 @@ One-off checks that aren't part of the package:
 - `history_page`: your music history as one local web page
 - `first_run`: setup check and other help for the getting-started notebook
 - `new_export`: check a new export and switch to it if it's complete
+
+`web/`: the website (`library`: the loaded history, `app`: the server, `static/`: the pages)
 
 `playlists/`: what goes in a playlist, and creating and updating it on Spotify
 
@@ -123,8 +138,9 @@ One-off checks that aren't part of the package:
 ## Development
 
 ```sh
+uv run playwright install chromium   # once, for the website's tests
 uv run pytest         # add --cov for coverage; CI needs at least 90 %
-uv run pytest -m "not slow"   # without running the notebooks
+uv run pytest -m "not slow"   # without the notebooks and the browser
 uv run mypy           # type checks
 uv run ruff check     # lint
 ```
