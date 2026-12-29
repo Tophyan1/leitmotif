@@ -5,11 +5,10 @@ from typing import Any, Literal
 
 import pandas as pd
 
-from leitmotif.export import ARTIST
+from leitmotif.export import ARTIST, counted
 from leitmotif.lookup import artist_profiles, artist_table, find, song_profiles, song_table
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
     ArtistPage,
@@ -125,7 +124,7 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
     about: Any = profiles(library, calendar)[kind].loc[item]
     plays = library.merged_by_start
     plays = plays[(plays["spotify_track_uri" if kind == "song" else ARTIST] == item).fillna(False)]
-    heard = plays.loc[plays["ms_played"] >= FULL_LISTEN_MS, "ts"].dt.floor("D")
+    heard = counted(plays)["ts"].dt.floor("D")
     first: dt.date = about["first"].date()
     return Profile(
         rank=rank,

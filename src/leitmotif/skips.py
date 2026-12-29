@@ -2,8 +2,8 @@
 
 import pandas as pd
 
+from leitmotif.export import FULL_LISTEN_MS
 from leitmotif.metadata import cached_recordings
-from leitmotif.scoring import FULL_LISTEN_MS
 
 
 def early_skips(music: pd.DataFrame, durations: pd.Series | None = None) -> pd.Series:

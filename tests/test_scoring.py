@@ -1,7 +1,8 @@
 import pandas as pd
 import pytest
 
-from leitmotif.scoring import FULL_LISTEN_MS, best_window, era_scores, listening_weights, play_weights, weights_for
+from leitmotif.export import FULL_LISTEN_MS
+from leitmotif.scoring import best_window, era_scores, listening_weights, play_weights, weights_for
 
 from .conftest import play, write_export
 
@@ -56,7 +57,10 @@ def test_era_scores_demote_evergreens(tmp_path):
     scores = era_scores(history, "2024-03-01", "2024-04-01", pseudocount=1.0)
     assert scores["spotify_track_uri"].tolist() == ["spotify:track:era", "spotify:track:ever"]
     assert scores.set_index("spotify_track_uri").loc["spotify:track:ever", "streams"] == 4
-    assert scores["lift"].between(1.0, 10.0).all()
+    # Of 51 plays, 48 are "ever" and 3 "era"; in March there are 7, so 6.59 and 0.41 were to be expected
+    lift = scores.set_index("spotify_track_uri")["lift"]
+    assert lift["spotify:track:era"] == pytest.approx((3 + 1) / (7 * 3 / 51 + 1))
+    assert lift["spotify:track:ever"] == 1.0  # (4 + 1) / (6.59 + 1) is less, but nothing counts against a song
 
 
 def test_burst_favours_concentrated_listening(tmp_path):

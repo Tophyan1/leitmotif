@@ -12,6 +12,7 @@ import uvicorn
 from playwright.sync_api import Error, expect, sync_playwright
 
 from leitmotif import eras
+from leitmotif.lookup import _PLAIN_LETTERS, plain
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.run import prepare
@@ -288,6 +289,28 @@ def test_a_song_and_its_artist(page, address):
     page.go_back()
     expect(page.locator("h1")).to_have_text("Artist 1")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_the_browser_compares_names_as_the_server_does(page, address):
+    page.goto(address)
+    names = [
+        "Låt oss Dansa ß",
+        "BEYONCÉ",
+        "Smørrebrød",
+        "Ħ Łódź đ",
+        "İ",
+        "Æon œuvre",
+        "e\u0301",
+        "ﬁ Ⅳ",
+        "日本 が",
+        "Й ё",
+    ]
+    names += map(chr, _PLAIN_LETTERS)
+    in_browser = """async (names) => {
+        const { plain } = await import("/static/js/lib.js");
+        return names.map((name) => plain(name));
+    }"""
+    assert page.evaluate(in_browser, names) == [plain(name) for name in names]
 
 
 def test_searching(page, address):

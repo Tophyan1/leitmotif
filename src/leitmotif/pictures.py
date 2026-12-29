@@ -8,11 +8,10 @@ import pandas as pd
 import requests
 from PIL import Image
 
-from leitmotif.export import ARTIST, tracks_only
+from leitmotif.export import ARTIST, counted, tracks_only
 from leitmotif.files import write_bytes
 from leitmotif.lookup import MIN_PLAYS
 from leitmotif.metadata import Track, cached_tracks
-from leitmotif.scoring import FULL_LISTEN_MS
 
 QUALITY = 70  # Spotify's own are up to 3 times as large in bytes
 TIMEOUT_S = 20
@@ -47,8 +46,7 @@ def artist_uris(
     The export only has names. The URI is that of the artist credited under this name on their tracks in the metadata
     cache (`tracks`, if already read); if several artists share the name, the one you played most.
     """
-    music = tracks_only(history)
-    music = music[music["ms_played"] >= FULL_LISTEN_MS]
+    music = counted(tracks_only(history))
     counts = music[ARTIST].value_counts()
     plays = music.groupby([music[ARTIST].astype("object"), music["spotify_track_uri"].astype("object")]).size()
     tracks = cached_tracks(cache_dir) if tracks is None else tracks

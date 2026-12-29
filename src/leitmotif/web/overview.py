@@ -6,11 +6,11 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.eras import music_eras_only, periods_between
+from leitmotif.export import counted
 from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.patterns import plays_by_hour
 from leitmotif.periods import DAY, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.web.eras import era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
@@ -75,7 +75,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
     start = max(period.start, library.regular) if period.kind == "all" else period.start
     end = min(period.end - DAY, library.last)
     unit = _unit((end - start).days + 1)
-    if not (plays["ms_played"] >= FULL_LISTEN_MS).any():
+    if counted(plays).empty:
         return Overview(
             period=about, numbers=None, comparison=None, unit=unit, bars=[], week=None, songs=[], artists=[]
         )
@@ -141,7 +141,7 @@ def days_covered(library: Library, period: Period) -> int:
 
 
 def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
-    heard = plays[plays["ms_played"] >= FULL_LISTEN_MS]
+    heard = counted(plays)
     if not heard["conn_country"].isin(country_zones().keys()).any():
         return None  # no country, so no local time
     week: list[list[int]] = plays_by_hour(heard).to_numpy().tolist()

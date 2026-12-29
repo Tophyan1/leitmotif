@@ -4,8 +4,7 @@ from typing import Literal
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE
-from leitmotif.scoring import FULL_LISTEN_MS
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted
 
 
 def movers(
@@ -27,7 +26,7 @@ def movers(
 
 
 def _amounts(plays: pd.DataFrame, kind: Literal["song", "artist"]) -> pd.Series:
-    heard = plays[plays["ms_played"] >= FULL_LISTEN_MS]
+    heard = counted(plays)
     key = heard["spotify_track_uri" if kind == "song" else ARTIST].astype("object").rename(kind)
     time = heard["ms_played"].groupby(key)
     return time.size() if kind == "song" else time.sum() / MS_PER_HOUR

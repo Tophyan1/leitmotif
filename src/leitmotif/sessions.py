@@ -7,10 +7,9 @@ listening between two songs.
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, tracks_only
+from leitmotif.export import ARTIST, FULL_LISTEN_MS, tracks_only
 from leitmotif.localtime import play_starts
 from leitmotif.patterns import every_period, to_periods
-from leitmotif.scoring import FULL_LISTEN_MS
 
 GAP_MINUTES = 30
 MS_PER_MINUTE = 60_000

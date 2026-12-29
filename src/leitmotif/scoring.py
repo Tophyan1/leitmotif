@@ -15,10 +15,8 @@ import numpy as np
 import pandas as pd
 import spotipy
 
-from leitmotif.export import ARTIST, TITLE, Date, filter_by_date, tracks_only
+from leitmotif.export import ARTIST, FULL_LISTEN_MS, TITLE, Date, filter_by_date, tracks_only
 from leitmotif.metadata import get_tracks, tracks_frame
-
-FULL_LISTEN_MS = 30_000  # used as completion when a track's duration is unknown: Spotify's stream threshold
 
 # How deliberately a play was started. Plays on shuffle get SHUFFLE_FACTOR on top.
 START_WEIGHTS = {
@@ -55,7 +53,7 @@ def play_weights(
         if durations is not None
         else pd.Series(np.nan, index=music.index)
     )
-    duration = duration.where(duration > 0, FULL_LISTEN_MS)
+    duration = duration.where(duration > 0, FULL_LISTEN_MS)  # unknown: a play that counts is a complete one
     completion = (music["ms_played"] / duration).clip(upper=1.0)
 
     intent = music["reason_start"].astype("object").map(start_weights).fillna(1.0).astype("float")

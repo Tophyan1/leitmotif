@@ -6,9 +6,9 @@ import pandas as pd
 
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era
+from leitmotif.export import counted
 from leitmotif.overview import overview, top_artists
 from leitmotif.periods import DAY, Calendar, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import song_titles
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
@@ -74,7 +74,7 @@ def _ranked(library: Library, period: Period) -> list[Song]:
             library.by_start, era, RANKED, weights=library.weights, keep_share=0, merged=library.merged_by_start
         )
         plays = library.plays(period)
-        counts = plays.loc[plays["ms_played"] >= FULL_LISTEN_MS, "spotify_track_uri"].value_counts().to_dict()
+        counts = counted(plays)["spotify_track_uri"].value_counts().to_dict()
         rows: list[Any] = list(ranking.itertuples())
         return [
             Song(

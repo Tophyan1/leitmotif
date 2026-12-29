@@ -15,7 +15,15 @@ def test_run_metrics_on_two_clean_tastes(tmp_path):
     assert metrics["coherence"] == 1.0  # every week of an era is the same artist
     assert metrics["distinctness"] == 1.0  # the two eras share no artist
     assert metrics["specificity"] == 1.0  # every track is played in one era only
-    assert 0.0 <= metrics["stability"] <= 1.0
+    assert metrics["stability"] == 1.0  # no era is old enough to look for again
+
+
+def test_stability_is_how_well_old_eras_are_found_again(tmp_path):
+    history = taste_history(tmp_path, silent_weeks=12)  # without the last 13 weeks, only artist A is left
+    whole, half = era("A", "2024-01-01", "2024-02-26"), era("A", "2024-01-01", "2024-01-29")
+    later = era("B", "2024-05-20", "2024-07-15")
+    assert run_metrics(history, None, SMALL, [whole, later])["stability"] == 1.0
+    assert run_metrics(history, None, SMALL, [half, later])["stability"] == 0.5  # all 8 weeks are found, not 4
 
 
 def test_sweep_saves_one_run_per_combination(tmp_path):

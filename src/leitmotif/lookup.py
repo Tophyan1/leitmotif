@@ -12,9 +12,9 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
-from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, filter_by_date, tracks_only
+from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, filter_by_date, tracks_only
 from leitmotif.localtime import country_zones, local_times
-from leitmotif.scoring import FULL_LISTEN_MS, best_windows, weights_for
+from leitmotif.scoring import best_windows, weights_for
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
@@ -66,7 +66,7 @@ def artist_profiles(
     merged = merge_releases(history) if merged is None else merged
     profiles = _profiles(music, music[ARTIST], eras, weights, min_plays)
 
-    listened = _listened(merged.assign(by=music[ARTIST].astype("object")))  # the title of the merged song
+    listened = counted(merged.assign(by=music[ARTIST].astype("object")))  # the title of the merged song
     songs = listened.groupby(["by", listened["spotify_track_uri"].astype("object")]).agg(
         title=(TITLE, "first"), plays=("ts", "size"), ms=("ms_played", "sum")
     )
@@ -105,7 +105,7 @@ def song_profiles(
 def song_table(plays: pd.DataFrame) -> pd.DataFrame:
     """Every song in `plays` (songs already merged), most played first: `spotify_track_uri`, `name`, `artist`, `plays`,
     `hours`, and the `first` and `last` play, by `ts`."""
-    listened = _listened(plays)
+    listened = counted(plays)
     by_song = listened.groupby(listened["spotify_track_uri"].astype("object"))
     table: pd.DataFrame = by_song.agg(name=(TITLE, "first"), artist=(ARTIST, "first"), **_TOTALS)
     table = table.assign(hours=table["hours"] / MS_PER_HOUR)
@@ -114,7 +114,7 @@ def song_table(plays: pd.DataFrame) -> pd.DataFrame:
 
 def artist_table(plays: pd.DataFrame) -> pd.DataFrame:
     """Every artist in `plays`, most time first: columns as in `song_table`, but with the number of `songs`."""
-    listened = _listened(plays)
+    listened = counted(plays)
     by_artist = listened.groupby(listened[ARTIST].astype("object").rename("name"))
     table: pd.DataFrame = by_artist.agg(songs=("spotify_track_uri", "nunique"), **_TOTALS)
     table = table.assign(hours=table["hours"] / MS_PER_HOUR)
@@ -140,16 +140,12 @@ def plain(text: str) -> str:
     return "".join(c for c in letters if not unicodedata.combining(c)).translate(_PLAIN_LETTERS)
 
 
-def _listened(music: pd.DataFrame) -> pd.DataFrame:
-    return music[music["ms_played"] >= FULL_LISTEN_MS]
-
-
 def _profiles(
     music: pd.DataFrame, item: pd.Series, eras: list[Era], weights: pd.Series | None, min_plays: int
 ) -> pd.DataFrame:
     """What artists and songs have in common, by `item`: the artist or song of each play in `music`."""
     item = item.astype("object").rename("item")
-    plays = _listened(music.assign(item=item))  # in this order: an empty table would take over all of `item`
+    plays = counted(music.assign(item=item))  # in this order: an empty table would take over all of `item`
     totals = plays.groupby("item").agg(
         plays=("ts", "size"), ms=("ms_played", "sum"), first=("ts", "min"), last=("ts", "max")
     )

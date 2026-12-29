@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.export import filter_by_date, history_files, load_history, read_history_files, tracks_only
+from leitmotif.export import counted, filter_by_date, history_files, load_history, read_history_files, tracks_only
 
 from .conftest import history_from, play, write_export
 
@@ -106,3 +106,9 @@ def test_an_unreadable_play_is_named(tmp_path, damage, message):
     write_export(tmp_path, {"second.json": [good, bad, bad, bad]})
     with pytest.raises(ValueError, match="and 2 more like it"):
         read_history_files(files)
+
+
+def test_a_play_counts_from_30_seconds(tmp_path):
+    lengths = [29_999, 30_000, 200_000]
+    records = [play(f"2024-01-0{day}T10:00:00Z", "a", ms=ms) for day, ms in enumerate(lengths, 1)]
+    assert counted(history_from(tmp_path, records))["ms_played"].tolist() == [30_000, 200_000]

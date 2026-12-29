@@ -5,6 +5,7 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.export import counted
 from leitmotif.patterns import (
     DEVICE_ORDER,
     START_ORDER,
@@ -17,7 +18,6 @@ from leitmotif.patterns import (
     starts,
 )
 from leitmotif.periods import DAY, Period
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.sessions import session_lengths, sessions
 from leitmotif.skips import early_skips
 from leitmotif.web.library import Library
@@ -36,8 +36,8 @@ def habits_of(library: Library, text: str) -> Habits:
     calendar = library.calendar()
     period = calendar.period(text)
     plays = library.plays(period)
-    heard = plays[plays["ms_played"] >= FULL_LISTEN_MS]
-    every = library.merged[library.merged["ms_played"] >= FULL_LISTEN_MS]
+    heard = counted(plays)
+    every = counted(library.merged)
     top = songs_page(library, text).rows
     return Habits(
         period=period_info(calendar, period),

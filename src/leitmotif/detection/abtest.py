@@ -20,12 +20,11 @@ import pandas as pd
 
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era, music_eras_only
-from leitmotif.export import ARTIST, filter_by_date
+from leitmotif.export import ARTIST, counted, filter_by_date, tracks_only
 from leitmotif.files import write_text
 from leitmotif.paths import DATA_DIR
-from leitmotif.scoring import FULL_LISTEN_MS
 from leitmotif.songs import merge_releases
-from leitmotif.stats import plays, top_artists
+from leitmotif.stats import top_artists
 
 AB_DIR = DATA_DIR / "ab"
 Side = Literal["A", "B"]
@@ -170,7 +169,7 @@ def describe_eras(
     lines = []
     merged = merge_releases(history)
     for era in music_eras_only(eras):
-        part = plays(filter_by_date(history, era.start, era.end), min_ms_played=FULL_LISTEN_MS)
+        part = counted(tracks_only(filter_by_date(history, era.start, era.end)))
         names = top_artists(part, limit=artists)[ARTIST].tolist()
         top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0, merged=merged)["name"].tolist()
         lines.append(f"{era.start} to {era.end} ({era.days // 7} w): {', '.join(names)} | {'; '.join(top)}")
