@@ -5,7 +5,7 @@ from spotipy.oauth2 import SpotifyOauthError
 from urllib3 import HTTPResponse
 
 from leitmotif import first_run
-from leitmotif.client import RateLimited, _ShortRetry, spotify_credentials
+from leitmotif.client import NoSpotifyApp, RateLimited, _ShortRetry, spotify_client, spotify_credentials
 from leitmotif.eras import load_eras
 from leitmotif.first_run import check_setup, keep_eras, song_weights
 
@@ -42,7 +42,7 @@ def test_song_weights_go_on_when_the_limit_is_reached(history, monkeypatch, tmp_
             return {"tracks": [{"duration_ms": 400_000, "external_ids": {}} for _ in uris]}
 
     sp = Limited()
-    weights = song_weights(sp, history)
+    weights = song_weights(history, sp)
     assert sp.asked[0] == "spotify:track:a"  # the most played one
     assert "1 of 3 songs" in capsys.readouterr().out
     assert weights.iloc[0] == pytest.approx(0.5 * weights.iloc[3])  # half of "a"; "b" is unknown, so it counts in full
@@ -58,7 +58,7 @@ def test_check_setup_says_what_is_missing(export_dir, tmp_path, monkeypatch, cap
 @pytest.mark.parametrize(
     ("error", "hint"),
     [
-        (KeyError("SPOTIFY_CLIENT_ID"), "SPOTIFY_CLIENT_ID is missing"),
+        (NoSpotifyApp("SPOTIFY_CLIENT_ID is missing"), "SPOTIFY_CLIENT_ID is missing"),
         (spotipy.SpotifyException(403, -1, "no"), "Premium"),
         (spotipy.SpotifyException(500, -1, "oops"), "refused the request: oops"),
         (SpotifyOauthError("invalid_client"), "doesn't accept the client ID and secret"),
@@ -70,15 +70,32 @@ def test_app_problems_are_explained(monkeypatch, error, hint):
     def failing():
         raise error
 
-    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", "secret"))
     monkeypatch.setattr(first_run, "spotify_client", failing)
     assert hint in first_run._app_problem()
 
 
-def test_empty_credentials_are_explained_without_asking_spotify(monkeypatch):
-    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", ""))
-    monkeypatch.setattr(first_run, "spotify_client", lambda: pytest.fail("asked Spotify"))
-    assert "is empty in .env" in first_run._app_problem()
+@pytest.mark.parametrize(
+    ("file", "text", "hint"),
+    [
+        (None, "", "SPOTIFY_CLIENT_ID is missing; copy .env.example"),
+        (".env", "SPOTIFY_CLIENT_ID=\nSPOTIFY_CLIENT_SECRET=\n", "SPOTIFY_CLIENT_ID is empty or missing in .env"),
+        (".env", "SPOTIFY_CLIENT_ID=a\n", "SPOTIFY_CLIENT_SECRET is empty or missing in .env"),
+        (".env.txt", "SPOTIFY_CLIENT_ID=a\nSPOTIFY_CLIENT_SECRET=b\n", "rename it to .env"),
+    ],
+)
+def test_a_missing_app_is_explained(history, tmp_path, monkeypatch, capsys, file, text, hint):
+    monkeypatch.setattr("leitmotif.client.REPO_ROOT", tmp_path)
+    for name in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"):
+        monkeypatch.setenv(name, "")
+    if file:
+        (tmp_path / file).write_text(text, encoding="utf-8")
+    with pytest.raises(NoSpotifyApp, match=hint):
+        spotify_client()
+    assert hint in first_run._app_problem()
+    weights = song_weights(history)  # goes on
+    assert len(weights) and weights.notna().all()
+    printed = capsys.readouterr().out
+    assert hint in printed and "Details of 0 of 3 songs" in printed
 
 
 def test_working_app_has_no_problem(monkeypatch):
@@ -86,7 +103,6 @@ def test_working_app_has_no_problem(monkeypatch):
         def track(self, uri):
             return {}
 
-    monkeypatch.setattr(first_run, "spotify_credentials", lambda: ("id", "secret"))
     monkeypatch.setattr(first_run, "spotify_client", Working)
     assert first_run._app_problem() is None
 

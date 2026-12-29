@@ -9,7 +9,7 @@ import spotipy
 from dotenv import load_dotenv
 from requests.adapters import HTTPAdapter
 from spotipy.cache_handler import CacheFileHandler, MemoryCacheHandler
-from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
+from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
 from spotipy.util import Retry
 from urllib3 import BaseHTTPResponse
 
@@ -27,6 +27,26 @@ class RateLimited(RuntimeError):
         self.seconds = seconds
         self.until = dt.datetime.now() + dt.timedelta(seconds=seconds)
         super().__init__(f"Spotify's request limit is reached; try again after {self.until:%Y-%m-%d %H:%M}")
+
+
+class NoSpotifyApp(RuntimeError):
+    """The client ID or secret of your Spotify app isn't known; the message says what to do."""
+
+
+# What can go wrong when asking Spotify for something; `explain` puts it in words
+PROBLEMS = (NoSpotifyApp, RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException)
+
+
+def explain(problem: Exception) -> str:
+    """What one of the `PROBLEMS` means and what to do about it."""
+    if isinstance(problem, SpotifyOauthError):
+        return "Spotify doesn't accept the client ID and secret in .env; copy them again from the app's settings"
+    if isinstance(problem, spotipy.SpotifyException):
+        hint = " (does the app's owner have Spotify Premium? It is required)" if problem.http_status == 403 else ""
+        return f"Spotify refused the request: {problem.msg.strip()}{hint}"
+    if isinstance(problem, requests.RequestException):
+        return "Can't reach Spotify; check your internet connection"
+    return str(problem)
 
 
 class _ShortRetry(Retry):  # type: ignore[misc]  # spotipy has no type hints
@@ -63,9 +83,22 @@ def _session() -> requests.Session:
 
 
 def spotify_credentials() -> tuple[str, str]:
-    """SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from `.env` or, if not there, the environment."""
+    """SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET from `.env` or, if not there, the environment. Raises `NoSpotifyApp`
+    if one is missing or empty."""
     load_dotenv(REPO_ROOT / ".env", override=True)  # so a corrected .env counts without a restart
-    return os.environ["SPOTIFY_CLIENT_ID"], os.environ["SPOTIFY_CLIENT_SECRET"]
+    client_id, client_secret = (
+        os.environ.get(name, "").strip() for name in ("SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET")
+    )
+    if client_id and client_secret:
+        return client_id, client_secret
+    if (REPO_ROOT / ".env").exists():
+        todo = "is empty or missing in .env; fill it in"
+    elif (REPO_ROOT / ".env.txt").exists():
+        todo = "is missing: your file is called .env.txt, though Windows may hide the .txt; rename it to .env"
+    else:
+        todo = "is missing; copy .env.example to .env and fill it in"
+    name = "SPOTIFY_CLIENT_SECRET" if client_id else "SPOTIFY_CLIENT_ID"
+    raise NoSpotifyApp(f"{name} {todo}, see step 2 of notebooks/getting_started.ipynb")
 
 
 def spotify_client(scope: str | None = None) -> spotipy.Spotify:
@@ -74,7 +107,8 @@ def spotify_client(scope: str | None = None) -> spotipy.Spotify:
     Without `scope`: app-only access (client credentials), enough for public catalogue data.
     With `scope` (e.g. "playlist-modify-private"): user login via OAuth. The redirect URI comes from
     SPOTIFY_REDIRECT_URI and must be registered in the Spotify app; the token is cached in the repo root.
-    Raises `RateLimited` instead of waiting when Spotify asks for more than a minute.
+    Raises `NoSpotifyApp` without an app's ID and secret, and `RateLimited` instead of waiting when Spotify asks
+    for more than a minute.
     """
     client_id, client_secret = spotify_credentials()
     if scope is None:

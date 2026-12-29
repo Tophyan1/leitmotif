@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from leitmotif import new_export
-from leitmotif.client import RateLimited
+from leitmotif.client import NoSpotifyApp, RateLimited
 from leitmotif.eras import save_eras
 from leitmotif.new_export import ExportError, era_changes, import_export
 
@@ -93,9 +93,10 @@ def test_failure_before_the_switch_changes_nothing(tmp_path, current):
     assert [f.name for f in current.parent.iterdir()] == ["history"]
 
 
-def test_request_limit_only_skips_the_era_comparison(tmp_path, current, capsys):
+@pytest.mark.parametrize("problem", [RateLimited(3600), NoSpotifyApp("no app")])
+def test_request_limit_or_no_app_only_skips_the_era_comparison(tmp_path, current, capsys, problem):
     def limited(history):
-        raise RateLimited(3600)
+        raise problem
 
     assert import_export(zipped(tmp_path, NEWER), current, detect=limited)
     assert contents(current) == contents(tmp_path / "download")

@@ -57,14 +57,14 @@ def project(folder, records):
     return folder
 
 
-def run_notebook(path, cells):
-    """Run `cells` as the notebook at `path`, without network; returns what they printed."""
+def run_notebook(path, cells, app="x"):
+    """Run `cells` as the notebook at `path`, without network; returns what they printed. `app` is its ID and secret."""
     notebook = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps(notebook | {"cells": cells}), encoding="utf-8")
     env = os.environ | {
         "PYTHONPATH": str(path.parents[1] / "src"),
-        "SPOTIFY_CLIENT_ID": "x",
-        "SPOTIFY_CLIENT_SECRET": "x",
+        "SPOTIFY_CLIENT_ID": app,
+        "SPOTIFY_CLIENT_SECRET": app,
         "HTTPS_PROXY": NO_NETWORK,
         "https_proxy": NO_NETWORK,
     }
@@ -79,11 +79,19 @@ def run_notebook(path, cells):
 
 @pytest.mark.slow
 @pytest.mark.parametrize(
-    "records, expected", [(podcasts(), "has no music"), (two_tastes(), "Your music history is at http://127.0.0.1:")]
+    "records, app, expected",
+    [
+        (podcasts(), "x", "has no music"),
+        (two_tastes(), "x", "Your music history is at http://127.0.0.1:"),
+        (two_tastes(), "", "Details of 0 of 10 songs"),
+    ],
+    ids=["podcasts", "music", "no Spotify app"],
 )
-def test_getting_started_runs(tmp_path, records, expected):
+def test_getting_started_runs(tmp_path, records, app, expected):
     """Creating playlists is left out."""
     path = project(tmp_path, records) / "notebooks" / "getting_started.ipynb"
+    if not app:
+        shutil.rmtree(tmp_path / "data" / "cache")
     export = write_export(tmp_path / "download", {"Streaming_History_Audio_2024.json": records})
     every = code_cells(json.loads(path.read_text(encoding="utf-8")))
     cells = [cell for cell in every if "PLAYLIST_SCOPE" not in "".join(cell["source"])]
@@ -92,7 +100,8 @@ def test_getting_started_runs(tmp_path, records, expected):
     assert 'EXPORT = r""' in first
     no_browser = "import webbrowser\nwebbrowser.open = print\n"
     cells[0]["source"] = no_browser + first.replace('EXPORT = r""', f"EXPORT = {str(export)!r}")
-    assert expected in run_notebook(path, cells)
+    assert expected in run_notebook(path, cells, app)
+    assert (tmp_path / "data" / "detected-eras.toml").exists() == (records != podcasts())
 
 
 @pytest.mark.slow

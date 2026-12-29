@@ -113,6 +113,7 @@ main > section { padding: 44px var(--gutter) 8px; }
 .faces li { flex: 0 0 132px; text-align: center; }
 .faces .picture { border-radius: 50%; }
 .faces span:not(.picture) { color: var(--muted); }
+.missing p { max-width: 70ch; color: var(--muted); }
 .note { max-width: 70ch; margin: -10px 0 20px; color: var(--muted); }
 .row .facts { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 20px 24px; margin: 0; }
 .row .facts dt { color: var(--muted); }

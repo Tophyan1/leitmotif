@@ -6,6 +6,7 @@ import requests
 from fastapi.testclient import TestClient
 
 from leitmotif import eras
+from leitmotif.client import NoSpotifyApp
 from leitmotif.web import __main__ as command
 from leitmotif.web import run
 from leitmotif.web.app import create_app
@@ -466,13 +467,17 @@ def test_a_picture_that_is_not_there(pictured):
     assert client.get("/covers/unknown").status_code == 404
 
 
+def no_app():
+    raise NoSpotifyApp("SPOTIFY_CLIENT_ID is missing")
+
+
 def test_the_command(tmp_path, history, monkeypatch, capsys):
     ran = []
     monkeypatch.setattr(command, "history_files", lambda: ["file"])
     monkeypatch.setattr(command, "load_history", lambda: history)
     monkeypatch.setattr(command, "Library", lambda history: Library(history, {}))
     monkeypatch.setattr(command.uvicorn, "run", lambda app, **options: ran.append(options))
-    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    monkeypatch.setattr(run, "spotify_client", no_app)
     command.main(["--no-browser", "--update", "--port", "8751"])
     assert (ran[0]["host"], ran[0]["port"]) == ("127.0.0.1", 8751)
     printed = capsys.readouterr().out
@@ -493,7 +498,7 @@ def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
 def test_a_site_from_a_notebook(history, monkeypatch):
     opened = []
     monkeypatch.setattr(run.webbrowser, "open", opened.append)
-    monkeypatch.setattr(run, "spotify_client", lambda: {}["SPOTIFY_CLIENT_ID"])
+    monkeypatch.setattr(run, "spotify_client", no_app)
     monkeypatch.setattr(run, "in_use", lambda port: True)  # so it takes a free one
     try:
         first = run.open_site(history)
@@ -523,3 +528,21 @@ def test_the_best_90_days_count_remixes_together(tmp_path):
     found = site(history_from(tmp_path, plays("a", 1, 18, "A") + remix)).get("/api/timeline").json()
     assert sorted(one["name"] for one in found["week"]) == ["Song a", "Song a - Night Remix"]
     assert [(one["name"], one["plays"]) for one in found["quarter"]] == [("Song a", 36)]
+
+
+def test_what_was_not_fetched_from_spotify_yet(tmp_path, history):
+    def missing():
+        return site(history).get("/api/history").json()["missing"]
+
+    def save(kind, details):
+        (tmp_path / "cache").mkdir(exist_ok=True)
+        (tmp_path / "cache" / f"{kind}.json").write_text(json.dumps(details), encoding="utf-8")
+
+    song = {"name": "Song", "duration_ms": 200_000, "artists": [{"uri": "spotify:artist:A", "name": "A"}]}
+    assert missing() == {"songs": 3, "all_songs": True, "artists": 0}
+    unplayed = song | {"artists": [{"uri": "spotify:artist:B", "name": "B"}]}
+    save("tracks", {"spotify:track:a": song, "spotify:track:unplayed": unplayed})
+    assert missing() == {"songs": 2, "all_songs": False, "artists": 1}
+    save("tracks", {"spotify:track:a": song, "spotify:track:b": None, "spotify:track:stray": None})  # not on Spotify
+    save("artists", {"spotify:artist:A": None})
+    assert missing() == {"songs": 0, "all_songs": False, "artists": 0}

@@ -45,6 +45,14 @@ class Bar(BaseModel):
     period: str | None  # the ID of the bar's own period; days have none
 
 
+class MissingDetails(BaseModel):
+    """What hasn't been fetched from Spotify yet, so covers, pictures or genres are missing."""
+
+    songs: int
+    all_songs: bool
+    artists: int
+
+
 class History(BaseModel):
     """What there is to choose from."""
 
@@ -52,6 +60,7 @@ class History(BaseModel):
     last: str
     months: list[Bar]  # from the start of regular listening
     era_sets: list[EraSet]
+    missing: MissingDetails
 
 
 class Numbers(BaseModel):

@@ -13,6 +13,15 @@ export function Picture({ src, big }) {
     : html`<span class="picture"></span>`;
 }
 
+/** Why covers, pictures or genres are missing; nothing if the details of all songs and artists were fetched. */
+export function Missing({ missing: { songs, all_songs, artists } }) {
+  const fetch = html`Start the website with <code>--update</code> to fetch them.`;
+  if (all_songs) return html`<section class="missing"><p>Covers and genres are missing, because the details of your songs haven't been fetched from Spotify. Step 2 of the getting-started notebook shows how to connect an app; after that, start the website with <code>--update</code>.</p></section>`;
+  if (songs) return html`<section class="missing"><p>${count(songs, "song")} ${songs === 1 ? "has" : "have"} no cover or genres yet. ${fetch}</p></section>`;
+  if (artists) return html`<section class="missing"><p>${count(artists, "artist")} ${artists === 1 ? "has" : "have"} no picture or genres yet. ${fetch}</p></section>`;
+  return null;
+}
+
 /** Covers in rows; the first two larger unless `even`. */
 export const SongWall = ({ songs, even }) => html`<ol class=${even ? "wall even" : "wall"}>${songs.map((song) => html`<li key=${song.uri}>
   <${SongLink} uri=${song.uri}><${Picture} src=${song.cover} /><b>${song.name}</b><//>

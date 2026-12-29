@@ -420,6 +420,32 @@ def test_the_first_song_to_100_plays(page, address):
     expect(page).to_have_url(f"{address}/?period=2024-04-20..2024-04-20")
 
 
+@pytest.mark.parametrize(
+    ("missing", "text"),
+    [
+        ({"songs": 9, "all_songs": True, "artists": 0}, "Covers and genres are missing, because"),
+        ({"songs": 1, "all_songs": False, "artists": 4}, "1 song has no cover or genres yet. Start the website with"),
+        ({"songs": 0, "all_songs": False, "artists": 4}, "4 artists have no picture or genres yet."),
+        ({"songs": 0, "all_songs": False, "artists": 0}, None),
+    ],
+)
+def test_missing_details_are_explained(page, address, missing, text):
+    def answer(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=response.json() | {"missing": missing})
+
+    page.route("**/api/history", answer)
+    for path in ("/", "/taste"):
+        page.goto(f"{address}{path}")
+        expect(page.locator("h1")).to_be_visible()
+        expect(page.locator(".missing")).to_have_count(1 if text else 0)
+        if text:
+            expect(page.locator(".missing")).to_contain_text(text)
+    page.goto(f"{address}/songs")
+    expect(page.locator("h1")).to_have_text("Songs")
+    expect(page.locator(".missing")).to_have_count(0)
+
+
 def test_titles_are_only_text(page, address):
     page.goto(f"{address}/?period=2024")
     expect(page.locator(".wall b").first).to_have_text(TITLE)
