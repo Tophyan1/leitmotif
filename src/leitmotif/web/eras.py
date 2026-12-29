@@ -9,10 +9,10 @@ from leitmotif.eras import Era
 from leitmotif.export import counted
 from leitmotif.overview import overview, top_artists
 from leitmotif.periods import DAY, Calendar, Period
-from leitmotif.songs import song_titles
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
 from leitmotif.web.periods import period_info
+from leitmotif.web.playlists import different_covers, playlist_of
 from leitmotif.web.timeline import obsessions_in
 
 DEFINING_SONGS = 10
@@ -46,9 +46,10 @@ def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory 
         number=eras.index(period) + 1,
         count=len(eras),
         story=period.description or _mostly(library.plays(period)),
-        covers=_covers(ranked, MOSAIC),
+        covers=different_covers(ranked, MOSAIC),
         defining=ranked[:DEFINING_SONGS],
         obsessions=obsessions_in(library, period, "week")[:OBSESSIONS],
+        playlist=playlist_of(library, period),
     )
 
 
@@ -61,7 +62,7 @@ def _card(library: Library, era: Period) -> EraCard:
         first=era.start.isoformat(),
         last=min(era.end - DAY, max(library.last, era.start)).isoformat(),
         hours=0 if numbers.empty else round(float(numbers["hours"].iloc[0]), 1),
-        covers=_covers(_ranked(library, era), CARD_COVERS),
+        covers=different_covers(_ranked(library, era), CARD_COVERS),
     )
 
 
@@ -89,16 +90,6 @@ def _ranked(library: Library, period: Period) -> list[Song]:
         ]
 
     return library.once(("defining songs", period.start, period.end), calculate)
-
-
-def _covers(songs: list[Song], count: int) -> list[str]:
-    """Different covers, and one per song: its edits and remixes often have the same picture on another release."""
-    titles = song_titles(pd.Series([song.name for song in songs], dtype="object"))
-    covers: dict[tuple[str, str], str] = {}
-    for title, song in zip(titles, songs, strict=True):
-        if song.cover:
-            covers.setdefault((title, song.artist), song.cover)
-    return list(dict.fromkeys(covers.values()))[:count]
 
 
 def _mostly(plays: pd.DataFrame) -> str:

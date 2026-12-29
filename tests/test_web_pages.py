@@ -13,6 +13,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 
 from leitmotif import eras
 from leitmotif.lookup import _PLAIN_LETTERS, plain
+from leitmotif.playlists.registry import RegisteredPlaylist, save_registry
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.run import prepare
@@ -53,7 +54,10 @@ def address(tmp_path_factory):
     (folder / "cache" / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
-        library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file})
+        registry = folder / "playlists.toml"
+        made = [("Winter songs", "w1", "era", f"{file}#Winter songs"), ("Lost", "l1", "era", f"{file}#Lost")]
+        save_registry([RegisteredPlaylist(*one) for one in [*made, ("Obsessions", "o1", "obsessions")]], registry)
+        library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file}, registry)
         prepare(library)  # as the site does; the tests themselves have an empty cache
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
@@ -460,6 +464,24 @@ def test_missing_details_are_explained(page, address, missing, text):
     page.goto(f"{address}/songs")
     expect(page.locator("h1")).to_have_text("Songs")
     expect(page.locator(".missing")).to_have_count(0)
+
+
+def test_the_playlists(page, address):
+    page.goto(f"{address}/playlists?period=2024")
+    expect(page.locator("h2")).to_have_text(["Across all eras", "Detected eras"])
+    expect(page.locator(".cards li", has_text="Lost")).to_contain_text("Has a problem")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("link", name="Winter songs").click()
+    expect(page.locator("h1")).to_have_text("Winter songs")
+    expect(page.get_by_role("link", name="Open in Spotify")).to_have_attribute("href", re.compile("/playlist/w1$"))
+    expect(page.locator(".music tbody tr").first).to_contain_text("Song s")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("link", name="About this era").click()
+    expect(page.locator("h1")).to_have_text("Winter songs")
+    page.get_by_role("link", name="See its playlist").click()
+    expect(page).to_have_url(re.compile("/playlist\\?id=w1"))
+    page.goto(f"{address}/playlist?id=l1")
+    expect(page.get_by_role("status").first).to_contain_text("Lost")
 
 
 def test_titles_are_only_text(page, address):

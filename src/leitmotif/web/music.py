@@ -9,7 +9,7 @@ from leitmotif.export import ARTIST, counted
 from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles, song_table
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
-from leitmotif.web.library import ERA_LABELS, Library
+from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
     ArtistPage,
     ArtistRow,
@@ -30,10 +30,6 @@ from leitmotif.web.periods import period_info
 Kind = Literal["song", "artist"]
 TOP_SONGS = 10
 FOUND = 6  # results shown per kind
-
-
-class NotFound(LookupError):
-    """There is no such song or artist in the history."""
 
 
 def songs_page(library: Library, text: str, artist: str | None = None) -> Songs:

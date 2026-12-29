@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 
@@ -7,12 +8,15 @@ from fastapi.testclient import TestClient
 
 from leitmotif import eras
 from leitmotif.client import NoSpotifyApp
+from leitmotif.playlists.refresh import playlist_tracks_for
+from leitmotif.playlists.registry import RegisteredPlaylist, current_entry, load_registry, save_registry
+from leitmotif.scoring import play_weights
 from leitmotif.web import __main__ as command
 from leitmotif.web import run
 from leitmotif.web.app import create_app
-from leitmotif.web.eras import _covers
 from leitmotif.web.library import Library
 from leitmotif.web.models import Song
+from leitmotif.web.playlists import different_covers
 
 from .conftest import era, history_from, play, plays
 from .test_pictures import Web, jpeg
@@ -191,7 +195,7 @@ def test_a_mosaic_shows_each_song_once():
     names = ["Song", "Song - DJ Edit", "Other", "None", "Same album"]
     covers = ["/1", "/2", "/3", None, "/3"]
     songs = [Song(name=n, artist="A", uri=n, plays=1, cover=c) for n, c in zip(names, covers, strict=True)]
-    assert _covers(songs, 9) == ["/1", "/3"]
+    assert different_covers(songs, 9) == ["/1", "/3"]
 
 
 def get(client, page, **asked):
@@ -548,3 +552,63 @@ def test_what_was_not_fetched_from_spotify_yet(tmp_path, history):
     save("tracks", {"spotify:track:a": song, "spotify:track:b": None, "spotify:track:stray": None})  # not on Spotify
     save("artists", {"spotify:artist:A": None})
     assert missing() == {"songs": 0, "all_songs": False, "artists": 0}
+
+
+@pytest.fixture
+def playlists(tmp_path, history):
+    """A site with playlists: an era's, one across all eras, one whose era is gone and one of an unknown kind."""
+    file, registry = tmp_path / "eras.toml", tmp_path / "registry.toml"
+    eras.save_eras([era("Era 1 · One", "2023-01-01", "2023-03-01"), era("Two", "2024-01-01", "2024-02-11")], file)
+    save_registry(
+        [
+            RegisteredPlaylist("Gone", "p3", "era", f"{file}#Gone", dt.date(2020, 1, 1), dt.date(2020, 2, 1)),
+            RegisteredPlaylist("Two", "p2", "era", f"{file}#Two", dt.date(2024, 1, 1), dt.date(2024, 2, 11)),
+            RegisteredPlaylist("First", "p1", "era", f"{file}#Era 1 · One"),
+            RegisteredPlaylist("Obsessions", "p4", "obsessions"),
+            RegisteredPlaylist("Strange", "p5", "strange"),
+            RegisteredPlaylist("Lost", "p6", "evergreens", str(tmp_path / "nothing.toml")),
+        ],
+        registry,
+    )
+    return TestClient(create_app(Library(history, {"detected": file}, registry)), base_url="http://127.0.0.1:8750")
+
+
+def test_the_playlists(playlists):
+    sets = {one["label"]: one["playlists"] for one in get(playlists, "playlists")["sets"]}
+    assert list(sets) == ["Across all eras", "Detected eras"]
+    assert [p["name"] for p in sets["Detected eras"]] == ["Gone", "First", "Two"]  # by date
+    gone, first, two = sets["Detected eras"]
+    assert (first["era"], first["first"], first["last"]) == ("era:detected:2023-01-01", "2023-01-01", "2023-02-28")
+    assert first["problem"] is None and first["song_count"] == 1 and two["song_count"] == 1
+    assert "Gone" in gone["problem"] and gone["era"] is None and gone["song_count"] == 0
+    obsessions, strange, lost = sets["Across all eras"]
+    assert obsessions["problem"] is None and obsessions["era"] is None
+    assert "strange" in strange["problem"] and "nothing.toml, is missing" in lost["problem"]
+
+
+def test_a_playlist_and_its_era(playlists):
+    page = get(playlists, "playlist", id="p2")
+    assert [(song["name"], song["plays"]) for song in page["songs"]] == [("Song b", 84)]
+    assert overview(playlists, "era:detected:2024-01-01")["era"]["playlist"] == {"id": "p2", "song_count": 1}
+    assert get(playlists, "playlist", id="p3")["songs"] == []
+    assert playlists.get("/api/playlist", params={"id": "unknown"}).status_code == 404
+
+
+def test_a_playlist_follows_its_changed_era(playlists, tmp_path):
+    assert get(playlists, "playlist", id="p2")["songs"]
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("Two", "2023-01-01", "2023-02-01")], file)
+    os.utime(file, ns=(1, 1))
+    assert [song["name"] for song in get(playlists, "playlist", id="p2")["songs"]] == ["Song a"]
+
+
+def test_a_site_without_playlists(client):
+    assert get(client, "playlists")["sets"] == []
+    assert overview(client, "era:detected:2024-01-01")["era"]["playlist"] is None
+
+
+def test_playlists_have_the_songs_a_refresh_gives_them(playlists, history, tmp_path):
+    for entry in load_registry(tmp_path / "registry.toml"):
+        if entry.id in ("p1", "p2", "p4"):
+            expected = playlist_tracks_for(current_entry(entry), history, play_weights(history))
+            assert [song["uri"] for song in get(playlists, "playlist", id=entry.id)["songs"]] == expected

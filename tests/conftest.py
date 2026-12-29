@@ -98,6 +98,12 @@ def no_personal_cache(tmp_path, monkeypatch):
     monkeypatch.setattr("leitmotif.metadata.CACHE_DIR", tmp_path / "cache")
 
 
+@pytest.fixture(autouse=True)
+def no_personal_playlists(tmp_path, monkeypatch):
+    """The website in tests doesn't show the real playlists."""
+    monkeypatch.setattr("leitmotif.web.library.REGISTRY_FILE", tmp_path / "playlists.toml")
+
+
 @pytest.fixture
 def export_dir(tmp_path):
     return write_export(

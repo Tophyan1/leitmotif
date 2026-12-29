@@ -5,7 +5,7 @@ import { compared, Facts, facts, Listening } from "./overview.js";
 import { Picker, span } from "./periods.js";
 import { ArtistLink, Artists, Picture, SongLink, SongList, SongWall } from "./songs.js";
 
-const Mosaic = ({ covers, size, big }) =>
+export const Mosaic = ({ covers, size, big }) =>
   html`<span class="mosaic" style=${{ "--across": size }}>${Array.from({ length: size * size }, (_, i) => html`<${Picture} big=${big} src=${covers[i]} />`)}</span>`;
 
 export function EraHead({ page, choices, go }) {
@@ -32,6 +32,7 @@ export function EraOverview({ page, go }) {
     <section><h2>Songs that define it</h2>
       <p class="note">Played a lot then, and more than at other times.</p>
       <${SongWall} songs=${era.defining} />
+      ${era.playlist && html`<p class="more"><${Link} to="/playlist" id=${era.playlist.id}>See its playlist, ${count(era.playlist.song_count, "song")}<//></p>`}
     </section>
     ${era.obsessions.length > 0 && html`<section><h2>Obsessions that began here</h2>
       <ul class="weeks">${era.obsessions.map((found) => html`<li key=${found.uri}>
