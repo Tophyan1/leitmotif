@@ -91,9 +91,9 @@ def test_a_fractional_offline_timestamp_is_rounded(tmp_path):
 @pytest.mark.parametrize(
     ("damage", "message"),
     [
-        ({"ms_played": None}, "Entry 2 of second.json has no readable ms_played"),
+        ({"ms_played": None}, "Entry 2 of second.json has no readable ms_played: it is missing"),
         ({"ts": "yesterday"}, "Entry 2 of second.json has no readable ts: 'yesterday'"),
-        ({"ts": None}, "Entry 2 of second.json has no readable ts"),
+        ({"ts": None}, "Entry 2 of second.json has no readable ts: it is missing"),
     ],
 )
 def test_an_unreadable_play_is_named(tmp_path, damage, message):

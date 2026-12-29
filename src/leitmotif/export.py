@@ -131,8 +131,10 @@ def _check_readable(df: pd.DataFrame, places: list[tuple[str, int]]) -> None:
         bad = values.isna().to_numpy().nonzero()[0]
         if len(bad):
             file, number = places[bad[0]]
+            value = df[column].iloc[bad[0]]
+            found = "it is missing" if pd.isna(value) else repr(value)
             more = f" (and {len(bad) - 1:,} more like it)" if len(bad) > 1 else ""
-            raise ValueError(f"Entry {number:,} of {file} has no readable {column}: {df[column].iloc[bad[0]]!r}{more}")
+            raise ValueError(f"Entry {number:,} of {file} has no readable {column}: {found}{more}")
 
 
 def _play_ends(df: pd.DataFrame) -> pd.Series:
