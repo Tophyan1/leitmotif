@@ -92,7 +92,7 @@ export function Picker({ choices, period: chosen, go, name }) {
     ${!name && step(period.next, "›", "Next period")}
     <button type="button" aria-expanded=${open} onClick=${() => setOpen(!open)}>Other dates</button>
     ${open && html`<form key=${period.id} onSubmit=${submit}>
-      <label>From <input type="date" name="first" required value=${period.first} min=${choices.first} max=${choices.last} /></label>
+      <label>From <input type="date" name="first" required value=${period.first > choices.first ? period.first : choices.first} min=${choices.first} max=${choices.last} /></label>
       <label>to <input type="date" name="last" required value=${period.last < choices.last ? period.last : choices.last} min=${choices.first} max=${choices.last} /></label>
       <button type="submit">Show</button>
     </form>`}

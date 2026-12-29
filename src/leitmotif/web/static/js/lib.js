@@ -24,7 +24,7 @@ export function useServer(address) {
     fetch(address, { signal: stop.signal })
       .then(async (response) => {
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw new Error(data?.detail ?? "The server could not answer. Its window may say why.");
+        if (!response.ok || !data) throw new Error(typeof data?.detail === "string" ? data.detail : "The server could not answer. Its window may say why.");
         setState({ data, from: address, error: null, loading: false });
       })
       .catch((error) => {
