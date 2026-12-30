@@ -90,13 +90,15 @@ def year_story(library: Library, period: Period) -> YearStory | None:
     )
 
 
-def _month_tops(library: Library, year: Period) -> list[MonthTop]:
-    plays = library.plays(year)
+def _month_tops(library: Library, period: Period) -> list[MonthTop]:
+    """The favourites of each month in a year or of all time, as far as there is any history."""
+    plays = library.plays(period)
     songs: list[Any] = list(top_songs(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
     artists: list[Any] = list(top_artists(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
     song_of = {row.Index: _song(library, row) for row in songs}
     artist_of = {row.Index: _artist(library, row) for row in artists}
-    start, end = max(year.start, library.first.replace(day=1)), min(year.end - DAY, library.last)
+    first = library.regular if period.kind == "all" else library.first.replace(day=1)
+    start, end = max(period.start, first), min(period.end - DAY, library.last)
     return [
         MonthTop(
             period=str(bar.period),
@@ -130,6 +132,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         artists=[_artist(library, row) for row in artists],
         day=day_story(library, period),
         calendar=calendar_of(library, period),
+        months=_month_tops(library, period) if period.kind == "all" else [],
     )
 
 

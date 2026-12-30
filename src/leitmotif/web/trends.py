@@ -1,5 +1,6 @@
 """Shares over the chosen period and per quarter, as the charts of Habits and Taste need them."""
 
+from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
@@ -13,9 +14,9 @@ def shares_of(labels: pd.Series, order: list[str]) -> list[float | None] | None:
     return rounded(labels.value_counts(normalize=True).reindex(order, fill_value=0.0))
 
 
-def quarters(table: pd.DataFrame, order: list[str], missing: float | None = None) -> list[Part]:
+def quarters(table: pd.DataFrame, order: Sequence[str | int], missing: float | None = None) -> list[Part]:
     """A part per quarter; `missing` is what a share is that isn't in the table, in a quarter that has others."""
-    rows: list[Any] = list(table.reindex(columns=order).iterrows())
+    rows: list[Any] = list(table.reindex(columns=list(order)).iterrows())
     return [
         Part(
             start=f"{start:%Y-%m-%d}",

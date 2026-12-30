@@ -16,6 +16,8 @@ export const day = (iso) => format(iso, { day: "numeric", month: "short", year: 
 export const longDay = (iso) => format(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(",", "");
 export const month = (iso) => format(iso, { month: "short", year: "numeric" });
 export const dayMonth = (iso) => format(iso, { day: "numeric", month: "short" });
+export const monthName = (iso) => format(iso, { month: "long" });
+export const longMonth = (iso) => format(iso, { month: "long", year: "numeric" });
 export const shortMonth = (iso) => format(iso, { month: "short" });
 
 /** What the server answers; an error says in words what went wrong. */

@@ -2,6 +2,7 @@
 import { AsTable, Columns, Plot, steps } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
+import { Layers } from "./layers.js";
 import { Picker } from "./periods.js";
 import { PlainHead } from "./shared.js";
 import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
@@ -92,6 +93,7 @@ export function TastePage({ page, choices, go }) {
       ${genres.years.names.length > 0 && html`<section><${GenreYears} table=${genres.years} period=${period} /></section>`}
       <${Variety} page=${page} go=${go} />
       <${NewSongs} page=${page} go=${go} />
+      ${page.layers && html`<${Layers} key=${`layers ${period.id}`} page=${page} />`}
       ${(ages.now || ages.parts.length > 0) && html`<${Shares} title="Age of the music" note=${`How old a song was when you played it.${dated !== null && dated < 0.95 ? ` Only ${percent(dated)} of plays have a known release date.` : ""}`} page=${page} trend=${ages} colours=${AGES} go=${go} />`}
       ${decades.length > 0 && html`<section><${Columns} title="Decades the songs came out in" unit="Share of plays" scale=${percent} least=${0.01} items=${decades.map((d) => ({
         label: d.name, tick: d.name, value: d.share, shown: exact(d.share), tip: `${d.name}: ${exact(d.share)}, ${count(d.plays, "play")}` }))} /></section>`}`,

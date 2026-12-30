@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, release_ages
+from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, layers, release_ages, still_played
 from leitmotif.genres import alike, distinct_genres, genre_years, known_share
 from leitmotif.periods import Period
 from leitmotif.variety import favourite_artists, variety, variety_of
@@ -17,6 +17,7 @@ from leitmotif.web.models import (
     Genre,
     Genres,
     GenreYears,
+    Layers,
     NewPart,
     NewSongs,
     Song,
@@ -32,6 +33,7 @@ from leitmotif.web.trends import quarter_days, quarter_end, quarters, shares_of
 TOP_GENRES = 15
 TOP_ARTISTS = 8  # shown per genre
 TOP_SONGS = 10
+LAYER_SONGS = 8
 
 
 def taste_of(library: Library, text: str) -> Taste:
@@ -48,6 +50,7 @@ def taste_of(library: Library, text: str) -> Taste:
         genres=_genres(library, period, {row.name: row for row in artists_page(library, text).rows}),
         variety=_variety(library, period),
         new=_new_songs(library, period, every),
+        layers=library.once("layers", lambda: _layers(library)),
         ages=Trend(
             names=AGES,
             now=shares_of(age, AGES),
@@ -134,6 +137,24 @@ def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSong
         kept=None if found.kept is None else round(found.kept, 4),
         songs=[cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows],
         parts=library.once("new songs", lambda: _new_parts(library)),
+    )
+
+
+def _layers(library: Library) -> Layers | None:
+    shares = layers(library.song_plays)
+    if len(shares.columns) < 2:
+        return None
+    years = [int(year) for year in shares.columns]
+    since, songs = still_played(library.song_plays, LAYER_SONGS)
+    rows: list[Any] = list(songs.itertuples())
+    return Layers(
+        years=years,
+        parts=quarters(shares, years, 0.0),
+        songs=[
+            [cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows if r.layer == year]
+            for year in years
+        ],
+        since=since.isoformat(),
     )
 
 

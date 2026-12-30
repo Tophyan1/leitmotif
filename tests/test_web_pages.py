@@ -5,6 +5,7 @@ import os
 import re
 import socket
 import time
+from itertools import pairwise
 from threading import Thread
 
 import pytest
@@ -495,7 +496,15 @@ def test_habits(page, address):
 def test_taste(page, address):
     page.goto(f"{address}/taste?period=2024")
     expect(page.locator("h1")).to_have_text("Taste")
-    for title in ("Biggest genres", "Genres, year by year", "Variety", "New to you", "Age of the music"):
+    titles = (
+        "Biggest genres",
+        "Genres, year by year",
+        "Variety",
+        "New to you",
+        "Where your listening comes from",
+        "Age of the music",
+    )
+    for title in titles:
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     page.locator(".genres button").first.click()
     expect(page.locator(".genres .faces li")).to_have_count(4)
@@ -504,6 +513,35 @@ def test_taste(page, address):
     page.locator(".genre-years").get_by_role("link", name="2023").click()
     expect(page.get_by_label("Period", exact=True)).to_have_value("2023")
     expect(page.locator("h1")).to_have_text("Taste")
+
+
+def test_following_a_layer(page, address):
+    page.goto(f"{address}/taste?period=2024")
+    layers = page.locator(".layers")
+    names = layers.locator(".layer-names")
+    expect(names.get_by_role("button", name="2024")).to_have_attribute("aria-pressed", "true")  # the chosen period's
+    expect(layers.locator(".layer.on").first).to_have_attribute("data-tip", re.compile("songs you found in 2024$"))
+    boxes = [button.bounding_box() for button in names.get_by_role("button").all()]
+    assert all(one["y"] + one["height"] <= other["y"] + 1 for one, other in pairwise(boxes))
+    names.get_by_role("button", name="≤ 2023").click()
+    expect(page.get_by_role("heading", name="Songs from 2023 or before that you still play")).to_be_visible()
+    layers.locator('.layer[data-tip$="found in 2024"]').first.click()
+    expect(page.get_by_role("heading", name="Songs from 2024 that you still play")).to_be_visible()
+    expect(page).to_have_url(f"{address}/taste?period=2024")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_the_soundtrack(page, address):
+    page.goto(address)
+    covers = page.locator(".soundtrack a")
+    expect(covers).to_have_count(6)  # the months with music
+    expect(page.locator(".soundtrack b")).to_have_text(["2023", "2024"])
+    april = page.locator('.soundtrack [data-tip^="April 2024"]')
+    expect(april).to_have_attribute("data-tip", re.compile(", 100 plays$"))
+    expect(april).not_to_have_class("weak")
+    expect(page.locator('.soundtrack [data-tip^="January 2023"]')).not_to_have_class("weak")
+    april.click()
+    expect(page.locator("h1")).to_have_text("April 2024")
 
 
 def test_bars_match_their_scale(page, address):

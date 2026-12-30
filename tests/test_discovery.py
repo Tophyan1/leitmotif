@@ -1,10 +1,19 @@
+import datetime as dt
 import json
 
 import pandas as pd
 import pytest
 
 from leitmotif import metadata
-from leitmotif.discovery import discovery_rate, release_ages, release_decades, song_releases
+from leitmotif.discovery import (
+    discovery_rate,
+    layers,
+    release_ages,
+    release_decades,
+    song_plays,
+    song_releases,
+    still_played,
+)
 
 from .conftest import history_from, play
 
@@ -109,3 +118,31 @@ def test_without_cached_metadata(tmp_path):
     history = history_from(tmp_path, daily("a", "2024-01-01", 60))
     assert release_ages(history).empty
     assert release_decades(history).index.tolist() == ["Unknown"]
+
+
+def test_layers_go_by_the_year_a_song_was_discovered(tmp_path):
+    stray = [play("2020-05-01T10:00:00Z", "old")]
+    first = daily("old", "2022-01-01", 40) + daily("a", "2022-01-01", 40)
+    second = daily("a", "2023-01-01", 60) + daily("b", "2023-01-01", 20)
+    few = daily("b", "2023-07-01", 5)
+    third = daily("old", "2023-10-01", 50)
+    plays = song_plays(history_from(tmp_path, stray + first + second + few + third))
+    found = layers(plays)
+    assert found.columns.tolist() == [2022, 2023]  # the song from before regular listening is in the first one
+    assert found.loc["2022-01-01"].tolist() == [1, 0]
+    assert found.loc["2023-01-01"].tolist() == [0.75, 0.25]
+    assert found.loc["2023-07-01"].isna().all()  # too few plays
+    assert found.loc["2023-10-01"].tolist() == [1, 0]
+
+
+def test_songs_you_still_play(tmp_path):
+    items = daily("gone", "2022-01-01", 90) + daily("old", "2022-01-01", 30)
+    items += daily("old", "2023-06-01", 5) + daily("older", "2022-02-01", 1) + daily("older", "2023-06-01", 9)
+    items += daily("new", "2023-06-01", 10)
+    since, songs = still_played(song_plays(history_from(tmp_path, items)), 1)
+    assert since == dt.date(2022, 12, 10)
+    assert songs[["layer", "name", "plays"]].to_numpy().tolist() == [[2023, "Song new", 10], [2022, "Song older", 9]]
+
+
+def test_no_layers_without_regular_listening(tmp_path):
+    assert layers(song_plays(history_from(tmp_path, daily("a", "2022-01-01", 5)))).empty
