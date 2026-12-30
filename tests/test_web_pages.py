@@ -1,5 +1,6 @@
 """The site in a real browser: every kind of period, on a computer and a phone, without any error."""
 
+import gc
 import json
 import os
 import re
@@ -21,8 +22,17 @@ from leitmotif.web.run import prepare
 from .conftest import era, history_from, play, plays
 from .fakes import FakeAccount
 
-pytestmark = pytest.mark.slow
+# On Windows, Python's event loop forgets to close a connection that the browser resets while the server closes it, and
+# warns when the memory is freed, during any test. A connection still in use isn't "closing", so that one still fails.
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.filterwarnings("ignore:unclosed transport <_ProactorSocketTransport closing:ResourceWarning"),
+    pytest.mark.filterwarnings(
+        r"ignore:unclosed <socket\.socket .* laddr=\('127\.0\.0\.1', \d+\), raddr=\('127\.0\.0\.1':ResourceWarning"
+    ),
+]
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
+ZONES = {"phone": "America/Los_Angeles"}  # days are in UTC, whatever the clock where you look at them says
 TITLE = "<img src=x onerror=alert(1)>"
 
 
@@ -71,6 +81,7 @@ def address(tmp_path_factory):
         yield f"http://127.0.0.1:{port}"
         server.should_exit = True
         thread.join()
+        gc.collect()  # here, where the warnings about the server's connections are expected
 
 
 @pytest.fixture(scope="module")
@@ -89,7 +100,7 @@ def browser():
 @pytest.fixture(params=SIZES)
 def page(request, browser):
     """A page that fails the test if anything in it goes wrong, also what the content security policy blocks."""
-    opened = browser.new_page(viewport=SIZES[request.param])
+    opened = browser.new_page(viewport=SIZES[request.param], timezone_id=ZONES.get(request.param))
     opened.set_default_timeout(10_000)
     problems = []
     opened.on("pageerror", lambda error: problems.append(str(error)))
