@@ -4,7 +4,7 @@ import { Fading } from "./fading.js";
 import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
 import { DAY, Picker, time } from "./periods.js";
 import { PlainHead } from "./shared.js";
-import { Picture, SongLink } from "./songs.js";
+import { byText, Picture, SongLink } from "./songs.js";
 
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const KINDS = {
@@ -97,7 +97,7 @@ function Chart({ page, choices, found, kind, go }) {
   const eras = (choices.era_sets[0]?.eras ?? []).map((era) => ({ ...era, left: Math.max(x(time(era.first)), LEFT), right: Math.min(x(time(era.last) + DAY), width - RIGHT) }));
   const placed = width ? arrange(found, x, y, width, size) : [];
   const covers = placed.filter((item) => item.cover), dots = placed.filter((item) => !item.cover);
-  const tip = (one) => `${one.name}, ${one.artist}: ${count(one.plays, "play")} in ${KINDS[kind].days} from ${day(one.first)}`;
+  const tip = (one) => `${one.name}, ${byText(one)}: ${count(one.plays, "play")} in ${KINDS[kind].days} from ${day(one.first)}`;
 
   return html`<div>
     <p class="scale-name">Weighted plays in ${KINDS[kind].days}</p>
@@ -117,7 +117,7 @@ function Chart({ page, choices, found, kind, go }) {
     </div>
     <details class="as-table"><summary>Show as a table</summary><div class="scroll"><table>
       <thead><tr><th scope="col">Song</th><th scope="col">Artist</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Plays</th><th scope="col">Weighted</th><th scope="col">Share</th></tr></thead>
-      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row"><${SongLink} uri=${one.uri}>${one.name}<//></th><td>${one.artist}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td><td>${percent(one.share)}</td></tr>`)}</tbody>
+      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row"><${SongLink} uri=${one.uri}>${one.name}<//></th><td>${byText(one)}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td><td>${percent(one.share)}</td></tr>`)}</tbody>
     </table></div></details>
   </div>`;
 }
@@ -133,7 +133,7 @@ function Card({ one, kind, close, left, top }) {
   return html`<div class="card" role="dialog" aria-label=${one.name} tabindex="-1" ref=${box} style=${{ left: `${left}px`, top: `${top}px` }}>
     <button type="button" class="close" aria-label="Close" onClick=${close}>×</button>
     <${Picture} big src=${one.cover} />
-    <div><b>${one.name}</b><span>${one.artist}</span>
+    <div><b>${one.name}</b><span>${byText(one)}</span>
       <p>${day(one.first)} – ${day(one.last)}</p>
       <p>${count(one.plays, "play")}, ${percent(one.share)} of your listening in ${KINDS[kind].then}</p>
     </div>

@@ -1,10 +1,10 @@
 // All time in one look: a row per year with the cover of each month's most played song.
 import { AsTable } from "./charts.js";
 import { count, html, Link, longMonth, shortMonth } from "./lib.js";
-import { Picture } from "./songs.js";
+import { byText, Picture } from "./songs.js";
 
 const WEAK = 8; // with fewer plays than this, the top song was hardly a favourite
-const about = ({ start, song }) => `${longMonth(start)}: ${song.name} by ${song.artist}, ${count(song.plays, "play")}`;
+const about = ({ start, song }) => `${longMonth(start)}: ${song.name} by ${byText(song)}, ${count(song.plays, "play")}`;
 
 /** The months of a year in groups: neighbours with the same song are together, months without music are null. */
 function runsOf(year, months) {
@@ -29,6 +29,6 @@ export function Soundtrack({ months }) {
         ${run.map((month) => html`<${Link} key=${month.period} to="/" period=${month.period} tabindex="-1" class=${month.song.plays < WEAK ? "weak" : ""} data-tip=${about(month)}><${Picture} src=${month.song.cover} /><//>`)}</div>` : html`<span></span>`))}</div>`)}
     </div>
     <p class="actions"><${Link} to="/film" class="button">▶ Play it back<//><${Link} to="/guess" class="button">Guess the year<//></p>
-    <${AsTable} head=${["", "Most played song", "Artist", "Plays"]} rows=${played.map(({ start, song }) => [longMonth(start), song.name, song.artist, song.plays])} />
+    <${AsTable} head=${["", "Most played song", "Artist", "Plays"]} rows=${played.map(({ start, song }) => [longMonth(start), song.name, byText(song), song.plays])} />
   </section>`;
 }

@@ -44,11 +44,14 @@ def address(tmp_path_factory):
     file = folder / "eras.toml"
     eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
     credits = {f"s{n}": f"Artist {n % 4}" for n in range(12)}
+    known = {"uri": "spotify:artist:0", "name": "Artist 0"}
+    many = [{"uri": f"spotify:artist:g{n}", "name": f"Guest {n}"} for n in range(5)]
+    guests = {"s1": [known, *many[:1]], "s2": many}
     tracks = {
         f"spotify:track:{track}": {
             "duration_ms": 200_000,
             "album": {"release_date": "1999"},
-            "artists": [{"uri": f"spotify:artist:{name[-1]}", "name": name}],
+            "artists": [{"uri": f"spotify:artist:{name[-1]}", "name": name}, *guests.get(track, [])],
         }
         for track, name in credits.items()
     }
@@ -445,6 +448,21 @@ def test_the_browser_compares_names_as_the_server_does(page, address):
         return names.map((name) => plain(name));
     }"""
     assert page.evaluate(in_browser, names) == [plain(name) for name in names]
+
+
+def test_every_artist_of_a_song(page, address):
+    page.goto(f"{address}/song?id=s1")
+    expect(page.locator(".by")).to_have_text("Artist 1, Artist 0, Guest 0")
+    expect(page.locator(".by a")).to_have_text(["Artist 1", "Artist 0"])  # Guest 0 has no page
+    page.locator(".by").get_by_role("link", name="Artist 0").click()
+    expect(page.locator("h1")).to_have_text("Artist 0")
+    page.goto(f"{address}/songs?period=2024")
+    page.get_by_label("Filter").fill("guest 4")
+    row = page.locator(".music tbody tr")
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text("Artist 2, Guest 0, Guest 1 and 3 more")
+    page.goto(f"{address}/song?id=s2")
+    expect(page.locator(".by")).to_have_text("Artist 2, Guest 0, Guest 1, Guest 2, Guest 3, Guest 4")  # everybody
 
 
 def test_searching(page, address):

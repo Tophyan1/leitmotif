@@ -3,7 +3,7 @@ import { AsTable } from "./charts.js";
 import { useTone } from "./colour.js";
 import { day, duration, html, keep, kept, Link, useEffect, useMemo, useState } from "./lib.js";
 import { DAY, time } from "./periods.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, byText, Picture, SongLink } from "./songs.js";
 
 const STEP = 520, LATE = 1500; // ms per week, and the longest to wait for a cover
 const COVERS = 10;
@@ -64,12 +64,12 @@ function Stage({ film, eras }) {
   const play = () => { if (!playing && at === weeks.length - 1) setAt(0); setPlaying(!playing); };
   return html`<div class="film" onClickCapture=${() => keep({ week: at })}>
     <div class="stage">
-      <div class="screen" aria-hidden="true">${Array.from({ length: COVERS }, (_, i) => html`<div key=${`${i} ${shown[i]?.uri}`} data-tip=${shown[i] && `${shown[i].name}, ${shown[i].artist}`}><${Picture} big src=${shown[i]?.cover} /></div>`)}</div>
+      <div class="screen" aria-hidden="true">${Array.from({ length: COVERS }, (_, i) => html`<div key=${`${i} ${shown[i]?.uri}`} data-tip=${shown[i] && `${shown[i].name}, ${byText(shown[i])}`}><${Picture} big src=${shown[i]?.cover} /></div>`)}</div>
       <div><p class="film-era">${number < 0 ? "" : `Era ${number + 1}: ${eras[number].label}`}</p>
         <h1 class="long">Week of ${day(week.start)}</h1>
         <div class="film-meter"><i style=${{ width: `${(week.minutes / most) * 100}%` }}></i></div>
         <p>${week.minutes ? `${duration(week.minutes)} of music` : "No music this week"}</p>
-        <p class="film-top">${top && html`Most played lately: <${SongLink} uri=${top.uri}>${top.name}<//>, <${ArtistLink} name=${top.artist} />`}</p>
+        <p class="film-top">${top && html`Most played lately: <${SongLink} uri=${top.uri}>${top.name}<//>, <${By} song=${top} />`}</p>
         <p><${Link} to="/" period=${`${week.start}..${lastDay(week)}`}>See this week<//></p></div>
     </div>
     <div class="film-controls">
@@ -89,7 +89,7 @@ export function FilmPage({ page, choices }) {
     head: html`<${Stage} key=${period.id} film=${page} eras=${choices.era_sets[0]?.eras ?? []} />`,
     body: html`<section>
       <p class="note">${period.kind === "all" ? "Your whole history" : period.label}, week by week. The covers are the songs you played most in the four weeks up to then, the first ones largest. The bar is the music in that week. Choose a year or an era above to play back only that. The arrow keys go a week back or on.</p>
-      <${AsTable} head=${["Week of", "Music", "Most played in four weeks"]} rows=${weeks.map((week) => [day(week.start), week.minutes ? duration(week.minutes) : "–", week.songs.length ? `${songs[week.songs[0]].name}, ${songs[week.songs[0]].artist}` : "–"])} />
+      <${AsTable} head=${["Week of", "Music", "Most played in four weeks"]} rows=${weeks.map((week) => [day(week.start), week.minutes ? duration(week.minutes) : "–", week.songs.length ? `${songs[week.songs[0]].name}, ${byText(songs[week.songs[0]])}` : "–"])} />
     </section>`,
   };
 }

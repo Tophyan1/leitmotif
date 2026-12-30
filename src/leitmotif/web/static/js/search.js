@@ -1,6 +1,6 @@
 // The search in the top bar: songs and artists by name, from any page.
 import { count, go, html, number, useLayoutEffect, useRef, useServer, useState } from "./lib.js";
-import { Picture, trackId } from "./songs.js";
+import { byText, Picture, trackId } from "./songs.js";
 
 export function Search() {
   const [text, setText] = useState("");
@@ -15,7 +15,7 @@ export function Search() {
   const { data, from, error } = useServer(address);
   const results = !data || !wanted ? [] : [
     ...data.artists.map((a) => ({ name: a.name, picture: a.picture, round: true, about: `Artist, ${count(a.plays, "play")}`, to: "/artist", id: a.name })),
-    ...data.songs.map((s) => ({ name: s.name, picture: s.cover, about: `${s.artist}, ${count(s.plays, "play")}`, to: "/song", id: trackId(s.uri) })),
+    ...data.songs.map((s) => ({ name: s.name, picture: s.cover, about: `${byText(s)}, ${count(s.plays, "play")}`, to: "/song", id: trackId(s.uri) })),
   ];
 
   const close = () => { setOpen(false); setWide(false); setAt(-1); };

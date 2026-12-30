@@ -1,7 +1,7 @@
 // Songs that were silent for over a year, came back and stayed.
 import { count, html, long, longMonth, useState } from "./lib.js";
 import { DAY, time } from "./periods.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, Picture, SongLink } from "./songs.js";
 
 const FIRST = 10; // rows shown before you ask for all
 const VIEWS = {
@@ -25,7 +25,7 @@ export function Comebacks({ page }) {
       <span class="count" role="status">${count(rows.length, "comeback")}</span></div>
     ${rows.length > 0 && html`<div class="comeback axis" aria-hidden="true"><span></span><div class="way">${years.map((year) => html`<span style=${{ left: `${place(time(`${year}-01-01`))}%` }}>${year}</span>`)}</div></div>`}
     <ol>${shown.map((song) => { const left = place(time(song.left)), back = place(time(song.back)); return html`<li class="comeback" key=${`${song.uri} ${song.back}`}>
-      <div class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${ArtistLink} name=${song.artist} /></span></div>
+      <div class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${By} song=${song} /></span></div>
       <div class="way" data-tip=${`Last played in ${longMonth(song.left)}, back in ${longMonth(song.back)}`}>
         <i style=${{ left: `${left}%`, width: `${back - left}%` }}></i><u style=${{ left: `${left}%` }}></u>
         <em class=${back - left < 20 ? "tight" : ""} style=${back - left < 20 ? { right: `calc(${100 - back}% + 25px)` } : { left: `${(left + back) / 2}%` }}>${long(song.days)}</em>

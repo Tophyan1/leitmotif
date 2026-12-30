@@ -55,6 +55,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
   Don't delete or refetch `artists.json`: Spotify now gives some artists fewer genres than when it was saved, or none.
+- `credits.py`: `credited(track, album_artist)`: every artist of a song, from the metadata cache. Statistics still count only the
+  export's (`ARTIST`), the one the album is filed under.
 - `skips.py`: `early_skips(music, durations=None)`: what counts as a skip, for every feature (ADR 0010): `fwdbtn` before half
   of the track, or before 30 s if its length isn't known. Don't use the export's `skipped`.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),

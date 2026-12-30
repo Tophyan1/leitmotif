@@ -3,7 +3,7 @@ import { useColours, useTone } from "./colour.js";
 import { count, duration, html, Link, longDay, number, useState } from "./lib.js";
 import { Picker } from "./periods.js";
 import { Facts, PlainHead } from "./shared.js";
-import { ArtistLink, Picture, SongLink, trackId } from "./songs.js";
+import { By, byText, Picture, SongLink, trackId } from "./songs.js";
 
 export const isDay = (period) => period.kind === "custom" && period.first === period.last;
 
@@ -57,7 +57,7 @@ export function DayOverview({ page: { day } }) {
         html`<div class="block" key=${i} style=${{ flexGrow: Math.max(session.minutes, 1) }}>
           <div class="when"><b>${session.start}</b> to ${session.end}</div>
           <div class=${session.plays.length > 100 ? "tiles many" : "tiles"}>${session.runs.map((run) => run.plays.map((play, n) => html`<${Link} to="/song" id=${trackId(play.uri)} tabindex="-1" key=${`${run.id} ${n}`}
-            class=${`tile${play.skipped ? " low" : ""}${run.id === marked ? " on" : ""}`} data-tip=${`${play.at} ${play.name} by ${play.artist}${play.skipped ? ", skipped" : ""}`}
+            class=${`tile${play.skipped ? " low" : ""}${run.id === marked ? " on" : ""}`} data-tip=${`${play.at} ${play.name} by ${byText(play)}${play.skipped ? ", skipped" : ""}`}
             style=${{ flexGrow: play.minutes, "--c": colours[play.cover] ?? "var(--other)" }} ...${over(run)}><//>`))}</div></div>`])}</div>
     </section>
     <section><h2>${sessions.length === 1 ? "The session" : `The ${count(sessions.length, "session")}`}</h2>
@@ -67,7 +67,7 @@ export function DayOverview({ page: { day } }) {
           ${session.ended && html`<p>Went on the next day, until ${session.ended}</p>`}</div>
         <ol class=${session.runs.length > 12 ? "log long" : "log"}>${session.runs.map((run) => html`<li key=${run.id} class=${run.id === marked ? "on" : ""} ...${over(run)}>
           <time>${run.song.at}</time><${Picture} src=${run.song.cover} />
-          <span class="what"><${SongLink} uri=${run.song.uri}><b>${run.song.name}</b><//><span><${ArtistLink} name=${run.song.artist} /></span></span>
+          <span class="what"><${SongLink} uri=${run.song.uri}><b>${run.song.name}</b><//><span><${By} song=${run.song} /></span></span>
           <small>${note(run)}</small></li>`)}</ol></div>`)}
     </section>`;
 }

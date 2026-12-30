@@ -4,7 +4,7 @@ import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, long, month, number, percent, useState } from "./lib.js";
 import { DAY, monthEnd, Picker, placeAmong, span, time } from "./periods.js";
 import { Facts } from "./shared.js";
-import { ArtistLink, Picture, SongWall, trackId } from "./songs.js";
+import { By, Picture, SongWall, trackId } from "./songs.js";
 
 function Head({ what, name, by, picture, round, spotify, profile, more }) {
   useTone(picture);
@@ -19,7 +19,7 @@ function Head({ what, name, by, picture, round, spotify, profile, more }) {
     <div>
       <p class="which">${what}, number ${number(profile.rank)} of ${number(profile.count)}</p>
       <h1 class="long">${name}</h1>
-      ${by && html`<p class="by"><${ArtistLink} name=${by} /></p>`}
+      ${by && html`<p class="by"><${By} all song=${by} /></p>`}
       <${Facts} items=${facts} />
       ${spotify && html`<p class="actions"><a class="button" href=${spotify} target="_blank" rel="noopener noreferrer">Open in Spotify</a></p>`}
     </div>
@@ -111,7 +111,7 @@ const Milestones = ({ found }) => found.length > 0 && html`<section><h2>Mileston
     <span>${days ? `${long(days)} after the first play` : "within a day of the first play"}</span></li>`)}</ol></section>`;
 
 export const SongPage = ({ page, choices, go }) => ({
-  head: html`<${Head} what="Song" name=${page.song.name} by=${page.song.artist} picture=${page.song.cover} profile=${page.profile}
+  head: html`<${Head} what="Song" name=${page.song.name} by=${page.song} picture=${page.song.cover} profile=${page.profile}
     spotify=${`https://open.spotify.com/track/${encodeURIComponent(trackId(page.song.uri))}`} more=${[["skipped before half of it", percent(page.skip_share)]]} />`,
   body: html`<${Body} page=${page} choices=${choices} go=${go} what="song"><${Milestones} found=${page.milestones} /><//>`,
 });
