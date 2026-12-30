@@ -66,8 +66,15 @@ def address(tmp_path_factory):
             port = free.getsockname()[1]
         # Python's usual event loop on Windows never closes a connection that the browser resets just as the server
         # closes it, and warns about that during any later test. This one, which Linux always has, does close it.
-        options = {"host": "127.0.0.1", "port": port, "log_level": "warning", "loop": "asyncio:SelectorEventLoop"}
-        server = uvicorn.Server(uvicorn.Config(create_app(library), **options))
+        config = uvicorn.Config(
+            create_app(library),
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            loop="asyncio:SelectorEventLoop",
+            timeout_graceful_shutdown=2,  # as in `run.py`: a connection that stays open must not hang the tests
+        )
+        server = uvicorn.Server(config)
         thread = Thread(target=server.run)
         thread.start()
         while not server.started and thread.is_alive():
