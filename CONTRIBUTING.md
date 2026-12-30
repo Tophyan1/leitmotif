@@ -4,6 +4,7 @@
 uv run pre-commit install   # once
 uv run playwright install chromium   # once, for the website's tests
 uv run pytest         # add --cov for coverage; CI needs at least 90 %
+uv run pytest -n auto # faster: several tests at once, as CI does
 uv run pytest -m "not slow"   # without the notebooks and the browser
 uv run mypy           # type checks
 uv run ruff check     # lint
