@@ -2,7 +2,8 @@
 /data/
 
 # Secrets and tokens
-.env
+.env*
+!.env.example
 .cache
 .cache-*
 .spotify_token_cache
@@ -15,12 +16,16 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .coverage
+.coverage.*
 
 # Jupyter
 .ipynb_checkpoints/
 
 # IDE
 .idea/
+
+# Claude Code: working copies of its agents (its settings are shared)
+/.claude/worktrees/
 
 # Personal notebooks
 /notebooks/personal/

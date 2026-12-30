@@ -1,0 +1,9 @@
+# The default rules miss about a fifth of Spotify's keys: 32 hexadecimal characters are often not random enough for them.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "spotify-app-key"
+description = "Client ID or secret of a Spotify app"
+regex = '''(?i)(?:client|spotify)[a-z_]*(?:id|secret)["']?\s*[:=]\s*["']?([0-9a-f]{32})\b'''
+keywords = ["client", "spotify"]
