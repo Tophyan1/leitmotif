@@ -1,12 +1,10 @@
 // The playlists this project made, the songs each should have now, what an update would change on Spotify, and those it could make.
 import { useChecks } from "./checks.js";
 import { useTone } from "./colour.js";
-import { Mosaic } from "./eras.js";
 import { count, go, html, Link, number, useEffect, useRef, useState } from "./lib.js";
 import { span } from "./periods.js";
+import { Mosaic } from "./shared.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
-
-const across = (covers) => (covers.length >= 9 ? 3 : covers.length >= 4 ? 2 : 1);
 
 /** A check in a few words, for a card. */
 function summary(check) {
@@ -92,7 +90,7 @@ export function PlaylistsPage({ page: { sets } }) {
     body: sets.length
       ? html`<${Problem} problem=${checks.problem} />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2><ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
           <${Link} to="/playlist" id=${playlist.id}>
-            <${Mosaic} covers=${playlist.covers} size=${across(playlist.covers)} />
+            <${Mosaic} covers=${playlist.covers} />
             <b>${playlist.name}</b>
             <span>${playlist.first ? span(playlist) : playlist.about}</span>
             <span>${playlist.problem ? "Has a problem" : count(playlist.song_count, "song")}</span>
@@ -124,7 +122,7 @@ export function PlaylistPage({ page: { period, playlist, songs, version } }) {
         ${!playlist.made && html`<${Confirmed} key=${playlist.id} checks=${checks} label="Make playlist" yes="Yes, make it" act=${makeIt}
           question=${`Make a playlist with ${count(playlist.song_count, "song")} on Spotify? Everybody will be able to see it, as Spotify makes every new playlist public. You can make it private in the app afterwards.`} />`}
       </div>
-      ${playlist.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${playlist.covers} size=${across(playlist.covers)} /></div>`}
+      ${playlist.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${playlist.covers} /></div>`}
     </div>`,
     body: playlist.problem
       ? html`<p class="message" role="status">${playlist.problem}</p>`

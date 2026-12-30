@@ -3,8 +3,9 @@ import pytest
 
 from leitmotif.charts import heatmap, share_lines, stacked_shares
 from leitmotif.export import read_history_files
+from leitmotif.grouping import to_periods
 from leitmotif.localtime import country_zones, local_times, play_starts, zones_used
-from leitmotif.patterns import device_shares, plays_by_hour, skip_shares, start_shares, to_periods
+from leitmotif.patterns import device_shares, plays_by_hour, skip_shares, start_shares
 
 from .conftest import play
 

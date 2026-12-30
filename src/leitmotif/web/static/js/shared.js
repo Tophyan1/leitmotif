@@ -1,0 +1,57 @@
+// What several pages show: figures, a comparison, listening over time, defining songs and a mosaic of covers.
+import { Columns, Week } from "./charts.js";
+import { count, day, duration, hours, html, Link, month, number, shortMonth } from "./lib.js";
+import { Picture, SongWall } from "./songs.js";
+
+/** ", 63% more than in 2024", which leads to the whole comparison, or nothing if there is nothing fair to compare with. */
+export function compared(comparison) {
+  const change = comparison && Math.round(comparison.change * 100);
+  // "in 2024", but "on the same days of 2025"
+  const before = comparison && `${comparison.shortened ? "on" : "in"} ${comparison.label}`;
+  const than = !comparison ? "" : change === 0 ? `, as much as ${before}`
+    : `, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} ${comparison.per_day ? `a day than in the era before, ${comparison.label}` : `than ${before}`}`;
+  return than && html`, <${Link} to="/compare">${than.slice(2)}<//>`;
+}
+
+export const facts = (numbers) => [
+  ["plays", number(numbers.plays)],
+  ["songs", number(numbers.songs)],
+  ["artists", number(numbers.artists)],
+  [`days with music, ${duration(numbers.minutes_per_day)} on average`, number(numbers.days)],
+  [`longest streak, from ${day(numbers.streak_start)}`, count(numbers.streak_days, "day")],
+  [`on the busiest day, ${day(numbers.busiest_day)}`, duration(numbers.busiest_minutes)],
+];
+export const Facts = ({ items }) => html`<dl class="facts">${items.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>`;
+
+/** Covers in a square: as many as fit in three, two or one across. */
+export function Mosaic({ covers, big }) {
+  const across = covers.length >= 9 ? 3 : covers.length >= 4 ? 2 : 1;
+  return html`<span class="mosaic" style=${{ "--across": across }}>${Array.from({ length: across * across }, (_, i) => html`<${Picture} big=${big} src=${covers[i]} />`)}</span>`;
+}
+
+/** The songs that make an era or a year special, and what else belongs with them. */
+export const Defining = ({ songs, children }) => html`<section><h2>Songs that define it</h2>
+  <p class="note">Played a lot then, and more than at other times.</p>
+  <${SongWall} songs=${songs} />${children}
+</section>`;
+
+const UNITS = {
+  day: { title: "Day by day", label: day, tick: (bar, i, all) => (all.length <= 14 || i % 7 === 0 ? day(bar.start).replace(/ \d+$/, "") : "") },
+  month: { title: "Month by month", label: month, tick: (bar, i, all) => (all.length <= 14 ? shortMonth(bar.start) : bar.start.slice(5, 7) === "01" ? bar.start.slice(0, 4) : "") },
+  year: { title: "Year by year", label: (iso) => iso.slice(0, 4), tick: (bar) => bar.start.slice(0, 4) },
+};
+
+/** The listening over time and through the week, side by side. */
+export function Listening({ page, go }) {
+  const { period, bars, week, unit } = page;
+  const { title, label, tick } = UNITS[unit];
+  const items = bars.map((bar, i) => ({
+    label: label(bar.start), value: bar.hours, shown: bar.hours.toFixed(1), tick: tick(bar, i, bars),
+    tip: `${label(bar.start)}: ${hours(bar.hours)}, ${count(bar.plays, "play")}`,
+    select: bar.period && bar.period !== period.id && bars.length > 1 ? () => go(bar.period) : null,
+  }));
+  return html`<section class="two">
+    <${Columns} title=${title} items=${items} unit="Hours" />
+    ${week && html`<${Week} title="Through the week" week=${week} />`}
+  </section>`;
+}

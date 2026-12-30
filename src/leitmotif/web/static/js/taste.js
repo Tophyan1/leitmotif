@@ -34,11 +34,11 @@ function GenreYears({ table, period }) {
   </figure>`;
 }
 
-/** One bar per item, `{ start, period, value, tip }`, with the chosen period marked; no bar where the value is null. */
+/** One bar per item, `{ start, last, period, value, tip }`, with the chosen period marked; no bar where the value is null. */
 function Bars({ page, items, scale, go, children }) {
   const most = Math.max(...items.map((item) => item.value ?? 0)) || 1;
   return html`<div class="scaled"><span class="most" aria-hidden="true">${scale(most)}</span>
-      <div class=${items.length > 12 ? "columns pairs many" : "columns pairs"} aria-hidden="true">${items.map((item) => html`<button type="button" tabindex="-1" key=${item.start} class=${inside(page, { period: item.days ?? item.period }) ? "column" : "column outside"} data-tip=${item.tip} onClick=${() => go(item.period)}>
+      <div class=${items.length > 12 ? "columns pairs many" : "columns pairs"} aria-hidden="true">${items.map((item) => html`<button type="button" tabindex="-1" key=${item.start} class=${inside(page, item) ? "column" : "column outside"} data-tip=${item.tip} onClick=${() => go(item.period)}>
         ${item.value !== null && html`<span class=${`part ${COLOURS[0]}`} style=${{ height: `${(item.value / most) * 100}%` }}></span>`}</button>`)}</div></div>
     ${children}`;
 }
@@ -46,7 +46,7 @@ function Bars({ page, items, scale, go, children }) {
 function Variety({ page, go }) {
   const { top_ten, artists, years } = page.variety;
   const items = years.map((y) => ({
-    start: `${y.year}-01-01`, period: String(y.year), days: `${y.year}-01-01..${y.year}-12-31`, value: y.artists,
+    start: `${y.year}-01-01`, last: `${y.year}-12-31`, period: String(y.year), value: y.artists,
     tip: y.artists === null ? `${y.year}: fewer than 1,000 plays` : `${y.year}: ${number(y.artists)} artists in 1,000 plays, ${percent(y.top_ten)} of plays were of the top 10`,
   }));
   return html`<${Topic} title="Variety" note=${artists === null ? "The figures need a period with at least 1,000 plays." : "How many different artists there are in 1,000 of your plays, so that years with more and less music compare fairly."}

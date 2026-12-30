@@ -19,6 +19,7 @@ def quarters(table: pd.DataFrame, order: list[str], missing: float | None = None
     return [
         Part(
             start=f"{start:%Y-%m-%d}",
+            last=quarter_end(start),
             period=quarter_days(start),
             values=None if shares.isna().all() else rounded(shares, missing),
         )
@@ -28,7 +29,12 @@ def quarters(table: pd.DataFrame, order: list[str], missing: float | None = None
 
 def quarter_days(start: pd.Timestamp) -> str:
     """The ID of the quarter that starts then, as a period."""
-    return f"{start:%Y-%m-%d}..{(start + pd.offsets.QuarterEnd()).date()}"
+    return f"{start:%Y-%m-%d}..{quarter_end(start)}"
+
+
+def quarter_end(start: pd.Timestamp) -> str:
+    """The last day of the quarter that starts then."""
+    return f"{start + pd.offsets.QuarterEnd():%Y-%m-%d}"
 
 
 def rounded(shares: pd.Series, missing: float | None = None) -> list[float | None]:

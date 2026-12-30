@@ -77,12 +77,13 @@ The owner is the main user; friends may later clone it and run it with their own
 - `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
   known (or the column `begun`, which `web`'s `by_start` has, as its `ts` is the start already). `local_times` adds country, zone and local wall time (from
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
+- `grouping.py`: `period_starts`, `to_periods` (the month, quarter or year of each play), `every_period` (fills the gaps between) and `By` (streams or time).
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
 - `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
-  `metadata.cached_recordings`; fetches nothing.
+  `metadata.cached_recordings`; fetches nothing. `regular_since` is the one rule for when regular listening began: the first month with 20 plays of ≥ 30 s.
 - `genres.py`: `top_genres`, `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artist
   (`artist_genres`, from the metadata cache); a play counts for each of them, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
@@ -90,7 +91,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, 100 plays, streaks, breaks,
   comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`.
 - `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
-- `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
+- `periods.py`: `Period` (id, label, dates, `era_set`, `shortened`; read these, not its ID or label; `era_id` makes an era's ID) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
   `2025-03`, `era:detected:<start>`, `<first>..<last>`. A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
@@ -109,19 +110,20 @@ The owner is the main user; friends may later clone it and run it with their own
 `web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
-  `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
+  `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
+  `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
 - `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
 - `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
-  `trends.py` has the shares per quarter that the last two use.
+  `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
   `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
   `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (facts, listening over time, a mosaic of covers), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

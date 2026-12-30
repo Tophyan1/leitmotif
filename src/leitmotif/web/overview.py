@@ -1,22 +1,19 @@
 """What the Overview page shows of a period, and the choice of periods."""
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Any
 
 import pandas as pd
 
 from leitmotif.eras import music_eras_only, periods_between
 from leitmotif.export import counted
-from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
-from leitmotif.patterns import plays_by_hour
 from leitmotif.periods import DAY, Period
 from leitmotif.web import cards
 from leitmotif.web.eras import DEFINING_SONGS, defining_songs, era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
     Artist,
-    Bar,
     Between,
     Comparison,
     EraInfo,
@@ -31,9 +28,8 @@ from leitmotif.web.models import (
     YearStory,
 )
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import FREQ, Unit, bars, days_covered, numbers_of, week_hours
 
-Unit = Literal["day", "month", "year"]
-FREQ: dict[Unit, str] = {"day": "D", "month": "MS", "year": "YS"}
 MIN_COMPARED_PLAYS = 50
 
 
@@ -140,22 +136,6 @@ def _artist(library: Library, row: Any) -> Artist:
     return cards.artist(Artist, library, row.artist, round(row.hours, 1))
 
 
-def numbers_of(plays: pd.DataFrame) -> Numbers:
-    row = overview(plays, None, 1, merged=plays).iloc[0]
-    return Numbers(
-        hours=row["hours"],
-        plays=row["plays"],
-        songs=row["songs"],
-        artists=row["artists"],
-        days=row["days"],
-        minutes_per_day=round(row["minutes_per_day"]),
-        busiest_day=f"{row['busiest_day']:%Y-%m-%d}",
-        busiest_minutes=round(row["busiest_hours"] * 60),
-        streak_days=row["streak_days"],
-        streak_start=f"{row['streak_start']:%Y-%m-%d}",
-    )
-
-
 def _comparison(library: Library, period: Period, numbers: Numbers, compared: Period) -> Comparison | None:
     before = library.plays(compared)
     table = overview(before, None, MIN_COMPARED_PLAYS, merged=before)
@@ -165,43 +145,12 @@ def _comparison(library: Library, period: Period, numbers: Numbers, compared: Pe
     per_day = period.kind == "era"
     if per_day:
         change *= days_covered(library, compared) / days_covered(library, period)
-    return Comparison(label=compared.label, change=change - 1, per_day=per_day)
-
-
-def days_covered(library: Library, period: Period) -> int:
-    """How many days of `period` the history covers."""
-    first = library.regular if period.kind == "all" else library.first  # not the stray plays before
-    return (min(period.end, library.last + DAY) - max(period.start, first)).days
-
-
-def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
-    heard = counted(plays)
-    if not heard["conn_country"].isin(country_zones().keys()).any():
-        return None  # no country, so no local time
-    week: list[list[int]] = plays_by_hour(heard).to_numpy().tolist()
-    return week
+    return Comparison(label=compared.label, change=change - 1, per_day=per_day, shortened=compared.shortened)
 
 
 def _unit(days: int) -> Unit:
     """What a bar of the listening chart is, so that there are neither too few nor too many."""
     return "day" if days <= 62 else "month" if days <= 1200 else "year"
-
-
-def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[Bar]:
-    """A bar for every day, month or year from `start` to `end`, also those without listening."""
-    first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
-    table = table.reindex(pd.date_range(first, max(end, first), freq=FREQ[unit]), fill_value=0)
-    length = {"day": 0, "month": 7, "year": 4}[unit]
-    rows: list[Any] = list(table.itertuples())
-    return [
-        Bar(
-            start=f"{r.Index:%Y-%m-%d}",
-            hours=round(r.hours, 2),
-            plays=r.plays,
-            period=f"{r.Index:%Y-%m-%d}"[:length] or None,
-        )
-        for r in rows
-    ]
 
 
 def _iso(day: dt.date) -> str:

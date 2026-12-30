@@ -13,7 +13,8 @@ from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
 from leitmotif.web.periods import period_info
-from leitmotif.web.playlists import different_covers, playlist_of
+from leitmotif.web.playlists import playlist_of
+from leitmotif.web.shared import different_covers
 from leitmotif.web.timeline import obsessions_in
 
 DEFINING_SONGS = 10
@@ -37,13 +38,12 @@ def eras_page(library: Library, text: str) -> Eras:
 
 def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory | None:
     """What makes this era special; None for any other period."""
-    if period.kind != "era":
+    if period.era_set is None:
         return None
-    name = period.id.split(":")[1]
-    eras = calendar.eras(name)
+    eras = calendar.eras(period.era_set)
     ranked = defining_songs(library, period)
     return EraStory(
-        set_label=ERA_LABELS[name],
+        set_label=ERA_LABELS[period.era_set],
         number=eras.index(period) + 1,
         count=len(eras),
         story=period.description or _mostly(library.plays(period)),

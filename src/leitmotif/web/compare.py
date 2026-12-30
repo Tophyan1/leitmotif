@@ -5,17 +5,15 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.comparison import movers
-from leitmotif.discovery import discoveries, song_plays, warmed_up
+from leitmotif.discovery import discoveries
 from leitmotif.export import counted
 from leitmotif.periods import DAY, Period
 from leitmotif.variety import variety_of
 from leitmotif.web import cards
-from leitmotif.web.habits import skipped_shares
 from leitmotif.web.library import Library
 from leitmotif.web.models import Compare, Figure, FigureUnit, Mover, Movers, Side
-from leitmotif.web.music import songs_page
-from leitmotif.web.overview import days_covered, numbers_of
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import days_covered, numbers_of, skipped_shares
 
 MOVERS = 8
 MONTH = 30  # days: periods of different length are compared by their average for so many
@@ -29,10 +27,9 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     calendar = library.calendar()
     period = calendar.period(text)
     other = calendar.period(with_text) if with_text and with_text != period.id else calendar.compared_with(period)
-    top = songs_page(library, text).rows
     page = Compare(
         period=period_info(calendar, period),
-        cover=top[0].cover if top else None,
+        cover=library.top_cover(period),
         other=None,
         sides=None,
         per_month=False,
@@ -42,8 +39,9 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     )
     if other is None:
         return page
-    page.other = period_info(calendar, calendar.period(other.id))
-    one, two = calendar.matched(period, calendar.period(other.id))
+    other = calendar.period(other.id)  # all of it: `compared_with` may have shortened it
+    page.other = period_info(calendar, other)
+    one, two = calendar.matched(period, other)
     plays = library.plays(one), library.plays(two)
     if any(counted(side).empty for side in plays):
         return page
@@ -51,7 +49,7 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     alike = one.kind == two.kind and one.kind in ("year", "month")  # a leap day is no reason to do anything
     per_month = not alike and days[0] != days[1]
     scale = (MONTH / days[0], MONTH / days[1]) if per_month else (1.0, 1.0)
-    page.sides = [_side(library, side) for side in (one, two)]
+    page.sides = [_side(library, one, period.label), _side(library, two, other.label)]
     page.per_month = per_month
     page.figures = _figures(library, (one, two), plays, scale)
     page.artists = _movers(library, plays, "artist", scale)
@@ -59,10 +57,11 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     return page
 
 
-def _side(library: Library, period: Period) -> Side:
+def _side(library: Library, period: Period, label: str) -> Side:
+    """The days compared, with the label of the whole period."""
     last = min(period.end - DAY, library.last)
     first = max(period.start, library.regular if period.kind == "all" else library.first)
-    return Side(label=period.label.removeprefix("the same days of "), first=first.isoformat(), last=last.isoformat())
+    return Side(label=label, first=first.isoformat(), last=last.isoformat())
 
 
 def _figures(
@@ -82,10 +81,9 @@ def _figures(
         found = _figure(name, "number", getattr(one, key), getattr(two, key))
         return found if scale == (1, 1) else found.model_copy(update={"change": None, "total": True})
 
-    every = library.once("song plays", lambda: song_plays(library.music))
-    since = library.once("warmed up", lambda: warmed_up(every))
+    every = library.song_plays
     new = [discoveries(every, period.contains(every["started"])) for period in periods]
-    whole = [pd.Timestamp(period.start) >= since for period in periods]  # else some songs weren't counted
+    whole = [pd.Timestamp(period.start) >= library.warmed_up for period in periods]  # else some songs weren't counted
     found = [len(n.songs) * s if w else None for n, s, w in zip(new, scale, whole, strict=True)]
     skipped = [(skipped_shares(library, side) or [None])[0] for side in plays]
     varied = [variety_of(side) for side in plays]

@@ -6,27 +6,25 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.export import counted
+from leitmotif.grouping import period_starts
 from leitmotif.patterns import (
     DEVICE_ORDER,
     START_ORDER,
     device_shares,
     devices,
-    period_starts,
     plays_by_hour,
     skip_shares,
     start_shares,
     starts,
 )
 from leitmotif.periods import DAY, Period
-from leitmotif.sessions import session_lengths, sessions
-from leitmotif.skips import early_skips
+from leitmotif.sessions import session_lengths
 from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Habits, Part, Session, Sessions, SessionYear, Trend, YearHours
-from leitmotif.web.music import songs_page
-from leitmotif.web.overview import week_hours
 from leitmotif.web.periods import period_info
-from leitmotif.web.trends import quarters, rounded, shares_of
+from leitmotif.web.shared import skipped_shares, week_hours
+from leitmotif.web.trends import quarters, shares_of
 
 SKIPS = ["All plays", "Shuffle on", "Shuffle off"]
 LONGEST = 10
@@ -39,10 +37,9 @@ def habits_of(library: Library, text: str) -> Habits:
     plays = library.plays(period)
     heard = counted(plays)
     every = counted(library.merged)
-    top = songs_page(library, text).rows
     return Habits(
         period=period_info(calendar, period),
-        cover=top[0].cover if top else None,
+        cover=library.top_cover(period),
         week=week_hours(plays) if len(heard) else None,
         years=library.once("hours per year", lambda: _years(library, every)),
         devices=Trend(
@@ -73,15 +70,6 @@ def _years(library: Library, plays: pd.DataFrame) -> list[YearHours]:
     return [YearHours(year=year, plays=hours.tolist()) for year, hours in rows]
 
 
-def skipped_shares(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
-    """The shares skipped of all these plays, with shuffle on, and with shuffle off; None without plays."""
-    if plays.empty:
-        return None
-    skipped = library.once("skipped", lambda: early_skips(library.music)).reindex(plays.index)
-    shuffle = plays["shuffle"].fillna(False).astype(bool)
-    return rounded(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
-
-
 def _skip_parts(library: Library) -> list[Part]:
     """With the number of plays, so the page can say why a value is missing."""
     shuffle = library.music["shuffle"].fillna(False).astype(bool)
@@ -95,7 +83,7 @@ def _skip_parts(library: Library) -> list[Part]:
 
 
 def _sessions(library: Library, period: Period) -> Sessions:
-    every = library.once("sessions", lambda: sessions(library.merged))
+    every = library.sessions
     found = every[period.contains(every["start"].dt.tz_localize(None))]
     longest: list[Any] = list(found.nlargest(LONGEST, "minutes").itertuples())
     lengths = library.once("session lengths", lambda: session_lengths(every).dropna())

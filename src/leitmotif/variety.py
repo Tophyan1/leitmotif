@@ -7,8 +7,7 @@ import numpy as np
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, counted, tracks_only
-from leitmotif.patterns import every_period, period_starts
-from leitmotif.stats import By
+from leitmotif.grouping import By, every_period, period_starts
 
 TOP_ARTISTS = 10
 SAMPLE = 1000  # plays: periods are compared by the artists in this many

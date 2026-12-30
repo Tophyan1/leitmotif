@@ -10,15 +10,15 @@ from dataclasses import dataclass
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted
+from leitmotif.grouping import every_period, period_starts
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
-from leitmotif.patterns import every_period, period_starts
 from leitmotif.songs import merge_releases
 
 NEW_DAYS = 90  # a song is new to you this long after its first play
 JUDGED_AFTER_DAYS = 180  # whether you kept a song is only judged this long after its first play
 WARM_UP_MONTHS = 12  # at first every song looks new
-REGULAR_PLAYS = 20  # a month: the first one with this many starts the warm-up, not one with a few stray plays
+REGULAR_PLAYS = 20  # in a month: the first one with this many starts regular listening; before are only stray plays
 AGES = ["Under 1 year", "1 to 10 years", "Over 10 years"]
 
 
@@ -156,6 +156,13 @@ def song_plays(history: pd.DataFrame) -> pd.DataFrame:
 
 def warmed_up(plays: pd.DataFrame) -> pd.Timestamp:
     """When 12 months of regular listening have passed; never if there was no regular listening."""
-    months = period_starts(plays, "MS").value_counts()
+    regular = regular_since(plays)
+    return pd.Timestamp.max if regular is None else regular + pd.DateOffset(months=WARM_UP_MONTHS)
+
+
+def regular_since(plays: pd.DataFrame) -> pd.Timestamp | None:
+    """When regular listening began: the start of the first month with 20 plays of at least 30 seconds, for every
+    feature. None if there is no such month."""
+    months = period_starts(counted(plays), "MS").value_counts()
     regular = months.index[months >= REGULAR_PLAYS]
-    return regular.min() + pd.DateOffset(months=WARM_UP_MONTHS) if len(regular) else pd.Timestamp.max
+    return regular.min() if len(regular) else None

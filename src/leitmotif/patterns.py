@@ -5,9 +5,9 @@ from typing import Literal
 import pandas as pd
 
 from leitmotif.export import MS_PER_HOUR, tracks_only
-from leitmotif.localtime import local_times, play_starts
+from leitmotif.grouping import By, every_period, period_starts
+from leitmotif.localtime import local_times
 from leitmotif.skips import early_skips
-from leitmotif.stats import By
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PICKED = ["clickrow", "playbtn", "backbtn"]  # start reasons: chose the song, pressed play, went back to it
@@ -92,25 +92,3 @@ def _amounts(music: pd.DataFrame, by: By) -> pd.Series:
     if by not in ("streams", "time"):
         raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
     return music["ms_played"] / MS_PER_HOUR if by == "time" else pd.Series(1, index=music.index)
-
-
-def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:
-    """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
-    return to_periods(play_starts(music), freq)
-
-
-def to_periods(started: pd.Series, freq: str) -> pd.Series:
-    """The start of the period each of these times (UTC) is in."""
-    offset = pd.tseries.frequencies.to_offset(freq)
-    day = started.dt.tz_localize(None).dt.normalize()
-    days = day.drop_duplicates()  # rollback is slow, and there are far fewer days than plays
-    starts: pd.Series = days.map(offset.rollback).set_axis(days)
-    return starts.reindex(day).set_axis(started.index).rename("period")
-
-
-def every_period(table: pd.DataFrame, freq: str) -> pd.DataFrame:
-    """From the first to the last period with data, with the ones between without data as empty rows."""
-    table = table.dropna(how="all")
-    if table.empty:
-        return table
-    return table.reindex(pd.date_range(table.index.min(), table.index.max(), freq=freq, name="period"))

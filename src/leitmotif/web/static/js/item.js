@@ -2,8 +2,8 @@
 import { AsTable, clock, Columns } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, long, month, number, percent } from "./lib.js";
-import { Facts } from "./overview.js";
 import { DAY, monthEnd, Picker, placeAmong, span, time } from "./periods.js";
+import { Facts } from "./shared.js";
 import { ArtistLink, Picture, SongWall, trackId } from "./songs.js";
 
 function Head({ what, name, by, picture, round, spotify, profile, more }) {

@@ -7,7 +7,7 @@ const earlier = (a, b) => (a < b ? a : b);
 
 /** The eras of each set as bands over the year's twelve months. What is between eras stays empty. */
 function Eras({ period, choices }) {
-  const months = Array.from({ length: 12 }, (_, i) => ({ start: `${period.id}-${String(i + 1).padStart(2, "0")}-01` }));
+  const months = Array.from({ length: 12 }, (_, i) => ({ start: `${period.first.slice(0, 4)}-${String(i + 1).padStart(2, "0")}-01` }));
   const place = placeAmong(months);
   const last = earlier(period.last, choices.last); // an era can go on after the history
   const sets = choices.era_sets

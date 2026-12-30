@@ -6,7 +6,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.export import ARTIST, counted
-from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles, song_table
+from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.web import cards
@@ -25,8 +25,8 @@ from leitmotif.web.models import (
     SongRow,
     Songs,
 )
-from leitmotif.web.overview import bars
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import bars
 
 Kind = Literal["song", "artist"]
 TOP_SONGS = 10
@@ -169,8 +169,9 @@ def _era_shares(calendar: Calendar, shares: list[tuple[str, float]]) -> list[Era
 
 
 def _table(library: Library, period: Period, kind: Kind) -> pd.DataFrame:
-    make = song_table if kind == "song" else artist_table
-    return library.once((kind, "table", period.start, period.end), lambda: make(library.begun(period)))
+    if kind == "song":
+        return library.songs(period)
+    return library.once(("artist table", period.start, period.end), lambda: artist_table(library.begun(period)))
 
 
 def _row(table: pd.DataFrame, column: str, item: str) -> tuple[int, pd.DataFrame]:

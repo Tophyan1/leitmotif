@@ -3,7 +3,7 @@ import datetime as dt
 import pandas as pd
 import pytest
 
-from leitmotif.periods import Calendar, PeriodError
+from leitmotif.periods import Calendar, PeriodError, era_id
 
 from .conftest import era
 
@@ -108,3 +108,18 @@ def test_an_unfinished_year_is_compared_with_as_many_days():
 
 def test_no_comparison_with_a_time_before_regular_listening():
     assert compared("2022") is None and compared("2022-01") is None
+
+
+def test_a_period_says_which_eras_it_is_from_and_whether_it_was_cut():
+    era_of = CALENDAR.period(era_id("detected", day("2022-07-01")))
+    assert (era_of.label, era_of.era_set, era_of.shortened) == ("Two", "detected", False)
+    assert [CALENDAR.period(text).era_set for text in ("all", "2023", "2024-01-05..2024-02-01")] == [None] * 3
+    assert [CALENDAR.compared_with(CALENDAR.period(text)).shortened for text in ("2023", "2024")] == [False, True]
+
+
+def test_two_sets_can_have_an_era_that_starts_on_the_same_day():
+    sets = {name: [era(name.title(), "2022-01-01", "2022-07-01")] for name in ("detected", "life")}
+    calendar = Calendar(CALENDAR.first, CALENDAR.last, CALENDAR.regular, sets)
+    life = calendar.period("era:life:2022-01-01")
+    assert (life.label, life.era_set) == ("Life", "life")
+    assert calendar.neighbours(life) == (None, None)

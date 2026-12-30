@@ -1,0 +1,85 @@
+"""What more than one page shows, besides songs and artists (`cards`) and shares (`trends`)."""
+
+import datetime as dt
+from typing import Any, Literal
+
+import pandas as pd
+
+from leitmotif.export import counted
+from leitmotif.localtime import country_zones
+from leitmotif.overview import overview
+from leitmotif.patterns import plays_by_hour
+from leitmotif.periods import DAY, Period
+from leitmotif.songs import song_titles
+from leitmotif.web.library import Library
+from leitmotif.web.models import Bar, Numbers, Song
+from leitmotif.web.trends import rounded
+
+Unit = Literal["day", "month", "year"]
+FREQ: dict[Unit, str] = {"day": "D", "month": "MS", "year": "YS"}
+
+
+def numbers_of(plays: pd.DataFrame) -> Numbers:
+    row = overview(plays, None, 1, merged=plays).iloc[0]
+    return Numbers(
+        hours=row["hours"],
+        plays=row["plays"],
+        songs=row["songs"],
+        artists=row["artists"],
+        days=row["days"],
+        minutes_per_day=round(row["minutes_per_day"]),
+        busiest_day=f"{row['busiest_day']:%Y-%m-%d}",
+        busiest_minutes=round(row["busiest_hours"] * 60),
+        streak_days=row["streak_days"],
+        streak_start=f"{row['streak_start']:%Y-%m-%d}",
+    )
+
+
+def days_covered(library: Library, period: Period) -> int:
+    """How many days of `period` the history covers."""
+    first = library.regular if period.kind == "all" else library.first  # not the stray plays before
+    return (min(period.end, library.last + DAY) - max(period.start, first)).days
+
+
+def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
+    heard = counted(plays)
+    if not heard["conn_country"].isin(country_zones().keys()).any():
+        return None  # no country, so no local time
+    week: list[list[int]] = plays_by_hour(heard).to_numpy().tolist()
+    return week
+
+
+def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[Bar]:
+    """A bar for every day, month or year from `start` to `end`, also those without listening."""
+    first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
+    table = table.reindex(pd.date_range(first, max(end, first), freq=FREQ[unit]), fill_value=0)
+    length = {"day": 0, "month": 7, "year": 4}[unit]
+    rows: list[Any] = list(table.itertuples())
+    return [
+        Bar(
+            start=f"{r.Index:%Y-%m-%d}",
+            hours=round(r.hours, 2),
+            plays=r.plays,
+            period=f"{r.Index:%Y-%m-%d}"[:length] or None,
+        )
+        for r in rows
+    ]
+
+
+def skipped_shares(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
+    """The shares skipped of all these plays, with shuffle on, and with shuffle off; None without plays."""
+    if plays.empty:
+        return None
+    skipped = library.skipped.reindex(plays.index)
+    shuffle = plays["shuffle"].fillna(False).astype(bool)
+    return rounded(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
+
+
+def different_covers(songs: list[Song], count: int) -> list[str]:
+    """Different covers, and one per song: its edits and remixes often have the same picture on another release."""
+    titles = song_titles(pd.Series([song.name for song in songs], dtype="object"))
+    covers: dict[tuple[str, str], str] = {}
+    for title, song in zip(titles, songs, strict=True):
+        if song.cover:
+            covers.setdefault((title, song.artist), song.cover)
+    return list(dict.fromkeys(covers.values()))[:count]

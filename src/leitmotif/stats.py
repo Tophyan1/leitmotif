@@ -1,15 +1,13 @@
 """Listening statistics from the streaming history ("Better Wrapped")."""
 
-from typing import Literal
-
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, tracks_only
+from leitmotif.grouping import By
 from leitmotif.metadata import Artist, Track, artists_frame, tracks_frame
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
-By = Literal["streams", "time"]
 TRACK_KEYS = ["spotify_track_uri", TITLE, ARTIST]
 
 

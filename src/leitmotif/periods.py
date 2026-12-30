@@ -32,6 +32,8 @@ class Period:
     start: dt.date
     end: dt.date
     description: str = ""
+    era_set: str | None = None  # the name of the set an era is from; None for any other period
+    shortened: bool = False  # cut to as many days as there are of an unfinished one
 
     def contains(self, started: pd.Series) -> pd.Series:
         """Which of these times (UTC, without a time zone) are in it."""
@@ -57,10 +59,10 @@ class Calendar:
         if re.fullmatch(r"\d{4}(-\d{2})?", text):
             return _year_or_month(text)
         if text.startswith("era:"):
-            _, name, start = [*text.split(":", 2), ""][:3]
-            for period in self.eras(name):
-                if period.start.isoformat() == start:
-                    return period
+            for name in self.era_sets:
+                for period in self.eras(name):
+                    if period.id == text:
+                        return period
             raise PeriodError(f"There is no era {text!r}")
         start, dots, last = text.partition("..")
         if not dots:
@@ -72,20 +74,21 @@ class Calendar:
         eras = sorted(music_eras_only(self.era_sets.get(name, [])), key=lambda era: era.start)
         return [
             Period(
-                f"era:{name}:{era.start}",
+                era_id(name, era.start),
                 re.sub(r"^Era \d+ · ", "", era.name),  # "Era 04 · Long Walks"
                 "era",
                 era.start,
                 era.end,
                 re.sub(r"^[^·]*\d{4} · ", "", era.description),  # made for playlists, so it starts with the dates
+                name,
             )
             for era in eras
         ]
 
     def neighbours(self, period: Period) -> tuple[Period | None, Period | None]:
         """The periods of the same kind before and after this one, as far as there is any history."""
-        if period.kind == "era":
-            eras = self.eras(period.id.split(":")[1])
+        if period.era_set is not None:
+            eras = self.eras(period.era_set)
             at = eras.index(period)
             return (eras[at - 1] if at else None), (eras[at + 1] if at + 1 < len(eras) else None)
         if period.kind not in ("year", "month"):
@@ -112,7 +115,12 @@ class Calendar:
         if unfinished.end <= self.last + DAY or unfinished.start > self.last:
             return period
         end = min(period.start + (self.last + DAY - unfinished.start), period.end)
-        return replace(period, label=f"the same days of {period.label}", end=end)
+        return replace(period, label=f"the same days of {period.label}", end=end, shortened=True)
+
+
+def era_id(era_set: str, start: dt.date) -> str:
+    """The ID of the era of this set that starts then."""
+    return f"era:{era_set}:{start}"
 
 
 def _year_or_month(text: str) -> Period:
