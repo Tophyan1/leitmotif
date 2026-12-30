@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, release_ages
-from leitmotif.genres import genre_years, known_share, top_genres
+from leitmotif.genres import alike, distinct_genres, genre_years, known_share
 from leitmotif.periods import Period
 from leitmotif.variety import favourite_artists, variety, variety_of
 from leitmotif.web import cards
@@ -61,12 +61,13 @@ def taste_of(library: Library, text: str) -> Taste:
 def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres:
     plays = library.plays(period)
     known = known_share(plays, library.genres)
-    rows: list[Any] = list(top_genres(plays, library.genres).head(TOP_GENRES).itertuples())
+    rows: list[Any] = list(distinct_genres(plays, library.genres, TOP_GENRES).itertuples())
     return Genres(
         known=None if known is None else round(known, 4),
         top=[
             Genre(
                 name=r.genre,
+                also=r.also,
                 hours=round(r.hours, 2),
                 artists=[cards.artist(Artist, library, name, artists[name].hours) for name in r.artists[:TOP_ARTISTS]],
                 artist_count=len(r.artists),
@@ -80,10 +81,12 @@ def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres
 def _genre_years(library: Library) -> GenreYears:
     regular = library.merged[library.started >= pd.Timestamp(library.regular)]
     table = genre_years(regular, library.genres)
+    groups = alike(regular, library.genres)
     starts: list[Any] = table.columns.tolist()
     return GenreYears(
         years=[start.year for start in starts],
         names=table.index.tolist(),
+        also=[groups[name] for name in table.index],
         shares=[[round(float(share), 4) for share in row] for row in table.to_numpy()],
     )
 

@@ -380,6 +380,7 @@ class Habits(BaseModel):
 
 class Genre(BaseModel):
     name: str
+    also: list[str]  # genres with nearly the same listening
     hours: float
     artists: list[Artist]  # the ones you listened to longest
     artist_count: int
@@ -390,6 +391,7 @@ class GenreYears(BaseModel):
 
     years: list[int]
     names: list[str]
+    also: list[list[str]]  # per name: genres with nearly the same listening
     shares: list[list[float]]
 
 

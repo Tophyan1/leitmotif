@@ -407,8 +407,15 @@ def test_habits(page, address):
     for title in ("Through the week", "Hours of the day, year by year", "Devices", "How songs start", "Skips"):
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     assert page.locator(".topic .swatch").first.bounding_box()["width"] == 12
+    for swatch in page.locator(".topic .swatch").all():  # in its line, before the name
+        assert swatch.evaluate("e => getComputedStyle(e).position") == "static"
     assert page.locator(".stacked .part").first.bounding_box()["height"] > 100
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    expect(page.locator(".lines path")).to_have_count(1)
+    expect(page.locator(".lines .end")).to_have_text(re.compile(r"^(< )?\d+%$"))
+    page.get_by_label("Compare shuffle on and off").check()
+    expect(page.locator(".lines path")).to_have_count(2)
+    expect(page.locator(".lines .end")).to_have_count(0)
     expect(page.locator(".lines .column").first).to_have_attribute(
         "data-tip", re.compile(r"shuffle on too few plays \(0\)")
     )
@@ -469,6 +476,7 @@ def test_the_chosen_period_is_marked_and_nothing_fades(page, address, path):
 
 def test_the_week_says_what_its_colours_mean(page, address):
     page.goto(address)
+    page.wait_for_selector(".week")
     most = max(int(cell) for cell in page.locator("figure:has(.week) tbody td").all_text_contents())
     expect(page.locator(".shades")).to_contain_text(re.compile(rf"None\s*{most} plays"))
     expect(page.locator(".busiest")).to_have_text(re.compile(r"Busiest: \w+day, \d\d:00–\d\d:00"))
