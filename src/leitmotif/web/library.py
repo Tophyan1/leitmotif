@@ -13,7 +13,7 @@ from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, tracks_only
 from leitmotif.genres import artist_genres
-from leitmotif.localtime import play_starts
+from leitmotif.localtime import country_zones, local_times, play_starts
 from leitmotif.lookup import song_table
 from leitmotif.metadata import artist_uris as credited_artists
 from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
@@ -22,7 +22,7 @@ from leitmotif.periods import Calendar, Period
 from leitmotif.pictures import artist_uris, picture_address, saved_picture
 from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
-from leitmotif.sessions import sessions
+from leitmotif.sessions import session_plays, sessions_of
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
@@ -154,7 +154,22 @@ class Library:
     @property
     def sessions(self) -> pd.DataFrame:
         """Every listening session."""
-        return self.once("sessions", lambda: sessions(self.merged))
+        return self.once("sessions", lambda: sessions_of(self.session_plays))
+
+    @property
+    def session_plays(self) -> pd.DataFrame:
+        """Every play in a listening session, with one URI, title and artist per song."""
+        return self.once("session plays", lambda: session_plays(self.merged))
+
+    @property
+    def local(self) -> pd.Series | None:
+        """When each music play started by the clock on the wall; None if the export has no countries."""
+
+        def calculate() -> pd.Series | None:
+            known = self.music["conn_country"].isin(country_zones().keys()).any()
+            return local_times(self.music)["local"] if known else None
+
+        return self.once("local", calculate)
 
     @property
     def skipped(self) -> pd.Series:

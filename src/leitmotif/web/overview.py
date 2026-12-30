@@ -10,6 +10,7 @@ from leitmotif.export import counted
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.periods import DAY, Period
 from leitmotif.web import cards
+from leitmotif.web.day import calendar_of, day_story
 from leitmotif.web.eras import DEFINING_SONGS, defining_songs, era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
@@ -127,6 +128,8 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         week=week_hours(plays),
         songs=[_song(library, row) for row in songs],
         artists=[_artist(library, row) for row in artists],
+        day=day_story(library, period),
+        calendar=calendar_of(library, period),
     )
 
 

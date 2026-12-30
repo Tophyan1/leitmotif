@@ -96,7 +96,7 @@ def test_an_unfinished_year_is_compared_with_the_same_days(client):
     page = overview(client, "2024")
     assert page["comparison"]["label"] == "the same days of 2023"
     assert page["comparison"]["change"] == pytest.approx(84 / 56 - 1, abs=0.02)
-    assert len(page["bars"]) == 59 and page["bars"][0]["period"] is None  # days, up to the last one with music
+    assert len(page["bars"]) == 59 and page["bars"][0]["period"] == "2024-01-01..2024-01-01"  # days, up to the last
 
 
 def test_bars_that_are_cut_short_say_so(client):
@@ -139,6 +139,41 @@ def test_a_period_without_music(client):
     page = overview(client, "2022")
     assert page["numbers"] is None and page["songs"] == [] and page["bars"] == []
     assert overview(client, "2031-01-01..2031-02-01")["numbers"] is None
+
+
+def test_a_single_day(tmp_path):
+    evening = [play(f"2024-07-01T{time}:00Z", "a", ms=240_000) for time in ("20:04", "20:08")]
+    skipped = play("2024-07-01T20:08:10Z", "b", ms=10_000, reason_end="fwdbtn")
+    late = [play("2024-07-01T23:58:00Z", "b"), play("2024-07-02T00:04:00Z", "a")]
+    client = site(history_from(tmp_path, [*evening, skipped, *late]))
+    page = overview(client, "2024-07-01..2024-07-01")
+    assert (page["period"]["previous"], page["period"]["next"]) == (None, "2024-07-02..2024-07-02")
+    assert page["comparison"] is None
+    day = page["day"]
+    assert day["offset"] == 120  # summer time in Austria
+    first, second = day["sessions"]
+    assert [(p["at"], p["name"], p["skipped"]) for p in first["plays"]] == [
+        ("22:00", "Song a", False), ("22:04", "Song a", False), ("22:08", "Song b", True),
+    ]  # fmt: skip
+    assert (first["start"], first["end"], first["minutes"], first["silence"]) == ("22:00", "22:08", 8, None)
+    assert (second["start"], second["ended"], second["silence"]) == ("01:54", "02:04", 226)
+    assert overview(client, "2024-07-02..2024-07-02")["day"]["sessions"][0]["began"] == "01:54"
+    assert overview(client, "2024-07")["day"] is None and overview(client, "2024-07-01..2024-07-02")["day"] is None
+
+
+def test_a_single_day_without_music_or_countries(tmp_path):
+    client = site(history_from(tmp_path, [r | {"conn_country": None} for r in plays("a", 1, 3)[::2]]))
+    assert overview(client, "2024-01-02..2024-01-02")["day"] is None
+    day = overview(client, "2024-01-01..2024-01-01")["day"]
+    assert day["offset"] is None and day["sessions"][0]["end"] == "10:00"
+
+
+def test_every_day_in_the_calendar(client):
+    calendar = overview(client, "all")["calendar"]
+    assert calendar["first"] == "2023-01-01"  # without the stray play
+    assert len(calendar["minutes"]) == 424 and sum(n > 0 for n in calendar["minutes"]) == 140
+    assert calendar["steps"] == sorted(calendar["steps"]) and len(calendar["steps"]) == 4
+    assert overview(client, "2023")["calendar"] is None
 
 
 def test_no_such_period(client):

@@ -35,6 +35,11 @@ class Period:
     era_set: str | None = None  # the name of the set an era is from; None for any other period
     shortened: bool = False  # cut to as many days as there are of an unfinished one
 
+    @property
+    def one_day(self) -> bool:
+        """Whether it is a single day."""
+        return self.kind == "custom" and self.end - self.start == DAY
+
     def contains(self, started: pd.Series) -> pd.Series:
         """Which of these times (UTC, without a time zone) are in it."""
         return (started >= pd.Timestamp(self.start)) & (started < pd.Timestamp(self.end))
@@ -86,11 +91,17 @@ class Calendar:
         ]
 
     def neighbours(self, period: Period) -> tuple[Period | None, Period | None]:
-        """The periods of the same kind before and after this one, as far as there is any history."""
+        """The periods of the same kind (also single days) before and after this one, as far as there is any history."""
         if period.era_set is not None:
             eras = self.eras(period.era_set)
             at = eras.index(period)
             return (eras[at - 1] if at else None), (eras[at + 1] if at + 1 < len(eras) else None)
+        if period.one_day:
+            before, after = (
+                _custom(day, day) if self.first <= day <= self.last else None
+                for day in (period.start - DAY, period.end)
+            )
+            return before, after
         if period.kind not in ("year", "month"):
             return None, None
         length = 4 if period.kind == "year" else 7
@@ -99,7 +110,10 @@ class Calendar:
         return before, after
 
     def compared_with(self, period: Period) -> Period | None:
-        """The period before it, if a comparison is fair. For an unfinished year or month, only as many days of it."""
+        """The period before it, if a comparison is fair. For an unfinished year or month, only as many days of it.
+        A single day says too little to be compared."""
+        if period.one_day:
+            return None
         before, _ = self.neighbours(period)
         if before is None or before.start < self.regular:
             return None

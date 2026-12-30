@@ -209,6 +209,41 @@ def test_the_period_menu_is_between_its_arrows(browser, address, width):
     page.close()
 
 
+def test_a_day_song_by_song(page, address):
+    page.goto(f"{address}/?period=2024-04-10..2024-04-10")
+    expect(page.locator("h1")).to_have_text("Wednesday 10 April 2024")
+    expect(page.locator(".note").first).to_contain_text("this one ran from 02:00 to 02:00 the next day")
+    expect(page.locator(".sitting").first).to_contain_text("Morning, 11:56")
+    tiles, rows = page.locator(".tile"), page.locator(".log li")
+    assert tiles.count() >= rows.count() > 0
+    rows.first.hover()
+    expect(page.locator(".tile.on").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("button", name="Next period").click()
+    expect(page.locator("h1")).to_have_text("Thursday 11 April 2024")
+    page.goto(f"{address}/?period=2024-05-01..2024-05-01")
+    expect(page.get_by_text("No music on this day.")).to_be_visible()
+
+
+def test_repeats_are_said_once(page, address):
+    page.goto(f"{address}/?period=2024-04-20..2024-04-20")
+    expect(page.locator(".tile")).to_have_count(100)
+    expect(page.locator(".log li")).to_have_count(1)
+    expect(page.locator(".log li")).to_contain_text("100 times in a row")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_the_calendar_leads_to_days(page, address):
+    page.goto(address)
+    expect(page.locator(".calendar > b")).to_have_text(["2024", "2023"])
+    day = page.locator('.squares [data-tip^="Saturday 20 April 2024"]')
+    expect(day).to_have_attribute("data-tip", re.compile("of music$"))
+    assert day.evaluate("e => e.style.getPropertyValue('--share')") == "100%"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    day.click()
+    expect(page.locator("h1")).to_have_text("Saturday 20 April 2024")
+
+
 def test_dragging_over_months(page, address):
     page.goto(address)
     box = page.locator(".months").bounding_box()
@@ -345,7 +380,7 @@ def test_the_milestones_of_a_song(page, address):
     page.goto(f"{address}/song?id=s1")
     expect(cards).to_contain_text(re.compile(r"10 plays.*93 days after the first play", re.DOTALL))
     cards.get_by_role("link").click()
-    expect(page.locator("h1")).to_have_text("4 Apr 2023")
+    expect(page.locator("h1")).to_have_text("Tuesday 4 April 2023")
     page.goto(f"{address}/song?id=binge")
     expect(page.get_by_role("heading", name="Milestones")).to_have_count(1)
     page.goto(f"{address}/artist?id=Binge")
@@ -454,7 +489,7 @@ def test_habits(page, address):
     expect(page.get_by_label("Period", exact=True)).to_have_value("2023-01-01..2023-03-31")
     page.locator(".longest a").first.click()
     expect(page.locator("h1")).to_contain_text("2023")
-    expect(page.get_by_role("heading", name="Most played songs")).to_be_visible()
+    expect(page.get_by_role("heading", name="The day, song by song")).to_be_visible()
 
 
 def test_taste(page, address):
@@ -508,8 +543,8 @@ def test_the_week_says_what_its_colours_mean(page, address):
     page.goto(address)
     page.wait_for_selector(".week")
     most = max(int(cell) for cell in page.locator("figure:has(.week) tbody td").all_text_contents())
-    expect(page.locator(".shades")).to_contain_text(re.compile(rf"None\s*{most} plays"))
-    expect(page.locator(".busiest")).to_have_text(re.compile(r"Busiest: \w+day, \d\d:00–\d\d:00"))
+    expect(page.locator(".chart .shades")).to_contain_text(re.compile(rf"None\s*{most} plays"))
+    expect(page.locator(".chart .busiest")).to_have_text(re.compile(r"Busiest: \w+day, \d\d:00–\d\d:00"))
 
 
 def test_a_chosen_button_stays_readable_under_the_pointer(page, address):
@@ -589,7 +624,7 @@ def test_a_day_with_several_records_is_said_once(page, address):
     expect(repeat).to_contain_text(re.compile(r"100 plays.*Next best: 5 plays, Song binge by Binge, ", re.DOTALL))
     expect(page.locator(".records li", has_text="Most plays of a song in a day")).to_have_count(0)
     held.locator("h3").get_by_role("link").click()
-    expect(page.locator("h1")).to_have_text("20 Apr 2024")
+    expect(page.locator("h1")).to_have_text("Saturday 20 April 2024")
 
 
 def test_the_first_song_to_100_plays(page, address):

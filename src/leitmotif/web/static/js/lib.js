@@ -10,8 +10,10 @@ export const percent = (share) => `${Math.round(share * 100)}%`;
 export const hours = (h) => (h < 10 ? `${h.toLocaleString("en", { maximumFractionDigits: 1 })} ${h === 1 ? "hour" : "hours"}` : count(h, "hour"));
 export const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
 
-const format = (iso, options) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...options }).replace("Sept", "Sep");
+const format = (iso, options) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...options }).replace(/Sept\b/, "Sep");
 export const day = (iso) => format(iso, { day: "numeric", month: "short", year: "numeric" });
+/** "Tuesday 12 March 2024" */
+export const longDay = (iso) => format(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(",", "");
 export const month = (iso) => format(iso, { month: "short", year: "numeric" });
 export const dayMonth = (iso) => format(iso, { day: "numeric", month: "short" });
 export const shortMonth = (iso) => format(iso, { month: "short" });

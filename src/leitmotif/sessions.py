@@ -15,9 +15,8 @@ GAP_MINUTES = 30
 MS_PER_MINUTE = 60_000
 
 
-def sessions(history: pd.DataFrame, gap_minutes: float = GAP_MINUTES) -> pd.DataFrame:
-    """Each session in time order: `start` and `end` (UTC), `plays`, `minutes` listened, and `artist`, the one listened
-    to longest.
+def session_plays(history: pd.DataFrame, gap_minutes: float = GAP_MINUTES) -> pd.DataFrame:
+    """The music plays in time order, with their `start`, `end` (UTC) and the number of their `session`.
 
     A new session starts after more than `gap_minutes` without music. Sessions with less than 30 seconds of music
     are left out.
@@ -27,14 +26,24 @@ def sessions(history: pd.DataFrame, gap_minutes: float = GAP_MINUTES) -> pd.Data
     music["end"] = music["start"] + pd.to_timedelta(music["ms_played"], unit="ms")
     silence = music["start"] - music["end"].cummax().shift()
     music["session"] = (silence > pd.Timedelta(minutes=gap_minutes)).cumsum()
+    return music[music.groupby("session")["ms_played"].transform("sum") >= FULL_LISTEN_MS]
 
-    found = music.groupby("session").agg(
+
+def sessions(history: pd.DataFrame, gap_minutes: float = GAP_MINUTES) -> pd.DataFrame:
+    """Each session (see `session_plays`) in time order: `start` and `end` (UTC), `plays`, `minutes` listened, and
+    `artist`, the one listened to longest."""
+    return sessions_of(session_plays(history, gap_minutes))
+
+
+def sessions_of(played: pd.DataFrame) -> pd.DataFrame:
+    """`sessions`, from plays that already have theirs."""
+    found = played.groupby("session").agg(
         start=("start", "min"), end=("end", "max"), plays=("ms_played", "size"), ms=("ms_played", "sum")
     )
-    per_artist = music.groupby(["session", ARTIST], observed=True)["ms_played"].sum().reset_index()
+    per_artist = played.groupby(["session", ARTIST], observed=True)["ms_played"].sum().reset_index()
     longest = per_artist.sort_values("ms_played", ascending=False, kind="stable").drop_duplicates("session")
     found["artist"] = longest.set_index("session")[ARTIST].reindex(found.index)
-    found = found[found["ms"] >= FULL_LISTEN_MS].assign(minutes=lambda x: x["ms"] / MS_PER_MINUTE)
+    found["minutes"] = found["ms"] / MS_PER_MINUTE
     return found[["start", "end", "plays", "minutes", "artist"]].reset_index(drop=True)
 
 

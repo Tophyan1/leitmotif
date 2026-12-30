@@ -1,4 +1,6 @@
+import { EveryDay } from "./calendar.js";
 import { useTone } from "./colour.js";
+import { DayHead, DayOverview, isDay } from "./day.js";
 import { EraHead, EraOverview } from "./eras.js";
 import { count, html } from "./lib.js";
 import { Picker, span } from "./periods.js";
@@ -11,9 +13,9 @@ function lead({ numbers, comparison, songs, period }) {
   return html`${count(numbers.hours, "hour")} of music${compared(comparison)}. The song you played most${period.kind === "all" ? "" : " then"}: ${top.name} by ${top.artist}, ${top.plays === 1 ? "once" : count(top.plays, "time")}.`;
 }
 
-/** An era has its own top and page; any other period has these. */
-export const Head = (props) => (props.page.era ? html`<${EraHead} ...${props} />` : html`<${PeriodHead} ...${props} />`);
-export const Overview = (props) => (props.page.era ? html`<${EraOverview} ...${props} />` : html`<${PeriodOverview} ...${props} />`);
+/** An era and a day have their own top and page; any other period has these. */
+export const Head = (props) => (isDay(props.page.period) ? html`<${DayHead} ...${props} />` : props.page.era ? html`<${EraHead} ...${props} />` : html`<${PeriodHead} ...${props} />`);
+export const Overview = (props) => (isDay(props.page.period) ? html`<${DayOverview} ...${props} />` : props.page.era ? html`<${EraOverview} ...${props} />` : html`<${PeriodOverview} ...${props} />`);
 
 function PeriodHead({ page, choices, go }) {
   const { period, numbers, songs } = page;
@@ -39,5 +41,6 @@ function PeriodOverview({ page, choices, go }) {
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} /></section>
     ${page.year && html`<${Defining} songs=${page.year.defining} />`}
     <section><h2>Most time with</h2><${Artists} artists=${page.artists} /></section>
-    <${Listening} page=${page} go=${go} withoutMonths=${Boolean(page.year)} />`;
+    <${Listening} page=${page} go=${go} withoutMonths=${Boolean(page.year)} />
+    ${page.calendar && html`<${EveryDay} calendar=${page.calendar} />`}`;
 }

@@ -1,11 +1,11 @@
 // The page's colour comes from the cover at the top.
-import { useEffect } from "./lib.js";
+import { useEffect, useState } from "./lib.js";
 
 const PLAIN = "hsl(200 12% 22%)";
 const known = new Map();
 
-/** A dark tone of the pictures' most striking colour, that white text is readable on. */
-function toneOf(images) {
+/** The pictures' most striking colour, as hue and saturation. */
+function hueOf(images) {
   const key = images.map((image) => image.src).join(" ");
   if (known.has(key)) return known.get(key);
   const size = 40;
@@ -38,10 +38,19 @@ function toneOf(images) {
   const best = hues.reduce((top, _, i) => (near(i) > near(top) ? i : top), 0);
   const { weight, saturation } = hues[best];
   const strength = weight ? Math.min(0.7, Math.max(0.35, saturation / weight)) : 0;
-  const tone = `hsl(${best * 15 + 7} ${Math.round(strength * 100)}% 22%)`;
-  known.set(key, tone);
-  return tone;
+  const found = `${best * 15 + 7} ${Math.round(strength * 100)}%`;
+  known.set(key, found);
+  return found;
 }
+/** A dark tone of it, that white text is readable on. */
+const toneOf = (images) => `hsl(${hueOf(images)} 22%)`;
+/** The picture at this address; null if it can't be loaded. */
+const loaded = (address) => new Promise((done) => {
+  const image = new Image();
+  image.onload = () => done(image);
+  image.onerror = () => done(null);
+  image.src = address;
+});
 const setTone = (tone) => document.documentElement.style.setProperty("--tone", tone);
 
 /** Gives the page the colour of these covers; a plain one if there are none, or none can be loaded. */
@@ -49,16 +58,24 @@ export function useTone(...covers) {
   const wanted = covers.filter(Boolean);
   useEffect(() => {
     let current = true;
-    const loaded = wanted.map((cover) => new Promise((done) => {
-      const image = new Image();
-      image.onload = () => done(image);
-      image.onerror = () => done(null);
-      image.src = cover;
-    }));
-    Promise.all(loaded).then((images) => {
+    Promise.all(wanted.map(loaded)).then((images) => {
       const found = images.filter(Boolean);
       if (current) setTone(found.length ? toneOf(found) : PLAIN);
     });
     return () => (current = false);
   }, [wanted.join(" ")]);
+}
+
+/** The colour of each of these covers by its address, once they are loaded. */
+export function useColours(covers) {
+  const [colours, setColours] = useState({});
+  const wanted = [...new Set(covers.filter(Boolean))];
+  useEffect(() => {
+    let current = true;
+    Promise.all(wanted.map(loaded)).then((images) => {
+      if (current) setColours(Object.fromEntries(wanted.flatMap((cover, i) => (images[i] ? [[cover, `hsl(${hueOf([images[i]])} 46%)`]] : []))));
+    });
+    return () => (current = false);
+  }, [wanted.join(" ")]);
+  return colours;
 }
