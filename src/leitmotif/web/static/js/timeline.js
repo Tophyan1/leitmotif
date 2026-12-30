@@ -110,7 +110,7 @@ function Chart({ page, choices, found, kind, go }) {
           ${label && html`<span class="song-name" aria-hidden="true" style=${{ left: `${label.left}px`, top: `${at.y - 10}px`, width: `${label.wide}px` }}>${one.name}</span>`}`)}
         ${dots.map(({ one, at }) => html`<button type="button" class="dot" key=${one.uri} aria-label=${tip(one)} data-tip=${tip(one)} aria-expanded=${open === one} onClick=${show(one)}
           style=${{ left: `${at.x}px`, top: `${at.y}px` }}></button>`)}
-        ${open && html`<${Card} one=${open} kind=${kind} close=${close} go=${go} left=${Math.max(0, Math.min(x(time(open.first)) + size / 2 + 8, width - 330))} top=${Math.max(TOP, Math.min(y(open.burst) - 40, height - 240))} />`}`}
+        ${open && html`<${Card} one=${open} kind=${kind} close=${close} left=${Math.max(0, Math.min(x(time(open.first)) + size / 2 + 8, width - 330))} top=${Math.max(TOP, Math.min(y(open.burst) - 40, height - 240))} />`}`}
     </div>
     <details class="as-table"><summary>Show as a table</summary><div class="scroll"><table>
       <thead><tr><th scope="col">Song</th><th scope="col">Artist</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Plays</th><th scope="col">Weighted</th><th scope="col">Share</th></tr></thead>
@@ -119,7 +119,7 @@ function Chart({ page, choices, found, kind, go }) {
   </div>`;
 }
 
-function Card({ one, kind, close, go, left, top }) {
+function Card({ one, kind, close, left, top }) {
   const box = useRef(null);
   useLayoutEffect(() => { // before it is shown, so that Escape works from the first moment
     box.current.focus({ preventScroll: true });
