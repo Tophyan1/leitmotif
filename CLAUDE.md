@@ -105,7 +105,7 @@ The owner is the main user; friends may later clone it and run it with their own
   comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`, or else the `next` best.
 - `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
 - `periods.py`: `Period` (id, label, dates, `era_set`, `shortened`; read these, not its ID or label; `era_id` makes an era's ID) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
-  `2025-03`, `era:detected:<start>`, `<first>..<last>` (`one_day` if both are the same; those have a page of their own). A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
+  `2025-03`, `era:detected:<start>`, `<first>..<last>` (`one_day` if both are the same; those have a page of their own). A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end unless told otherwise.
 - `days.py`: `day_sessions(played, day)`: one day's sessions from `sessions.session_plays`; `minutes_per_day` and `fifths` (the calendar's colours).
 - `comebacks.py`: `comebacks(plays, regular)`: songs back after over a year of silence with ≥ 5 plays since.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
@@ -122,72 +122,16 @@ The owner is the main user; friends may later clone it and run it with their own
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
-`web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
+Three parts have their modules described in `.claude/rules/`. Those files load when you read a matching file; before changing
+one in another way, or planning work there, read them yourself.
 
-- `library.py`: `Library(history)`: loaded once; `plays(period)` (from `music`: songs merged over the whole history),
-  `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
-  `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
-- `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
-- `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `day.py` (a single day, and the calendar on All time), `film.py` and `guess.py` (the film and the game), `week.py` (this week in every year, on All time; `today()` is the only place that asks the date), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
-  (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
-  (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
-  `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
-  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
-  `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
-  `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. No statistics in `web/`: they go in the modules above.
-- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
-- `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
-- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,
-  `steps`: every chart's scale, and the mark for the chosen period),
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (`PlainHead`: the top of a page without a cover, facts, listening over time, a mosaic of covers), `year.js` (a year's months and eras on one axis, on the Overview page), `day.js` and `calendar.js` (a single day, and every day as a square), `soundtrack.js` (a cover per month, on All time), `week.js` (above it), `layers.js`, `reigns.js` and `comebacks.js` (on Taste), `alike.js` (on Eras), `fading.js` (on Timeline), `film.js` and `guess.js` (pages linked from the soundtrack, not in the menu), `places.js` (All time and years; countries are off by default: hidden and not even loaded until asked for), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+- `web/` (`.claude/rules/web.md`): the local website, `uv run python -m leitmotif.web`. No statistics here: they go in the
+  modules above. Changes playlists on Spotify only from a confirmed button.
+- `playlists/` (`.claude/rules/playlists.md`): what is in each kind of playlist, and reading and writing them. Whatever changes
+  Spotify is a dry run by default. A new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
+- `detection/` (`.claude/rules/detection.md`): finding eras, and comparing and tuning detection settings.
 
-`playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
-
-- `writing.py`: `create_playlist`, `create_era_playlists`
-  (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
-  create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
-  `update_playlist` (dry run by default) replaces a playlist's tracks in place and returns a `PlaylistDiff`.
-- `reading.py`: `own_playlists`, `playlist_items`, `playlist_track_uris`: what is on Spotify now.
-- `checking.py`: `check_playlist` → `PlaylistCheck`: what an update would change (added, removed, replaced by another release,
-  reordered); `save_check` / `load_checks` keep the last one per playlist in `data/playlist-checks.json`. It is outdated once the
-  playlist should have other songs (`expected`).
-- `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
-  same song before a playlist is written.
-- `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
-  are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
-  an era renamed in its file is found by the dates kept in the registry (`current_era`, `find_registered`).
-- `refresh.py`: `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered playlists and returns
-  their diffs;
-  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal",
-  "obsessions") and registers it (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
-- `selection.py`: `best_songs`: the end of every ranking (limit per artist, then length).
-- `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
-  months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
-  (ADR 0005).
-- `evergreens.py`: `evergreen_ranking(history, eras, weights)`: staying power × log(1 + all weighted plays), staying
-  power = √(share of all eras × share of eras since its first), an era counting from 3 weighted plays; in ≥ 25 % of all
-  eras, played in the export's last 12 months, ≤ 2 per artist, 75 songs (ADR 0006).
-- `long_obsessions.py`: `long_obsessions(history, weights)`: songs with ≥ 30 weighted plays in their best 90 days
-  (versions merged), in time order; no limit.
-- `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
-  yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
-- `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward
-  button before half of the track, compared with your usual share in those months), duplicates, other versions and songs
-  unavailable in your country. Read-only; `generated` marks playlists from the registry, where removals don't last.
-
-`detection/`: finding eras, and comparing and tuning detection settings.
-
-- `coherent_eras.py`: `weekly_profiles` (weeks × artists/tracks), `similarity_matrix`, `coherent_eras` (greedy stretches of
-  mutually similar weeks; defaults bar 0.5, min 12 weeks, smoothing 8, min plays 20, track profiles, the owner's
-  A/B choice; with `include_gaps`, the periods between are returned as `Era`s of
-  kind "transition" or "quiet").
-- `runs.py`: `DetectionParams`, `run_detection` saves each run to `data/runs/era-detection/<id>/` (`params.toml`,
-  `eras.toml`, `summary.toml`; id = hash of settings, data, play weights, commit); `load_run`, `list_runs`, `compare_runs`.
-- `sweep.py`: `run_metrics` (coherence, distinctness, specificity, stability), `sweep(grid)`, `finalists`,
-  `visibly_different`.
-- `abtest.py`: `ABTest(experiment)`: `add_pair(context, {variant: lines})` with random sides, `judge()` widget,
-  `results()` hidden until all trials are answered; `describe_ranking`, `describe_eras` make the lines.
-  Judging notebook: `notebooks/personal/ab_judging.ipynb`.
+Describe a new module where its part is described, in `.claude/rules/` or above.
 
 Notebooks: `notebooks/getting_started.ipynb` (for a friend's first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
