@@ -17,7 +17,7 @@ export const placeAmong = (months) => (ms) => {
 /** Whether the period from one ISO day to another overlaps with the chosen one. */
 export const overlaps = (period, first, last) => time(first) <= time(period.last) && time(last) >= time(period.first);
 
-/** Every month as a bar, with the years and eras below. Drag over months to choose them. */
+/** Every month as a bar, with the years and eras below, and a button for the whole history. Drag over months to choose them. */
 export function Strip({ choices, period, go }) {
   const { months, era_sets } = choices;
   const bars = useRef(null);
@@ -49,6 +49,7 @@ export function Strip({ choices, period, go }) {
     <div class="months" ref=${bars} onPointerDown=${down} onPointerMove=${(e) => drag && setDrag([drag[0], at(e)])} onPointerUp=${up} onPointerCancel=${() => setDrag(null)}>
       ${months.map((m, i) => html`<span class=${chosen(m, i) ? "chosen" : ""} data-tip=${`${month(m.start)}: ${hours(m.hours)}`}><i style=${{ height: `${(m.hours / most) * 100}%` }}></i></span>`)}
     </div>
+    <button type="button" class="all-time" aria-pressed=${period.id === "all"} onClick=${() => go("all")}>All time</button>
     <div class="years">
       ${years.map(([year, its]) => html`<button type="button" style=${{ flexGrow: its.length }} aria-pressed=${period.id === year} onClick=${() => go(year)}>${year}</button>`)}
     </div>

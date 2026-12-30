@@ -64,8 +64,8 @@ it. Eras have pages of their own, and the timeline shows the songs you couldn't 
 Every song and artist has a page, found through the lists or the search (press `/`), and Habits shows when, on what and
 how you listen. Taste is about genres, variety, songs new to you and the age of the music. Compare puts two periods
 beside each other, Records has your personal bests, and Playlists keeps the playlists you made with this project up to
-date (see below). Choose a period on the strip at the top (drag over months for several) or in the menu. Faint gaps
-between the eras on the strip are periods that fit no era.
+date (see below). Choose a period on the strip at the top (drag over months for several, "All time" for everything) or in the
+menu. Faint gaps between the eras on the strip are periods that fit no era.
 
 It runs on your computer only; stop it with Ctrl+C. Add `--update` to first fetch the details of songs that are new since
 last time. Covers and artist pictures are downloaded from Spotify when first shown.
