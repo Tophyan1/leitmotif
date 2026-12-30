@@ -39,7 +39,7 @@ def test_listening_more_is_not_more_variety(tmp_path, monkeypatch):
 
 
 def test_a_sample_of_all_plays_has_every_artist():
-    assert module._expected_artists(np.array([5, 3, 2]), 10) == pytest.approx(3)
+    assert module._expected_artists(np.array([5, 3, 2]), 10, 10) == pytest.approx(3)
 
 
 def test_favourite_artist_by_time_or_streams(tmp_path):

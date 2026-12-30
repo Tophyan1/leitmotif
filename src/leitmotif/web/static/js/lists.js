@@ -98,6 +98,7 @@ function List({ page, kind }) {
       </div>
       <span class="count" role="status">${list.filter && `${number(shown.length)} of ${count(page.rows.length, kind.unit)}`}</span>
     </div>
+    ${kind === ARTISTS && html`<p class="note">A song counts in full for each of its artists, so together they have more hours than you listened.</p>`}
     ${view === "grid" ? kind.grid(rows.map(({ row }) => row)) : html`<table class="music">
       <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th>
         ${columns.map((column) => !column.compare ? html`<th scope="col" class=${column.key}>${column.label}</th>` : html`<th scope="col" class=${column.key} aria-sort=${column.key !== list.sort ? null : list.down ? "descending" : "ascending"}>

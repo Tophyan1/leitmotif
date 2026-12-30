@@ -42,7 +42,7 @@ def songs_page(library: Library, text: str, artist: str | None = None) -> Songs:
         artist = library.artist_of(artist)
         _row(_table(library, calendar.period("all"), "artist"), "name", artist)
     rows = library.once(("songs", period.start, period.end), lambda: _listed_songs(library, period))
-    shown = rows if artist is None else [row for row in rows if row.artist == artist]
+    shown = rows if artist is None else [row for row in rows if artist in library.artists[row.uri]]
     unit, times = _times(library, period)
     return Songs(
         period=period_info(calendar, period),
@@ -103,7 +103,7 @@ def artist_page(library: Library, text: str, name: str) -> ArtistPage:
     name = library.artist_of(name)
     _, row = _row(_table(library, everything, "artist"), "name", name)
     songs = _table(library, everything, "song")
-    songs = songs[songs["artist"] == name]
+    songs = songs[[name in names for names in songs["artists"]]]
     return ArtistPage(
         period=period_info(calendar, period),
         artist=_artists(library, row)[0],
@@ -131,7 +131,8 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
     rank, _ = _row(table, column, item)
     about: Any = profiles(library, calendar)[kind].loc[item]
     plays = library.music
-    plays = plays[(plays["spotify_track_uri" if kind == "song" else ARTIST] == item).fillna(False)]
+    its = [item] if kind == "song" else [uri for uri, names in library.artists.items() if item in names]
+    plays = plays[plays["spotify_track_uri"].isin(its)]
     heard = counted(plays)["started"].dt.floor("D")
     first: dt.date = about["first"].date()
     return Profile(

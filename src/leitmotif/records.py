@@ -14,6 +14,7 @@ import pandas as pd
 from leitmotif.discovery import warmed_up
 from leitmotif.export import ARTIST
 from leitmotif.grouping import to_periods
+from leitmotif.songs import each_artist
 
 RecordKind = Literal[
     "day", "week", "month", "session",
@@ -63,7 +64,8 @@ def records(
     chosen = plays[(plays["started"] >= pd.Timestamp(start)) & (plays["started"] < pd.Timestamp(end))]
     if chosen.empty:
         return []
-    song, artist = song[chosen.index], chosen[ARTIST].astype("object")
+    song = song[chosen.index]
+    by_artist = each_artist(chosen)
     found = [_busiest(chosen, song, kind, start, end) for kind in ("day", "week", "month")]
 
     began = sessions["start"].dt.tz_localize(None)
@@ -89,7 +91,7 @@ def records(
             return Record("in_a_row", int(runs["plays"][at]), first, last, uri=song[run == at].iloc[0])
 
         found.append(_best(runs["plays"], in_a_row))
-    time = chosen.groupby(["day", artist])["ms_played"].sum()
+    time = by_artist.groupby(["day", by_artist[ARTIST].astype("object")], sort=False)["ms_played"].sum()
     if len(time):
 
         def artist_day(at: Any) -> Record:
@@ -119,7 +121,7 @@ def records(
 
     new = chosen[(chosen["started"] == chosen["discovered"]) & (chosen["started"] >= warmed_up(plays))]
     found.append(_most(chosen.groupby("day")["spotify_track_uri"].nunique(), "songs", chosen, song))
-    found.append(_most(artist.groupby(chosen["day"]).nunique(), "artists", chosen, song))
+    found.append(_most(by_artist.groupby("day")[ARTIST].nunique(), "artists", chosen, song))
     found.append(_most(new.groupby("day").size(), "new_songs", new, song[new.index]))
     return [record for record in found if record]
 

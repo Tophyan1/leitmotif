@@ -25,7 +25,7 @@ from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
 from leitmotif.sessions import session_plays, sessions_of
 from leitmotif.skips import early_skips
-from leitmotif.songs import as_played, merge_releases
+from leitmotif.songs import merge_releases
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
 ERA_FILES = {"detected": DETECTED_ERAS_FILE, "life": ERAS_FILE}
@@ -59,8 +59,16 @@ class Library:
         self.months = listening(self.music, "MS")
         self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
         merged_artists = dict(zip(self.music["played_artist"], self.music[ARTIST], strict=True))
-        kept = set(self.music[ARTIST].dropna())
-        self._artists = {old: new for old, new in merged_artists.items() if pd.notna(old) and old not in kept}
+        self.artists: dict[str, tuple[str, ...]] = dict(
+            zip(self.music["spotify_track_uri"], self.music["artists"], strict=True)
+        )  # every artist of each song
+        kept = {name for names in self.artists.values() for name in names}
+        written = written_as(kept)
+        self._artists = {
+            old: written.get(old.casefold()) or written.get(new.casefold(), new)
+            for old, new in merged_artists.items()
+            if pd.notna(old) and old not in kept
+        }
         self._songs = dict(zip(self.music["played_uri"], self.music["spotify_track_uri"], strict=True))
 
         self.era_files = ERA_FILES if era_files is None else era_files
@@ -71,7 +79,7 @@ class Library:
         self._results: dict[Hashable, Any] = {}
         self._locks: defaultdict[Path, Lock] = defaultdict(Lock)
 
-        self._tracks = tracks = cached_tracks()
+        tracks = cached_tracks()
         albums = {uri: track["album"] for uri, track in tracks.items() if track and track.get("album")}
         self._album_of = {uri: str(album["id"]) for uri, album in albums.items() if album.get("id")}
         self._cover_urls = {
@@ -87,7 +95,7 @@ class Library:
         self.artists_missing = len(set(credited_artists(played)) - artists.keys())
         self._artist_ids: dict[str, str] = {}
         self._picture_urls: dict[str, str] = {}
-        uris = artist_uris(as_played(self.music), min_plays=1, tracks=tracks)
+        uris = artist_uris(self.music, min_plays=1, tracks=tracks)
         self.genres = artist_genres(uris, artists)
         for name, uri in uris.items():
             artist = artists.get(uri)
@@ -116,7 +124,8 @@ class Library:
         return self.music[period.contains(self.started)]
 
     def artist_of(self, name: str) -> str:
-        """The artist whose songs these are now, for one whose releases were all merged with somebody else's."""
+        """The artist whose songs these are now, for one whose releases were all merged with somebody else's, or
+        whose name is written in another way."""
         return str(self._artists.get(name, name))
 
     def song_of(self, uri: str) -> str:
@@ -185,12 +194,14 @@ class Library:
     @property
     def artists_with_page(self) -> dict[str, None]:
         """The artists with a page: those with a play that counts."""
-        return self.once("artists", lambda: dict.fromkeys(counted(self.music)[ARTIST].dropna()))
+        return self.once("artists", lambda: dict.fromkeys(counted(self.music)["artists"].explode().dropna()))
 
     def credited(self, uri: str, artist: Any) -> list[str]:
         """Every artist of a song (`credits.credited`), written as in your history. `artist` is the export's."""
+        if uri in self.artists:
+            return list(self.artists[uri])
         known = self.once("artist names", lambda: written_as(self.artists_with_page))
-        names = credited(self._tracks.get(uri), artist)
+        names = credited(cached_recordings()["artists"].get(uri, ()), artist)
         return list(dict.fromkeys(known.get(name.casefold(), name) for name in names))
 
     def songs(self, period: Period) -> pd.DataFrame:

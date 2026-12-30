@@ -82,8 +82,9 @@ def cached_artists(cache_dir: Path | None = None) -> dict[str, Artist | None]:
 
 
 def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:
-    """`duration_ms`, `isrc` (the recording's code) and `release_date` per URI, of the tracks in the cache; fetches
-    nothing. A date with only a year or month is the first day of it; a missing or invalid one is empty."""
+    """`duration_ms`, `isrc` (the recording's code), `release_date` and `artists` (all names) per URI, of the tracks in
+    the cache; fetches nothing. A date with only a year or month is the first day of it; a missing or invalid one is
+    empty."""
     cache_file = _cache_file("tracks", cache_dir)
     return _recordings(cache_file, cache_file.stat().st_mtime_ns if cache_file.exists() else None)
 
@@ -95,11 +96,12 @@ def _recordings(cache_file: Path, modified: int | None) -> pd.DataFrame:
             track["duration_ms"],
             (track.get("external_ids") or {}).get("isrc"),
             (track.get("album") or {}).get("release_date"),
+            tuple(artist["name"] for artist in track.get("artists") or []),
         )
         for uri, track in _read_cache(cache_file).items()
         if track
     }
-    frame = pd.DataFrame.from_dict(rows, orient="index", columns=["duration_ms", "isrc", "release_date"])
+    frame = pd.DataFrame.from_dict(rows, orient="index", columns=["duration_ms", "isrc", "release_date", "artists"])
     released = pd.to_datetime(frame["release_date"], format="ISO8601", errors="coerce")
     return frame.astype({"duration_ms": "float", "isrc": "object"}).assign(
         release_date=released.where(released.dt.year >= 1000)  # Spotify has "0000" for some

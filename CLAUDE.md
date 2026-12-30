@@ -55,8 +55,9 @@ The owner is the main user; friends may later clone it and run it with their own
 - `metadata.py`: `get_tracks` / `get_artists` fetch in batches of 50 and cache to `data/cache/{tracks,artists}.json`
   (URI → API object or null); `tracks_frame` / `artists_frame` flatten them.
   Don't delete or refetch `artists.json`: Spotify now gives some artists fewer genres than when it was saved, or none.
-- `credits.py`: `credited(track, album_artist)`: every artist of a song, from the metadata cache. Statistics still count only the
-  export's (`ARTIST`), the one the album is filed under.
+- `credits.py`: `credited(names, album_artist)`: every artist of a song, from Spotify's names and the export's. `merge_releases` puts them in `artists`.
+  A play counts in full for each (ADR 0015): use `songs.each_artist(plays)`, a row per play and artist, for any statistic about artists,
+  and take totals from the plays. `ARTIST` alone is only for which tracks are one song, limits in playlists, and detecting and naming eras.
 - `skips.py`: `early_skips(music, durations=None)`: what counts as a skip, for every feature (ADR 0010): `fwdbtn` before half
   of the track, or before 30 s if its length isn't known. Don't use the export's `skipped`.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),
@@ -99,8 +100,8 @@ The owner is the main user; friends may later clone it and run it with their own
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`; `layers` (plays per year their song was discovered in; the first year has all before it too) and `still_played`. Release dates come from
   `metadata.cached_recordings`; fetches nothing. `regular_since` is the one rule for when regular listening began: the first month with 20 plays of ≥ 30 s.
 - `genres.py`: `top_genres`, `alike` (genres with ≥ 80 % of their listening in common), `distinct_genres` (those in one row),
-  `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artist (`artist_genres`, from the
-  metadata cache); a play counts for each of them, shares are of the time with a known genre.
+  `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artists (`artist_genres`, from the
+  metadata cache); a play counts once for each genre any of them has, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
 - `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, 100 plays, streaks, breaks,

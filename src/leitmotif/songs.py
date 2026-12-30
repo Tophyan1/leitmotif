@@ -13,8 +13,10 @@ import re
 from itertools import pairwise
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
+from leitmotif.credits import credited, written_as
 from leitmotif.export import ARTIST, TITLE, tracks_only
 from leitmotif.metadata import cached_recordings
 
@@ -111,7 +113,8 @@ def same_songs(tracks: pd.DataFrame, versions: bool = False) -> pd.Series:
 
 def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFrame:
     """Music plays with one `spotify_track_uri`, title and artist per song (see `same_songs`): its most played ones.
-    What was really played stays in `played_uri`, `played_title` and `played_artist`.
+    What was really played stays in `played_uri`, `played_title` and `played_artist`. `artists` has every artist of the
+    song (`credits.credited`), written as in this history.
 
     Without this, a song still played from another release would look forgotten and its plays would be split. Lengths
     and ISRCs come from the metadata cache (`scoring.listening_weights` fills it); for tracks not in it only the title
@@ -128,14 +131,42 @@ def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFram
     merged = music.assign(spotify_track_uri=main.astype("string"), **{new: music[old] for new, old in PLAYED.items()})
     for column in [TITLE, ARTIST]:
         merged[column] = main.map(music[column].groupby(uris).first()).astype("string")
+    credits = _credits(pd.Series(merged[ARTIST].array, index=main.array).groupby(level=0).first(), music[ARTIST])
+    merged["artists"] = main.map(credits)
     return merged
+
+
+def each_artist(plays: pd.DataFrame) -> pd.DataFrame:
+    """A row for every artist of each play, named in the export's artist column: what counts for an artist (ADR 0015).
+
+    Plays whose songs aren't merged yet are merged first. The artist its album is filed under comes first, so of
+    artists you only heard together that one stays first (group with `sort=False`). The index repeats, and adding up
+    these rows gives more than there was: take totals from the plays themselves.
+    """
+    merged = merge_releases(plays)
+    artists = [
+        [main, *(name for name in names if name != main)] if main in names else names or (None,)
+        for names, main in zip(
+            merged["artists"], merged[ARTIST].astype("object").where(merged[ARTIST].notna(), None), strict=True
+        )
+    ]
+    rows = merged.take(np.repeat(np.arange(len(merged)), [len(names) for names in artists]))
+    return rows.assign(**{ARTIST: pd.array([name for names in artists for name in names], dtype="string")})
+
+
+def _credits(artist_of: pd.Series, known: pd.Series) -> dict[str, tuple[str, ...]]:
+    """Every artist per song, from its URI → the export's artist. `known` are the names as the export writes them."""
+    names = cached_recordings()["artists"].to_dict()
+    found = {str(uri): credited(names.get(uri, ()), artist) for uri, artist in artist_of.items()}
+    written = written_as([*known.dropna().unique(), *(name for credits in found.values() for name in credits)])
+    return {uri: tuple(dict.fromkeys(written[name.casefold()] for name in credits)) for uri, credits in found.items()}
 
 
 def as_played(plays: pd.DataFrame) -> pd.DataFrame:
     """The plays with the URI, title and artist of the release that was played: `merge_releases` undone."""
     if "played_uri" not in plays:
         return plays
-    return plays.assign(**{old: plays[new] for new, old in PLAYED.items()}).drop(columns=list(PLAYED))
+    return plays.assign(**{old: plays[new] for new, old in PLAYED.items()}).drop(columns=[*PLAYED, "artists"])
 
 
 def played_tracks(music: pd.DataFrame) -> pd.DataFrame:

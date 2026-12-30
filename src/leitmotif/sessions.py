@@ -9,6 +9,7 @@ import pandas as pd
 
 from leitmotif.export import ARTIST, FULL_LISTEN_MS, tracks_only
 from leitmotif.grouping import every_period, to_periods
+from leitmotif.songs import each_artist
 
 GAP_MINUTES = 30
 MS_PER_MINUTE = 60_000
@@ -39,7 +40,9 @@ def sessions_of(played: pd.DataFrame) -> pd.DataFrame:
     found = played.groupby("session").agg(
         start=("start", "min"), end=("end", "max"), plays=("ms_played", "size"), ms=("ms_played", "sum")
     )
-    per_artist = played.groupby(["session", ARTIST], observed=True)["ms_played"].sum().reset_index()
+    per_artist = (
+        each_artist(played).groupby(["session", ARTIST], observed=True, sort=False)["ms_played"].sum().reset_index()
+    )
     longest = per_artist.sort_values("ms_played", ascending=False, kind="stable").drop_duplicates("session")
     found["artist"] = longest.set_index("session")[ARTIST].reindex(found.index)
     found["minutes"] = found["ms"] / MS_PER_MINUTE

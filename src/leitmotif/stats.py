@@ -6,7 +6,7 @@ from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, tracks_only
 from leitmotif.grouping import By
 from leitmotif.metadata import Artist, Track, artists_frame, tracks_frame
 from leitmotif.skips import early_skips
-from leitmotif.songs import merge_releases
+from leitmotif.songs import each_artist, merge_releases
 
 TRACK_KEYS = ["spotify_track_uri", TITLE, ARTIST]
 
@@ -27,8 +27,8 @@ def top_tracks(history: pd.DataFrame, by: By = "streams", limit: int | None = 25
 
 
 def top_artists(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
-    """Artists ranked by stream count or by total time played."""
-    return _ranked(history, [ARTIST], by, limit)
+    """Artists ranked by stream count or by total time played. A play counts in full for each of its artists."""
+    return _ranked(each_artist(history), [ARTIST], by, limit)
 
 
 def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
@@ -71,17 +71,17 @@ def top_genres(
     by: By = "streams",
     limit: int | None = 25,
 ) -> pd.DataFrame:
-    """Genres ranked by streams or time, using the genres of each track's first credited artist.
+    """Genres ranked by streams or time, using the genres of every artist credited on the track.
 
     `tracks` and `artists` come from `metadata.get_tracks` / `get_artists`. A play counts once for every
-    genre of that artist; plays whose artist has no genres are left out.
+    genre any of them has; plays without one are left out.
     """
-    first_artist = tracks_frame(tracks).assign(artist_uri=lambda x: x["artist_uris"].str[0])
+    credited = tracks_frame(tracks).explode("artist_uris").rename(columns={"artist_uris": "artist_uri"})
     genres = artists_frame(artists)[["artist_uri", "genres"]].explode("genres").dropna(subset=["genres"])
+    of_track = credited[["spotify_track_uri", "artist_uri"]].merge(genres, on="artist_uri")
+    of_track = of_track.drop_duplicates(["spotify_track_uri", "genres"])
     music = tracks_only(history)[["spotify_track_uri", "ms_played"]].astype({"spotify_track_uri": "object"})
-    joined = music.merge(first_artist[["spotify_track_uri", "artist_uri"]], on="spotify_track_uri").merge(
-        genres, on="artist_uri"
-    )
+    joined = music.merge(of_track, on="spotify_track_uri")
     return _ranked(joined.rename(columns={"genres": "genre"}), ["genre"], by, limit, music_only=False)
 
 
