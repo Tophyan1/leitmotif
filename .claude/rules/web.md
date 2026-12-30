@@ -1,0 +1,28 @@
+---
+paths:
+  - "src/leitmotif/web/**"
+  - "tests/test_web*.py"
+  - "tests/test_library.py"
+  - "docs/website.md"
+---
+
+# The website (`src/leitmotif/web/`)
+
+`web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
+
+- `library.py`: `Library(history)`: loaded once; `plays(period)` (from `music`: songs merged over the whole history),
+  `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
+  `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
+- `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
+- `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `day.py` (a single day, and the calendar on All time), `film.py` and `guess.py` (the film and the game), `week.py` (this week in every year, on All time; `today()` is the only place that asks the date), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
+  (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
+  (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
+  `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
+  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
+  `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
+  `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. No statistics in `web/`: they go in the modules above.
+- `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
+- `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
+- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,
+  `steps`: every chart's scale, and the mark for the chosen period),
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (`PlainHead`: the top of a page without a cover, facts, listening over time, a mosaic of covers), `year.js` (a year's months and eras on one axis, on the Overview page), `day.js` and `calendar.js` (a single day, and every day as a square), `soundtrack.js` (a cover per month, on All time), `week.js` (above it), `layers.js`, `reigns.js` and `comebacks.js` (on Taste), `alike.js` (on Eras), `fading.js` (on Timeline), `film.js` and `guess.js` (pages linked from the soundtrack, not in the menu), `places.js` (All time and years; countries are off by default: hidden and not even loaded until asked for), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
