@@ -119,6 +119,10 @@ main > section { padding: 44px var(--gutter) 8px; }
 .milestones b { font-size: 22px; font-weight: 800; }
 .milestones span { font-size: 14px; color: var(--muted); }
 .problem { max-width: 70ch; }
+.public { max-width: 52ch; margin-top: 16px; }
+.confirmed { max-width: 52ch; }
+.confirmed [role="group"] { margin-top: 24px; font-weight: 600; outline-offset: 8px; }
+.confirmed [role="group"] .actions { margin-top: 12px; }
 .change-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 28px 40px; }
 .missing p { max-width: 70ch; color: var(--muted); }
 .note { max-width: 70ch; margin: -10px 0 20px; color: var(--muted); }

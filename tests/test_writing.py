@@ -7,7 +7,13 @@ import spotipy
 
 from leitmotif.client import RateLimited
 from leitmotif.eras import load_eras, save_eras
-from leitmotif.playlists.writing import create_era_playlists, create_playlist, playlist_diff, update_playlist
+from leitmotif.playlists.writing import (
+    StoppedPartway,
+    create_era_playlists,
+    create_playlist,
+    playlist_diff,
+    update_playlist,
+)
 
 from .conftest import era
 from .fakes import FakePlaylistItems, FakeSpotify
@@ -128,6 +134,16 @@ def test_playlist_that_cannot_be_filled_is_deleted_again(monkeypatch, batches, e
     with pytest.raises(RuntimeError, match="'x' stopped partway, so it was deleted again"):
         create_playlist(sp, [f"spotify:track:{i}" for i in range(150)], "x", dry_run=False)
     assert sp.public == {}
+
+
+@pytest.mark.parametrize(("error", "unsure"), [(OFFLINE, True), (spotipy.SpotifyException(403, -1, "no"), False)])
+def test_a_playlist_that_may_have_been_made_is_mentioned(monkeypatch, error, unsure):
+    sp = FakeSpotify()
+    monkeypatch.setattr(sp, "current_user_playlist_create", failing_after(0, None, error))
+    with pytest.raises(
+        StoppedPartway if unsure else spotipy.SpotifyException, match="empty playlist" if unsure else "no"
+    ):
+        create_playlist(sp, ["spotify:track:a"], "x", dry_run=False)
 
 
 def test_playlist_whose_visibility_is_unknown_is_deleted_again(monkeypatch):

@@ -1,8 +1,8 @@
-// The playlists this project made, the songs each should have now, and what an update would change on Spotify.
+// The playlists this project made, the songs each should have now, what an update would change on Spotify, and those it could make.
 import { useChecks } from "./checks.js";
 import { useTone } from "./colour.js";
 import { Mosaic } from "./eras.js";
-import { count, html, Link, number } from "./lib.js";
+import { count, go, html, Link, number, useEffect, useRef, useState } from "./lib.js";
 import { span } from "./periods.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
@@ -19,84 +19,118 @@ function summary(check) {
 
 const checkedOn = (check) => `Checked on ${new Date(check.checked).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`;
 
-function CheckButton({ checks, ids, children }) {
-  const press = () => checks.start(ids);
-  return html`<button type="button" class="button" aria-disabled=${Boolean(checks.progress)} onClick=${press}>${checks.progress ?? children}</button>`;
+/** A button that says what is going on, if anything is. */
+const Button = ({ checks, press, children }) => html`<button type="button" class="button" aria-disabled=${Boolean(checks.doing)}
+  onClick=${() => checks.doing || press()}>${checks.doing ?? children}</button>`;
+
+/** A button that asks before it does something on Spotify. */
+function Confirmed({ checks, label, question, yes, act }) {
+  const [asking, setAsking] = useState(false);
+  const box = useRef(null), asked = useRef(false);
+  useEffect(() => {
+    // Not to the button that says yes, so that pressing Enter twice isn't an answer
+    if (asking) box.current.querySelector("[role=group]").focus();
+    else if (asked.current) box.current.querySelector("button").focus();
+    asked.current = asking;
+  }, [asking]);
+  const key = (event) => { if (event.key === "Escape") setAsking(false); };
+  return html`<div class="confirmed" ref=${box}>${asking
+    ? html`<div role="group" tabindex="-1" aria-label=${question} onKeyDown=${key}><p>${question}</p>
+        <p class="actions"><button type="button" class="button" onClick=${() => { setAsking(false); act(); }}>${yes}</button>
+          <button type="button" class="button" onClick=${() => setAsking(false)}>Cancel</button></p></div>`
+    : html`<p class="actions"><${Button} checks=${checks} press=${() => setAsking(true)}>${label}<//></p>`}</div>`;
 }
 
-const Problem = ({ text }) => text && html`<section><p class="problem" role="alert"><b>The check stopped.</b> ${text}</p></section>`;
+const Problem = ({ problem }) => problem && html`<section><p class="problem" role="alert"><b>${problem.title}</b> ${problem.text}</p></section>`;
 
 const Changed = ({ title, songs }) => songs.length > 0 && html`<div><h3>${title} (${number(songs.length)})</h3>
   <ul class="list">${songs.map(({ song, note }) => html`<li key=${song.uri}><${Picture} src=${song.cover} />
     <span class="what">${song.plays ? html`<${SongLink} uri=${song.uri}><b>${song.name}</b><//>` : html`<b>${song.name}</b>`}
       <span>${song.plays ? html`<${ArtistLink} name=${song.artist} />` : song.artist}${note}</span></span></li>`)}</ul></div>`;
 
-/** What the last check found. */
-function Changes({ check }) {
+/** What the update will do, as a question. */
+function question({ added, removed, replaced }) {
+  const parts = [[added, "add"], [removed, "remove"], [replaced, "replace"]].filter(([songs]) => songs.length)
+    .map(([songs, what], i, all) => `${what} ${i === all.length - 1 ? count(songs.length, "song") : number(songs.length)}`);
+  const text = parts.length ? [parts.slice(0, -1).join(", "), parts.at(-1)].filter(Boolean).join(" and ") : "change the order of the songs";
+  return `${text[0].toUpperCase()}${text.slice(1)} on Spotify?`;
+}
+
+/** What the last check found, and the button to do it. */
+function Changes({ check, checks, id }) {
   const { added, removed, replaced, reordered } = check;
   const none = !added.length && !removed.length && !replaced.length && !reordered;
-  const text = check.outdated ? "Since then your history or eras gave it other songs, so check again."
+  const text = check.outdated ? "Something has changed since then, so check again."
     : check.gone ? "The playlist isn't in your Spotify account any more. It was probably deleted, or you are logged in with another account."
+    : check.updated ? "The playlist on Spotify is up to date now."
     : none ? "Nothing: the playlist on Spotify is up to date."
     : reordered ? "The songs that stay also get another order." : "The songs that stay keep their order.";
   const plain = (songs) => songs.map((song) => ({ song }));
   return html`<section class="changes"><h2>What an update would change</h2>
-    <p class="note" role="status">${checkedOn(check)} ${text}</p>
+    <p class="note" role="status">${check.updated && !check.outdated ? "Updated." : checkedOn(check)} ${text}</p>
     ${!check.outdated && !check.gone && html`<div class="change-lists">
       <${Changed} title="Added" songs=${plain(added)} />
       <${Changed} title="Removed" songs=${plain(removed)} />
       <${Changed} title="Replaced by another release" songs=${replaced.map((one) => ({ song: one.new, note: one.old.name !== one.new.name && ` (now ${one.old.name})` }))} />
-    </div>`}</section>`;
+    </div>
+    ${!none && html`<${Confirmed} key=${check.checked} checks=${checks} label="Update" question=${question(check)} yes="Yes, update" act=${() => checks.update(id, check)} />`}`}</section>`;
 }
 
 export function PlaylistsPage({ page: { sets } }) {
   useTone(sets[0]?.playlists[0].covers[0]);
   const checks = useChecks();
-  const all = sets.reduce((sum, set) => sum + set.playlists.length, 0);
+  const made = sets.flatMap((set) => set.playlists).filter((one) => one.made);
   // Those never checked or checked longest ago first, so after a stop it goes on where it was
   const when = (playlist) => checks.of(playlist)?.checked ?? "";
-  const order = sets.flatMap((set) => set.playlists).filter((one) => one.song_count).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0));
+  const order = made.filter((one) => one.song_count).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0));
   return {
     head: html`<div class="head plain"><div>
       <h1 class="long">Playlists</h1>
-      <p class="lead">${all ? `${count(all, "playlist")} made from your history, with the songs each should have now.` : "No playlists yet."}</p>
-      ${order.length > 0 && html`<p class="actions"><${CheckButton} checks=${checks} ids=${order.map((one) => one.id)}>Check all against Spotify<//></p>`}
+      <p class="lead">${made.length ? `${count(made.length, "playlist")} made from your history, with the songs each should have now.` : "No playlists yet."}</p>
+      ${order.length > 0 && html`<p class="actions"><${Button} checks=${checks} press=${() => checks.start(order.map((one) => one.id))}>Check all against Spotify<//></p>`}
     </div></div>`,
-    body: all
-      ? html`<${Problem} text=${checks.problem} />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2><ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
+    body: sets.length
+      ? html`<${Problem} problem=${checks.problem} />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2><ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
           <${Link} to="/playlist" id=${playlist.id}>
             <${Mosaic} covers=${playlist.covers} size=${across(playlist.covers)} />
             <b>${playlist.name}</b>
             <span>${playlist.first ? span(playlist) : playlist.about}</span>
             <span>${playlist.problem ? "Has a problem" : count(playlist.song_count, "song")}</span>
-            ${playlist.song_count > 0 && html`<span>${summary(checks.of(playlist))}</span>`}
+            ${playlist.made && playlist.song_count > 0 && html`<span>${summary(checks.of(playlist))}</span>`}
           <//></li>`)}</ol></section>`)}`
       : html`<p class="message">The last step of the notebook getting_started.ipynb makes playlists from your eras. They are listed here then.</p>`,
   };
 }
 
-export function PlaylistPage({ page: { playlist, songs } }) {
+export function PlaylistPage({ page: { period, playlist, songs, version } }) {
   useTone(...playlist.covers);
   const checks = useChecks();
   const check = checks.of(playlist);
+  const makeIt = () => checks.make(playlist.id, version, (id) => {
+    // Unless you went to another page meanwhile
+    if (new URLSearchParams(location.search).get("id") === playlist.id) go(period.id, "/playlist", id);
+  });
   return {
     head: html`<div class="head era-head">
       <div>
-        <p class="which">Playlist, ${count(playlist.song_count, "song")}</p>
+        <p class="which">${playlist.made ? "Playlist" : "Not made yet"}, ${count(playlist.song_count, "song")}</p>
         <h1 class="long">${playlist.name}</h1>
         ${playlist.first && html`<p class="span">${span(playlist)}</p>`}
         <p class="story">${playlist.about}</p>
-        <p class="actions"><a class="button" href=${`https://open.spotify.com/playlist/${encodeURIComponent(playlist.id)}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>
-          ${playlist.song_count > 0 && html`<${CheckButton} checks=${checks} ids=${[playlist.id]}>Check<//>`}
+        <p class="actions">${playlist.made && html`<a class="button" href=${`https://open.spotify.com/playlist/${encodeURIComponent(playlist.id)}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>`}
+          ${playlist.made && playlist.song_count > 0 && html`<${Button} checks=${checks} press=${() => checks.start([playlist.id])}>Check<//>`}
           ${playlist.era && html`<${Link} to="/" period=${playlist.era}>About this era<//>`}</p>
+        ${check?.public && !check.gone && html`<p class="public">Everybody can see this playlist. To make it private, open it in the Spotify app and choose “Make private” in its menu (•••).</p>`}
+        ${!playlist.made && html`<${Confirmed} key=${playlist.id} checks=${checks} label="Make playlist" yes="Yes, make it" act=${makeIt}
+          question=${`Make a playlist with ${count(playlist.song_count, "song")} on Spotify? Everybody will be able to see it, as Spotify makes every new playlist public. You can make it private in the app afterwards.`} />`}
       </div>
       ${playlist.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${playlist.covers} size=${across(playlist.covers)} /></div>`}
     </div>`,
     body: playlist.problem
       ? html`<p class="message" role="status">${playlist.problem}</p>`
-      : html`<${Problem} text=${checks.problem} />${playlist.song_count > 0 && check && html`<${Changes} check=${check} />`}
-      <section><h2>Songs it should have now</h2>
-        <p class="note">Worked out from your history. The playlist on Spotify can differ until it is updated.</p>
+      : html`<${Problem} problem=${checks.problem} />${playlist.song_count > 0 && check && html`<${Changes} check=${check} checks=${checks} id=${playlist.id} />`}
+      <section><h2>${playlist.made ? "Songs it should have now" : "Songs it would have"}</h2>
+        <p class="note">Worked out from your history. ${playlist.made ? "The playlist on Spotify can differ until it is updated." : "One that Spotify can't play in your country becomes another release of that song, if there is one."}</p>
         <table class="music">
           <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th><th scope="col" class="name">Name</th><th scope="col" class="artist">Artist</th><th scope="col" class="plays">Plays</th></tr></thead>
           <tbody>${songs.map((song, i) => html`<tr key=${song.uri}><td class="rank">${i + 1}</td>

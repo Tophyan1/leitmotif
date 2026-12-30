@@ -1,4 +1,5 @@
 import pytest
+import requests
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
 
@@ -63,3 +64,14 @@ def test_a_saved_login_that_was_withdrawn(monkeypatch, error, raised):
     sp.auth_manager.cache_handler.save_token_to_cache(SAVED | {"expires_at": 0})
     with pytest.raises(raised):
         sp.current_user()
+
+
+def test_only_requests_that_cannot_add_twice_are_repeated():
+    retry = spotify_client()._session.get_adapter("https://api.spotify.com").max_retries
+    assert [retry.is_retry(method, 502) for method in ("GET", "PUT", "POST")] == [True, True, False]
+    assert retry.is_retry("POST", 429)
+
+
+def test_the_tests_cannot_reach_the_real_spotify():
+    with pytest.raises(requests.ConnectionError, match="the real Spotify"):
+        requests.get("https://api.spotify.com/v1/me", timeout=5)

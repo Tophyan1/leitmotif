@@ -9,7 +9,13 @@ from fastapi.testclient import TestClient
 from leitmotif import eras
 from leitmotif.client import NoLogin, NoSpotifyApp, RateLimited
 from leitmotif.playlists.refresh import playlist_tracks_for
-from leitmotif.playlists.registry import RegisteredPlaylist, current_entry, load_registry, save_registry
+from leitmotif.playlists.registry import (
+    RegisteredPlaylist,
+    current_entry,
+    era_source,
+    load_registry,
+    save_registry,
+)
 from leitmotif.scoring import play_weights
 from leitmotif.web import __main__ as command
 from leitmotif.web import run
@@ -563,8 +569,8 @@ def playlists(tmp_path, history):
     save_registry(
         [
             RegisteredPlaylist("Gone", "p3", "era", f"{file}#Gone", dt.date(2020, 1, 1), dt.date(2020, 2, 1)),
-            RegisteredPlaylist("Two", "p2", "era", f"{file}#Two", dt.date(2024, 1, 1), dt.date(2024, 2, 11)),
-            RegisteredPlaylist("First", "p1", "era", f"{file}#Era 1 · One"),
+            RegisteredPlaylist("Two", "p2", "era", era_source(file, "Two"), dt.date(2024, 1, 1), dt.date(2024, 2, 11)),
+            RegisteredPlaylist("First", "p1", "era", era_source(file, "Era 1 · One")),
             RegisteredPlaylist("Obsessions", "p4", "obsessions"),
             RegisteredPlaylist("Strange", "p5", "strange"),
             RegisteredPlaylist("Lost", "p6", "evergreens", str(tmp_path / "nothing.toml")),
@@ -576,7 +582,7 @@ def playlists(tmp_path, history):
 
 def test_the_playlists(playlists):
     sets = {one["label"]: one["playlists"] for one in get(playlists, "playlists")["sets"]}
-    assert list(sets) == ["Across all eras", "Detected eras"]
+    assert list(sets) == ["Across all eras", "Detected eras", "Not made yet"]
     assert [p["name"] for p in sets["Detected eras"]] == ["Gone", "First", "Two"]  # by date
     gone, first, two = sets["Detected eras"]
     assert (first["era"], first["first"], first["last"]) == ("era:detected:2023-01-01", "2023-01-01", "2023-02-28")
@@ -604,7 +610,8 @@ def test_a_playlist_follows_its_changed_era(playlists, tmp_path):
 
 
 def test_a_site_without_playlists(client):
-    assert get(client, "playlists")["sets"] == []
+    sets = get(client, "playlists")["sets"]
+    assert [one["label"] for one in sets] == ["Not made yet"] and not any(p["made"] for p in sets[0]["playlists"])
     assert overview(client, "era:detected:2024-01-01")["era"]["playlist"] is None
 
 
@@ -686,3 +693,123 @@ def test_what_cannot_be_checked(playlists, account):
 def test_only_the_site_itself_can_start_a_check(playlists, account, origin):
     assert check(playlists, "p2", {"Origin": origin} if origin else {}).status_code == 403
     assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None
+
+
+def uris(account, playlist):
+    return [uri for uri, *_ in account.playlists[playlist]]
+
+
+def update(client, playlist, checked):
+    return client.post("/api/update", params={"id": playlist, "checked": checked}, headers=SITE)
+
+
+def test_updating_does_what_the_check_showed(playlists, account):
+    found = check(playlists, "p2").json()
+    done = update(playlists, "p2", found["checked"])
+    assert done.status_code == 200 and uris(account, "p2") == ["spotify:track:b"]
+    assert (done.json()["added"], done.json()["removed"], done.json()["outdated"]) == ([], [], False)
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"] == done.json()
+    assert check(playlists, "p2").json()["added"] == []
+    account.writes.clear()
+    assert update(playlists, "p2", found["checked"]).status_code == 409  # pressed twice
+    assert update(playlists, "p2", done.json()["checked"]).status_code == 409  # nothing to do
+    assert account.writes == []
+
+
+def test_nothing_is_updated_without_a_check(playlists, account):
+    assert update(playlists, "p2", "2024-01-01").status_code == 409
+    assert update(playlists, "unknown", "2024-01-01").status_code == 404
+    assert account.writes == []
+
+
+@pytest.mark.parametrize("change", ["added", "deleted", "eras"])
+def test_nothing_is_updated_if_something_changed_since_the_check(playlists, account, tmp_path, change):
+    found = check(playlists, "p2").json()
+    if change == "added":
+        account.playlists["p2"].append(SONG_B)
+    elif change == "deleted":
+        account.listed.remove("p2")
+    else:
+        file = tmp_path / "eras.toml"
+        eras.save_eras([era("Two", "2023-01-01", "2023-02-01")], file)
+        os.utime(file, ns=(1, 1))
+    assert update(playlists, "p2", found["checked"]).status_code == 409
+    assert account.writes == []
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"]["outdated"]
+
+
+def test_an_update_that_cannot_start_keeps_the_check(playlists, account):
+    found = check(playlists, "p2").json()
+    account.problem = RateLimited(3600)
+    assert update(playlists, "p2", found["checked"]).status_code == 503
+    account.problem = None
+    assert update(playlists, "p2", found["checked"]).status_code == 200
+
+
+def test_an_update_that_stops_partway_needs_a_new_check(playlists, account):
+    found = check(playlists, "p2").json()
+    account.fail_after = 0
+    answer = update(playlists, "p2", found["checked"])
+    assert answer.status_code == 502 and "may be missing" in answer.json()["detail"]
+    assert "internet" in answer.json()["detail"] and "offline" not in answer.json()["detail"]
+    account.fail_after = None
+    assert update(playlists, "p2", found["checked"]).status_code == 409
+    assert update(playlists, "p2", check(playlists, "p2").json()["checked"]).status_code == 200
+
+
+def test_an_update_follows_a_renamed_era(playlists, account, tmp_path):
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("Renamed", "2024-01-01", "2024-02-11")], file)
+    os.utime(file, ns=(1, 1))
+    assert update(playlists, "p2", check(playlists, "p2").json()["checked"]).status_code == 200
+    entry = next(one for one in load_registry(tmp_path / "registry.toml") if one.id == "p2")
+    assert (entry.name, entry.era_name) == ("Two", "Renamed")
+
+
+NEW_ERA = "new:era:detected:2024-01-01"
+
+
+def make(client, playlist, version=None):
+    version = version or get(client, "playlist", id=playlist)["version"]
+    return client.post("/api/make", params={"id": playlist, "version": version}, headers=SITE)
+
+
+def test_making_a_playlist(client, account, tmp_path):
+    page = get(client, "playlist", id=NEW_ERA)
+    assert (page["playlist"]["name"], page["playlist"]["made"]) == ("Two", False)
+    new = make(client, NEW_ERA).json()["id"]
+    assert account.writes[0] == ("create", "Two", page["playlist"]["about"])
+    assert uris(account, new) == [song["uri"] for song in page["songs"]]
+    made = get(client, "playlist", id=new)["playlist"]
+    assert made["made"] and made["check"]["public"] and not made["check"]["outdated"]
+    assert get(client, "playlist", id=NEW_ERA)["playlist"]["id"] == new  # the old address still works
+    assert overview(client, "era:detected:2024-01-01")["era"]["playlist"]["id"] == new
+    assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1  # pressed twice
+    account.private.add(new)
+    assert not check(client, new).json()["public"]
+
+
+def test_only_playlists_that_are_not_made_are_offered(playlists):
+    sets = {one["label"]: [p["id"] for p in one["playlists"]] for one in get(playlists, "playlists")["sets"]}
+    assert "new:obsessions" not in sets["Not made yet"] and NEW_ERA not in sets["Not made yet"]
+    assert all(one.startswith("new:") for one in sets["Not made yet"])
+
+
+def test_no_playlist_is_made_with_other_songs_than_shown(client, account):
+    assert make(client, NEW_ERA, "other").status_code == 409
+    assert make(client, "new:unknown", "x").status_code == 404
+    assert account.writes == []
+
+
+def test_making_a_playlist_that_stops_partway(client, account):
+    account.fail_after = 1
+    answer = make(client, NEW_ERA)
+    assert answer.status_code == 502 and "deleted again; try again" in answer.json()["detail"]
+    assert account.names and not any(one.startswith("new") for one in account.listed)
+    account.fail_after = None
+    assert make(client, NEW_ERA).status_code == 200
+
+
+@pytest.mark.parametrize("what", ["update?id=p2&checked=x", "make?id=new:obsessions&version=x"])
+def test_only_the_site_itself_can_change_playlists(playlists, account, what):
+    assert playlists.post(f"/api/{what}", headers={"Origin": "http://evil.example"}).status_code == 403

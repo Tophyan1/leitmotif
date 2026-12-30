@@ -19,7 +19,7 @@ export const shortMonth = (iso) => format(iso, { month: "short" });
 export async function ask(address, options) {
   const response = await fetch(address, options).catch(() => { throw new Error("The server doesn't answer. Is it still running?"); });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(typeof data?.detail === "string" ? data.detail : "The server could not answer. Its window may say why.");
+  if (!response.ok || !data) throw Object.assign(new Error(typeof data?.detail === "string" ? data.detail : "The server could not answer. Its window may say why."), { status: response.status });
   return data;
 }
 

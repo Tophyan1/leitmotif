@@ -1,5 +1,7 @@
 """Stand-ins for the Spotify client, shared by the tests that write playlists."""
 
+import requests
+
 
 class FakeCatalogue:
     """Spotify's track lookup: everything is playable except `unavailable`."""
@@ -65,12 +67,45 @@ class FakePlaylistItems(FakeCatalogue):
 
 class FakeAccount(FakeCatalogue):
     """An account with `playlists` (ID -> tracks as (URI, title, artist)), of which only those in `listed` still show.
-    It can't be written to."""
+    New playlists are public. `writes` are the changes made; `fail_after` makes the ones after that many fail."""
 
     def __init__(self, playlists):
         self.playlists = playlists
         self.listed = list(playlists)
         self.problem = None  # raised by the next requests
+        self.names = {}
+        self.private = set()
+        self.writes = []
+        self.fail_after = None
+
+    def _write(self, *what):
+        if self.fail_after is not None and len(self.writes) >= self.fail_after:
+            raise requests.ConnectionError("offline")
+        self.writes.append(what)
+
+    def current_user_playlist_create(self, name, public, description):
+        self._write("create", name, description)
+        new = f"new{len(self.names)}"
+        self.names[new], self.playlists[new] = name, []
+        self.listed.append(new)
+        return {"id": new, "external_urls": {"spotify": f"https://open.spotify.com/playlist/{new}"}}
+
+    def playlist_change_details(self, playlist_id, public=None):
+        pass
+
+    def playlist(self, playlist_id, fields=None):
+        return {"public": playlist_id not in self.private}
+
+    def current_user_unfollow_playlist(self, playlist_id):
+        self.listed.remove(playlist_id)
+
+    def playlist_replace_items(self, playlist_id, uris):
+        self._write("replace", playlist_id)
+        self.playlists[playlist_id] = [(uri, uri, "Somebody") for uri in uris]
+
+    def playlist_add_items(self, playlist_id, uris):
+        self._write("add", playlist_id)
+        self.playlists[playlist_id] += [(uri, uri, "Somebody") for uri in uris]
 
     def current_user(self):
         if self.problem:

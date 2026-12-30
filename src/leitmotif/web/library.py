@@ -66,7 +66,7 @@ class Library:
         self._artists = {old: new for old, new in merged_artists.items() if pd.notna(old) and old not in kept}
         self._songs = dict(zip(self.music["spotify_track_uri"], self.merged["spotify_track_uri"], strict=True))
 
-        self._era_files = ERA_FILES if era_files is None else era_files
+        self.era_files = ERA_FILES if era_files is None else era_files
         self.playlists_file = REGISTRY_FILE if playlists_file is None else playlists_file
         self.checks_file = self.playlists_file.with_name("playlist-checks.json")
         self.own_playlists: tuple[float, set[str]] = (0.0, set())  # known until when (time.monotonic), and their IDs
@@ -100,12 +100,12 @@ class Library:
 
     def calendar(self) -> Calendar:
         """The periods there are now: a changed era file counts at once."""
-        sets = {name: self._load_eras(file) for name, file in self._era_files.items() if file.exists()}
+        sets = {name: self._load_eras(file) for name, file in self.era_files.items() if file.exists()}
         return Calendar(self.first, self.last, self.regular, sets)
 
     def era_set(self, file: Path) -> str | None:
         """The set whose eras are in this file."""
-        return next((name for name, known in self._era_files.items() if known == file), None)
+        return next((name for name, known in self.era_files.items() if known == file), None)
 
     def _load_eras(self, file: Path) -> list[Era]:
         modified = file.stat().st_mtime_ns

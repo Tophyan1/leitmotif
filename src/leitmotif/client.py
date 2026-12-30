@@ -57,7 +57,13 @@ def explain(problem: Exception) -> str:
 
 
 class _ShortRetry(Retry):  # type: ignore[misc]  # spotipy has no type hints
-    """Spotipy's retries, but without sleeping through a long wait, which can take hours."""
+    """Spotipy's retries, but without sleeping through a long wait, which can take hours, and without repeating a
+    request that adds something when Spotify may have done it already."""
+
+    def is_retry(self, method: str, status_code: int, has_retry_after: bool = False) -> bool:
+        if method.upper() == "POST" and status_code != 429:
+            return False
+        return bool(super().is_retry(method, status_code, has_retry_after))
 
     def increment(
         self,

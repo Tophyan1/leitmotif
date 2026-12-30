@@ -13,7 +13,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 
 from leitmotif import eras
 from leitmotif.lookup import _PLAIN_LETTERS, plain
-from leitmotif.playlists.registry import RegisteredPlaylist, save_registry
+from leitmotif.playlists.registry import RegisteredPlaylist, era_source, save_registry
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.run import prepare
@@ -56,7 +56,7 @@ def address(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
         registry = folder / "playlists.toml"
-        made = [("Winter songs", "w1", "era", f"{file}#Winter songs"), ("Lost", "l1", "era", f"{file}#Lost")]
+        made = [("Winter songs", "w1", "era", era_source(file, "Winter songs")), ("Lost", "l1", "era", f"{file}#Lost")]
         save_registry([RegisteredPlaylist(*one) for one in [*made, ("Obsessions", "o1", "obsessions")]], registry)
         library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file}, registry)
         prepare(library)  # as the site does; the tests themselves have an empty cache
@@ -469,7 +469,7 @@ def test_missing_details_are_explained(page, address, missing, text):
 
 def test_the_playlists(page, address):
     page.goto(f"{address}/playlists?period=2024")
-    expect(page.locator("h2")).to_have_text(["Across all eras", "Detected eras"])
+    expect(page.locator("h2")).to_have_text(["Across all eras", "Detected eras", "Not made yet"])
     expect(page.locator(".cards li", has_text="Lost")).to_contain_text("Has a problem")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     page.get_by_role("link", name="Winter songs").click()
@@ -499,6 +499,35 @@ def test_checking_the_playlists(page, address, monkeypatch):
     expect(page.locator(".change-lists div", has_text="Removed (1)")).to_contain_text("Not mine")
     expect(page.get_by_role("status")).to_contain_text("Checked on")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_updating_and_making_a_playlist(page, address, monkeypatch):
+    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")], "o1": []})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    page.goto(f"{address}/playlist?id=w1")
+    page.get_by_role("button", name="Check").click()
+    page.get_by_role("button", name="Update").click()
+    page.keyboard.press("Enter")  # the question has the focus, not its answer
+    page.get_by_role("button", name="Cancel").click()
+    expect(page.get_by_role("button", name="Update")).to_be_focused()
+    assert account.writes == []
+    page.get_by_role("button", name="Update").click()
+    expect(page.locator(".confirmed [role=group]")).to_contain_text("remove 1 song on Spotify?")
+    page.get_by_role("button", name="Yes, update").click()
+    expect(page.get_by_role("status")).to_contain_text("up to date now")
+    assert account.writes == [("replace", "w1")]
+
+    page.goto(f"{address}/playlists")
+    page.locator("section", has_text="Not made yet").get_by_role("link").first.click()
+    expect(page.locator(".which")).to_contain_text("Not made yet")
+    page.get_by_role("button", name="Make playlist").click()
+    expect(page.locator(".confirmed [role=group]")).to_contain_text("Everybody will be able to see it")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("button", name="Yes, make it").click()
+    expect(page).to_have_url(re.compile("/playlist\\?id=new0"))
+    expect(page.locator(".public")).to_contain_text("Make private")
+    expect(page.get_by_role("status")).to_contain_text("up to date")
+    assert list(account.names) == ["new0"]
 
 
 def test_titles_are_only_text(page, address):
