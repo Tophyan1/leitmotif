@@ -1,10 +1,10 @@
 // What you listen to: genres, how varied and how new it is, and how old the music was.
-import { AsTable, Columns } from "./charts.js";
+import { AsTable, Columns, Plot, steps } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
 import { Picker } from "./periods.js";
 import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
-import { COLOURS, exact, inside, quarter, Shares, Topic, Years } from "./trends.js";
+import { chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
 
 /** The biggest genres; pressing one shows its artists. */
 function TopGenres({ genres }) {
@@ -34,12 +34,13 @@ function GenreYears({ table, period }) {
   </figure>`;
 }
 
-/** One bar per item, `{ start, last, period, value, tip }`, with the chosen period marked; no bar where the value is null. */
-function Bars({ page, items, scale, go, children }) {
-  const most = Math.max(...items.map((item) => item.value ?? 0)) || 1;
-  return html`<div class="scaled"><span class="most" aria-hidden="true">${scale(most)}</span>
-      <div class=${items.length > 12 ? "columns pairs many" : "columns pairs"} aria-hidden="true">${items.map((item) => html`<button type="button" tabindex="-1" key=${item.start} class=${inside(page, item) ? "column" : "column outside"} data-tip=${item.tip} onClick=${() => go(item.period)}>
-        ${item.value !== null && html`<span class=${`part ${COLOURS[0]}`} style=${{ height: `${(item.value / most) * 100}%` }}></span>`}</button>`)}</div></div>
+/** One bar per item, `{ start, last, period, value, tip }`, with the chosen period marked; no bar where the value is null.
+ * `below` is what stands under the bars. */
+function Bars({ page, items, scale, least, go, below, children }) {
+  const lines = steps(Math.max(...items.map((item) => item.value ?? 0)), least), most = lines.at(-1);
+  return html`<${Plot} lines=${lines} label=${scale} items=${items} chosen=${chosenIn(page)} below=${below}>
+      <div class=${items.length > 12 ? "columns pairs many" : "columns pairs"} aria-hidden="true">${items.map((item) => html`<button type="button" tabindex="-1" key=${item.start} class="column" data-tip=${item.tip} onClick=${() => go(item.period)}>
+        ${item.value !== null && html`<span class=${`part ${COLOURS[0]}`} style=${{ height: `${(item.value / most) * 100}%` }}></span>`}</button>`)}</div><//>
     ${children}`;
 }
 
@@ -51,8 +52,7 @@ function Variety({ page, go }) {
   }));
   return html`<${Topic} title="Variety" note=${artists === null ? "The figures need a period with at least 1,000 plays." : "How many different artists there are in 1,000 of your plays, so that years with more and less music compare fairly."}
       figures=${[{ name: "artists in 1,000 plays", value: artists === null ? "–" : number(artists) }, { name: "of plays: the top 10 artists", value: top_ten === null ? "–" : percent(top_ten) }]}>
-      ${years.length > 0 && html`<${Bars} page=${page} items=${items} scale=${number} go=${go}>
-        <div class="ticks" aria-hidden="true">${years.map((y) => html`<span>${y.year}</span>`)}</div>
+      ${years.length > 0 && html`<${Bars} page=${page} items=${items} scale=${number} least=${1} go=${go} below=${html`<div class="ticks" aria-hidden="true">${years.map((y) => html`<span>${y.year}</span>`)}</div>`}>
         <${AsTable} head=${["", "Artists in 1,000 plays", "Top 10 artists"]} rows=${years.map((y) => [y.year, y.artists === null ? "–" : number(y.artists), y.top_ten === null ? "–" : percent(y.top_ten)])} /><//>`}<//>
     ${years.length > 0 && html`<section><h3>Your favourite artist of each year</h3><ol class="faces favourites">${years.map((y) => html`<li key=${y.year}>
       <${Link} to="/taste" period=${String(y.year)}>${y.year}<//>
@@ -68,8 +68,7 @@ function NewSongs({ page, go }) {
   const items = parts.map((part) => ({ ...part, value: part.new, tip: `${quarter(part)}: ${about(part)}` }));
   return html`<${Topic} title="New to you" note=${`A song is new to you for 90 days after its first play. You kept it if you played it again after that.${cut ? ` Counted from ${day(since)}: in your first year of listening, every song looks new.` : ""}`}
       figures=${[{ name: "of plays were new", value: counts ? exact(found.new) : "–" }, { name: "songs discovered", value: counts ? number(found.discovered) : "–" }, { name: "of them kept", value: found.kept === null ? "–" : exact(found.kept) }]}>
-      ${parts.length > 0 && html`<${Bars} page=${page} items=${items} scale=${percent} go=${go}>
-        <${Years} starts=${parts.map((part) => part.start)} />
+      ${parts.length > 0 && html`<${Bars} page=${page} items=${items} scale=${percent} least=${0.01} go=${go} below=${html`<${Years} starts=${parts.map((part) => part.start)} />`}>
         <${AsTable} head=${["", "New to you", "Discovered", "Kept"]} rows=${parts.filter((part) => part.new !== null).map((part) => [quarter(part), exact(part.new), number(part.discovered), part.kept === null ? "–" : exact(part.kept)])} /><//>`}<//>
     ${songs.length > 0 && html`<section><h3>Most played songs you discovered${page.period.kind === "all" ? "" : " then"}</h3><${SongWall} songs=${songs} /></section>`}`;
 }
@@ -92,7 +91,7 @@ export function TastePage({ page, choices, go }) {
       <${Variety} page=${page} go=${go} />
       <${NewSongs} page=${page} go=${go} />
       ${(ages.now || ages.parts.length > 0) && html`<${Shares} title="Age of the music" note=${`How old a song was when you played it.${dated !== null && dated < 0.95 ? ` Only ${percent(dated)} of plays have a known release date.` : ""}`} page=${page} trend=${ages} go=${go} />`}
-      ${decades.length > 0 && html`<section><${Columns} title="Decades the songs came out in" unit="Share of plays" items=${decades.map((d) => ({
+      ${decades.length > 0 && html`<section><${Columns} title="Decades the songs came out in" unit="Share of plays" scale=${percent} least=${0.01} items=${decades.map((d) => ({
         label: d.name, tick: d.name, value: d.share, shown: exact(d.share), tip: `${d.name}: ${exact(d.share)}, ${count(d.plays, "play")}` }))} /></section>`}`,
   };
 }

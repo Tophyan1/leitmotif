@@ -43,6 +43,8 @@ class Bar(BaseModel):
     hours: float
     plays: int
     period: str | None  # the ID of the bar's own period; days have none
+    since: str | None  # the first and last day it is about, if that isn't the whole month or year
+    until: str | None
 
 
 class MissingDetails(BaseModel):

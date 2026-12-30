@@ -122,7 +122,8 @@ The owner is the main user; friends may later clone it and run it with their own
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
-- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
+- `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,
+  `steps`: every chart's scale, and the mark for the chosen period),
   `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (facts, listening over time, a mosaic of covers), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.

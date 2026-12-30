@@ -3,7 +3,8 @@ import { count, hours, html, Link, useState } from "./lib.js";
 
 export const trackId = (uri) => uri.split(":").pop();
 export const SongLink = ({ uri, children }) => html`<${Link} to="/song" id=${trackId(uri)}>${children}<//>`;
-export const ArtistLink = ({ name, children }) => (name === "Unknown" ? name : html`<${Link} to="/artist" id=${name}>${children ?? name}<//>`);
+/** Nothing to link to if the export has no name. */
+export const ArtistLink = ({ name, children }) => (name === "Unknown" ? children ?? name : html`<${Link} to="/artist" id=${name}>${children ?? name}<//>`);
 
 /** A cover or picture; an empty square if there is none, or it can't be downloaded. */
 export function Picture({ src, big }) {
