@@ -54,7 +54,10 @@ def test_genres_are_looked_up_and_kept(history, tmp_path, capsys):
     cache = tmp_path / "cache"
     cache.mkdir()
     credits = {"a": "Artist A", "b": "Artist B", "elsewhere": "Not played"}
-    tracks = {f"spotify:track:{t}": {"artists": [{"uri": name, "name": name}]} for t, name in credits.items()}
+    tracks = {
+        f"spotify:track:{t}": {"duration_ms": 1, "artists": [{"uri": name, "name": name}]}
+        for t, name in credits.items()
+    }
     (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
 
     class Artists:

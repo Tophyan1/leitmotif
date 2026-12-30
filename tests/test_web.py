@@ -496,7 +496,7 @@ def test_any_release_leads_to_its_song_and_artist(tmp_path):
 
 
 def test_a_song_has_all_its_artists(tmp_path):
-    """Those without a page of their own aren't linked, and names are written as in the export."""
+    """Its plays count for each of them, and names are written as in the export."""
     names = {"a": ["MAIN", "Known Guest", "New Guest"], "b": ["Known Guest"]}
     cache = tmp_path / "cache"
     cache.mkdir()
@@ -505,10 +505,20 @@ def test_a_song_has_all_its_artists(tmp_path):
         for track, credits in names.items()
     }
     (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
-    client = site(history_from(tmp_path, plays("a", 1, 20, "Main") + plays("b", 2, 5, "Known Guest", 2025)))
-    everybody = [("Main", True), ("Known Guest", True), ("New Guest", False)]
+    client = site(
+        history_from(
+            tmp_path, plays("a", 1, 20, "Main") + plays("b", 2, 5, "Known Guest", 2025) + plays("c", 3, 5, "MAIN")
+        )
+    )
+    everybody = [("Main", True), ("Known Guest", True), ("New Guest", True)]
     song = get(client, "song", id="a")["song"]
     assert song["artist"] == "Main" and [(one["name"], one["page"]) for one in song["credits"]] == everybody
+    for name, count in (("Main", 2), ("Known Guest", 2), ("New Guest", 1)):
+        assert get(client, "artist", id=name)["song_count"] == count
+        assert len(get(client, "songs", period="all", id=name)["rows"]) == count
+    assert get(client, "artist", id="MAIN")["artist"]["name"] == "Main"  # as the export writes it on c
+    assert get(client, "artist", id="Known Guest")["profile"]["plays"] == 25
+    assert [one["name"] for one in get(client, "search", text="new")["artists"]] == ["New Guest"]
     songs = get(client, "compare", period="2024", id="2025")["songs"]
     assert [(one["name"], one["page"]) for one in songs["more"][0]["credits"]] == everybody
 
@@ -595,9 +605,11 @@ def test_taste(tmp_path):
     assert genres["years"]["shares"] == [[1, 0.8], [0, 0.2]]
     assert page["variety"]["artists"] is None  # too few plays
     assert page["variety"]["years"] == []
-    assert [(p["year"], p["rank"], p["name"], p["share"]) for p in page["reigns"]] == [
-        (2022, 1, "A", 1), (2024, 1, "A", 0.6667), (2024, 2, "B", 0.1667), (2024, 3, "C", 0.1667),
+    assert [(p["year"], p["rank"], p["share"]) for p in page["reigns"]] == [
+        (2022, 1, 1), (2024, 1, 0.6667), (2024, 2, 0.1667), (2024, 3, 0.1667),
     ]  # fmt: skip
+    names = [p["name"] for p in page["reigns"]]
+    assert names[:2] == ["A", "A"] and set(names[2:]) == {"B", "C"}
     new = page["new"]
     assert (new["since"], new["new"], new["discovered"], new["kept"]) == ("2023-01-01", 0.5, 2, 0)
     assert [(song["uri"][-1], song["plays"]) for song in new["songs"]] == [("b", 14), ("c", 14)]

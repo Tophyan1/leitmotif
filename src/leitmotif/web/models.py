@@ -96,8 +96,8 @@ class Credit(BaseModel):
 
 class Song(BaseModel):
     name: str
-    artist: str  # the one its album is filed under, whom its plays count for
-    credits: list[Credit]  # everybody
+    artist: str  # the one its album is filed under
+    credits: list[Credit]  # everybody; its plays count for each of them
     uri: str
     plays: int
     cover: str | None

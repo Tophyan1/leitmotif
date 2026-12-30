@@ -69,7 +69,10 @@ def test_a_missing_or_broken_picture_is_left_out(tmp_path, web, broken):
 def test_the_artist_you_played_most_wins_a_shared_name(tmp_path):
     cache = tmp_path / "cache"
     cache.mkdir()
-    tracks = {f"spotify:track:{t}": {"artists": [{"name": "Same", "uri": uri}]} for t, uri in (("x", "1"), ("y", "2"))}
+    tracks = {
+        f"spotify:track:{t}": {"duration_ms": 200_000, "artists": [{"name": "Same", "uri": uri}]}
+        for t, uri in (("x", "1"), ("y", "2"))
+    }
     (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
     history = history_from(tmp_path, [*plays("x", 1, 3, "Same"), *plays("y", 2, 6, "Same")])
     assert artist_uris(history) == {"Same": "2"}

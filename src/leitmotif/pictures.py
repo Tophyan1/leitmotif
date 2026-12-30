@@ -8,10 +8,12 @@ import pandas as pd
 import requests
 from PIL import Image
 
-from leitmotif.export import ARTIST, counted, tracks_only
+from leitmotif.credits import written_as
+from leitmotif.export import ARTIST, counted, played_uris
 from leitmotif.files import write_bytes
 from leitmotif.lookup import MIN_PLAYS
 from leitmotif.metadata import Track, cached_tracks
+from leitmotif.songs import each_artist, merge_releases
 
 QUALITY = 70  # Spotify's own are up to 3 times as large in bytes
 TIMEOUT_S = 20
@@ -46,16 +48,15 @@ def artist_uris(
     The export only has names. The URI is that of the artist credited under this name on their tracks in the metadata
     cache (`tracks`, if already read); if several artists share the name, the one you played most.
     """
-    music = counted(tracks_only(history))
-    counts = music[ARTIST].value_counts()
-    plays = music.groupby([music[ARTIST].astype("object"), music["spotify_track_uri"].astype("object")]).size()
+    music = counted(merge_releases(history))
+    counts = each_artist(music)[ARTIST].value_counts()
+    written = written_as(counts.index)
     tracks = cached_tracks(cache_dir) if tracks is None else tracks
     credited: dict[str, dict[str, int]] = {}
-    rows: list[Any] = list(plays.items())
-    for (name, track_uri), n in rows:
-        track = tracks.get(track_uri)
+    for track_uri, n in played_uris(music).value_counts().items():
+        track = tracks.get(str(track_uri))
         for artist in track["artists"] if track else []:
-            if artist["name"].casefold() == name.casefold():
+            if name := written.get(artist["name"].casefold()):
                 votes = credited.setdefault(name, {})
                 votes[artist["uri"]] = votes.get(artist["uri"], 0) + n
     return {

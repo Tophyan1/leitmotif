@@ -40,7 +40,9 @@ def address(tmp_path_factory):
         for record in plays(f"s{n}", month, 5 + n, f"Artist {n % 4}", year)
     ]
     hostile = [play("2024-04-20T10:00:00Z", "x") | {"master_metadata_track_name": TITLE} for _ in range(100)]
-    binge = [play(f"2024-04-{d}T1{h}:00:00Z", "binge", artist="Binge") for d in (10, 11, 12) for h in range(5)]
+    binge = [
+        play(f"2024-04-{d}T1{h}:00:00Z", "binge", ms=300_000, artist="Binge") for d in (10, 11, 12) for h in range(5)
+    ]
     file = folder / "eras.toml"
     eras.save_eras([era("Winter songs", "2023-01-01", "2023-06-01"), era("Autumn", "2023-06-01", "2024-02-01")], file)
     credits = {f"s{n}": f"Artist {n % 4}" for n in range(12)}
@@ -218,7 +220,7 @@ def test_a_day_song_by_song(page, address):
     page.goto(f"{address}/?period=2024-04-10..2024-04-10")
     expect(page.locator("h1")).to_have_text("Wednesday 10 April 2024")
     expect(page.locator(".note").first).to_contain_text("this one ran from 02:00 to 02:00 the next day")
-    expect(page.locator(".sitting").first).to_contain_text("Morning, 11:56")
+    expect(page.locator(".sitting").first).to_contain_text("Morning, 11:55")
     tiles, rows = page.locator(".tile"), page.locator(".log li")
     assert tiles.count() >= rows.count() > 0
     rows.first.hover()
@@ -360,7 +362,8 @@ def test_lists(page, address):
     page.get_by_role("button", name="Grid").click()
     expect(page.locator(".wall.even li")).to_have_count(3)
     open_page(page, "Artists")
-    expect(page.locator(".faces.grid li")).to_have_count(6)  # the grid stays chosen
+    expect(page.locator(".faces.grid li")).to_have_count(11)  # the grid stays chosen
+    expect(page.get_by_text("A song counts in full for each of its artists")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
@@ -453,7 +456,7 @@ def test_the_browser_compares_names_as_the_server_does(page, address):
 def test_every_artist_of_a_song(page, address):
     page.goto(f"{address}/song?id=s1")
     expect(page.locator(".by")).to_have_text("Artist 1, Artist 0, Guest 0")
-    expect(page.locator(".by a")).to_have_text(["Artist 1", "Artist 0"])  # Guest 0 has no page
+    expect(page.locator(".by a")).to_have_text(["Artist 1", "Artist 0", "Guest 0"])
     page.locator(".by").get_by_role("link", name="Artist 0").click()
     expect(page.locator("h1")).to_have_text("Artist 0")
     page.goto(f"{address}/songs?period=2024")
@@ -840,7 +843,7 @@ def test_comparing(page, address):
 
 def test_records(page, address):
     page.goto(f"{address}/records")
-    for title in ("A day with several records", "Busiest times", "Streaks, breaks and comebacks"):
+    for title in ("Days with several records", "Busiest times", "Streaks, breaks and comebacks"):
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     comeback = page.locator(".records li", has_text="Biggest comeback")
@@ -849,7 +852,7 @@ def test_records(page, address):
 
 def test_a_day_with_several_records_is_said_once(page, address):
     page.goto(f"{address}/records")
-    held = page.locator(".record-days")
+    held = page.locator(".record-days > li", has_text="20 Apr 2024 holds")
     expect(held.locator("h3")).to_have_text(re.compile(r"^20 Apr 2024 holds (two|three|four|five|six) records$"))
     repeat = held.locator("ul > li", has_text="Most plays of a song in a day")
     expect(repeat).to_contain_text(re.compile(r"100 plays.*Next best: 5 plays, Song binge by Binge, ", re.DOTALL))

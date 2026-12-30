@@ -49,7 +49,7 @@ def test_listening_over_time_monthly(history):
     assert monthly["hours"].tolist() == pytest.approx([1005 / 3600, 400 / 3600])
 
 
-def test_top_genres_uses_first_artist(history):
+def test_top_genres_uses_every_artist(history):
     def track(uri, *artists):
         return {
             "name": uri,
@@ -66,10 +66,10 @@ def test_top_genres_uses_first_artist(history):
     }
     artists = {
         "artist:1": {"name": "One", "genres": ["pop", "dance"]},
-        "artist:2": {"name": "Two", "genres": ["rock"]},
+        "artist:2": {"name": "Two", "genres": ["rock", "pop"]},
     }
     genres = stats.top_genres(history, tracks, artists, limit=None).set_index("genre")["streams"].to_dict()
-    assert genres == {"pop": 3, "dance": 3, "rock": 1}
+    assert genres == {"pop": 4, "dance": 3, "rock": 4}  # pop once per play, though both artists of a have it
 
 
 def test_top_genres_without_known_tracks(history):
