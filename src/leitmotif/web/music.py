@@ -9,6 +9,7 @@ from leitmotif.export import ARTIST, counted
 from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles, song_table
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
+from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
     ArtistPage,
@@ -183,12 +184,13 @@ def _row(table: pd.DataFrame, column: str, item: str) -> tuple[int, pd.DataFrame
 def _songs(library: Library, table: pd.DataFrame) -> list[SongRow]:
     rows: list[Any] = list(table.itertuples())
     return [
-        SongRow(
-            name=_text(r.name),
-            artist=_text(r.artist),
-            uri=r.spotify_track_uri,
-            plays=r.plays,
-            cover=library.cover_address(r.spotify_track_uri),
+        cards.song(
+            SongRow,
+            library,
+            r.spotify_track_uri,
+            r.name,
+            r.artist,
+            r.plays,
             hours=round(r.hours, 2),
             first=f"{r.first:%Y-%m-%d}",
             last=f"{r.last:%Y-%m-%d}",
@@ -200,10 +202,11 @@ def _songs(library: Library, table: pd.DataFrame) -> list[SongRow]:
 def _artists(library: Library, table: pd.DataFrame) -> list[ArtistRow]:
     rows: list[Any] = list(table.itertuples())
     return [
-        ArtistRow(
-            name=r.name,
-            hours=round(r.hours, 2),
-            picture=library.picture_address(r.name),
+        cards.artist(
+            ArtistRow,
+            library,
+            r.name,
+            round(r.hours, 2),
             plays=r.plays,
             songs=r.songs,
             first=f"{r.first:%Y-%m-%d}",
@@ -211,7 +214,3 @@ def _artists(library: Library, table: pd.DataFrame) -> list[ArtistRow]:
         )
         for r in rows
     ]
-
-
-def _text(value: Any) -> str:
-    return "Unknown" if pd.isna(value) else str(value)

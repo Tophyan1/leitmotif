@@ -11,6 +11,7 @@ from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.patterns import plays_by_hour
 from leitmotif.periods import DAY, Period
+from leitmotif.web import cards
 from leitmotif.web.eras import DEFINING_SONGS, defining_songs, era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
@@ -132,17 +133,11 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
 
 
 def _song(library: Library, row: Any) -> Song:
-    return Song(
-        name=_text(row.name),
-        artist=_text(row.artist),
-        uri=row.spotify_track_uri,
-        plays=row.plays,
-        cover=library.cover_address(row.spotify_track_uri),
-    )
+    return cards.song(Song, library, row.spotify_track_uri, row.name, row.artist, row.plays)
 
 
 def _artist(library: Library, row: Any) -> Artist:
-    return Artist(name=_text(row.artist), hours=round(row.hours, 1), picture=library.picture_address(row.artist))
+    return cards.artist(Artist, library, row.artist, round(row.hours, 1))
 
 
 def numbers_of(plays: pd.DataFrame) -> Numbers:
@@ -207,10 +202,6 @@ def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[
         )
         for r in rows
     ]
-
-
-def _text(value: Any) -> str:
-    return "Unknown" if pd.isna(value) else str(value)
 
 
 def _iso(day: dt.date) -> str:

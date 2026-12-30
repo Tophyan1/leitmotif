@@ -1,0 +1,25 @@
+"""Songs and artists as every page shows them, also those without a name in the export."""
+
+from typing import Any
+
+import pandas as pd
+
+from leitmotif.web.library import Library
+from leitmotif.web.models import Artist, Song
+
+UNKNOWN = "Unknown"
+
+
+def text(value: Any) -> str:
+    """A title or an artist's name; "Unknown" if the export has none."""
+    return UNKNOWN if pd.isna(value) else str(value)
+
+
+def song[S: Song](kind: type[S], library: Library, uri: str, name: Any, artist: Any, plays: int, **more: Any) -> S:
+    """A song with its cover. `more` is what this `kind` has besides the fields of every song."""
+    return kind(name=text(name), artist=text(artist), uri=uri, plays=plays, cover=library.cover_address(uri), **more)
+
+
+def artist[A: Artist](kind: type[A], library: Library, name: Any, hours: float, **more: Any) -> A:
+    """An artist with their picture; `more` as for a song."""
+    return kind(name=text(name), hours=hours, picture=library.picture_address(name), **more)

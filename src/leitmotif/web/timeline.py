@@ -9,6 +9,7 @@ from leitmotif.export import counted
 from leitmotif.obsessions import obsessions
 from leitmotif.periods import DAY, Period
 from leitmotif.songs import merge_releases
+from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Obsession, Timeline
 from leitmotif.web.periods import period_info
@@ -49,15 +50,16 @@ def _all(library: Library, kind: Kind) -> list[Obsession]:
         days = dict(list(heard["ts"].dt.floor("D").groupby(heard["spotify_track_uri"].astype("object"))))
         rows: list[Any] = list(found.itertuples())
         return [
-            Obsession(
-                name=r.name,
-                artist=r.artist,
-                uri=r.spotify_track_uri,
-                cover=library.cover_address(r.spotify_track_uri),
+            cards.song(
+                Obsession,
+                library,
+                r.spotify_track_uri,
+                r.name,
+                r.artist,
+                plays=_between(days.get(r.spotify_track_uri), r.start, r.end),
                 first=f"{r.start:%Y-%m-%d}",
                 last=f"{r.end:%Y-%m-%d}",
                 burst=round(r.burst, 1),
-                plays=_between(days.get(r.spotify_track_uri), r.start, r.end),
                 share=round(r.share, 4),
             )
             for r in rows

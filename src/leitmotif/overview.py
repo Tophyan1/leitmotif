@@ -108,10 +108,11 @@ def _top(
     min_plays: int,
     merged: pd.DataFrame | None,
 ) -> pd.DataFrame:
+    only_named = "spotify_track_uri" not in keys  # a song without a title or artist is still a song
     tables: list[pd.DataFrame] = []
     for period, plays in _periods(history, freq, min_plays, merged):
         ranked: pd.DataFrame = (
-            plays.groupby(list(keys), observed=True)["ms_played"]
+            plays.groupby(list(keys), observed=True, dropna=only_named)["ms_played"]
             .agg(plays="size", hours="sum")
             .assign(hours=lambda x: x["hours"] / MS_PER_HOUR)
             .sort_values(order, ascending=False, kind="stable")
