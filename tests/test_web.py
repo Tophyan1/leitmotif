@@ -365,6 +365,22 @@ def test_the_timeline(tmp_path):
     assert client.get("/api/timeline", params={"period": "x"}).status_code == 404
 
 
+def test_the_year_after_an_obsession(tmp_path):
+    kept = [r for month in (8, 9, 10, 11) for r in plays("kept", month, 5, "K", 2023)]
+    always = [r for month in range(1, 13) for r in plays(f"m{month}", month, 1, "X", 2023)]
+    late = plays("late", 3, 7, "L", 2024)
+    obsessed = plays("kept", 1, 20, "K", 2023) + plays("gone", 2, 20, "G", 2023)
+    client = site(history_from(tmp_path, obsessed + kept + always + late))
+    page = get(client, "timeline")["fading"]
+    assert [(song["name"], song["fate"], sum(song["months"][6:])) for song in page["songs"]] == [
+        ("Song kept", "stayed", 20), ("Song gone", "burnt", 0),
+    ]  # fmt: skip
+    assert page["songs"][1]["plays"] == 7 and page["songs"][1]["months"] == [13, *[0] * 11]
+    assert page["recent"] == 1 and page["middle"][0] == 1
+    assert [song["name"] for song in get(client, "timeline", period="2023-02")["fading"]["songs"]] == ["Song gone"]
+    assert get(client, "timeline", period="2024")["fading"] is None
+
+
 def test_a_mosaic_shows_each_song_once():
     names = ["Song", "Song - DJ Edit", "Other", "None", "Same album"]
     covers = ["/1", "/2", "/3", None, "/3"]
