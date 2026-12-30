@@ -36,4 +36,4 @@ jobs:
         run: uv run playwright install --only-shell chromium # the runner has the libraries it needs
       - name: Tests
         if: ${{ !cancelled() }}
-        run: uv run pytest --cov -n auto
+        run: uv run pytest --cov -n logical # auto counts physical cores, of which there is one
