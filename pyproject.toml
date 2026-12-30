@@ -3,6 +3,8 @@ name = "leitmotif"
 version = "0.1.0"
 description = "Better Wrapped: Spotify listening statistics from an Extended Streaming History export"
 readme = "README.md"
+license = "LicenseRef-MITNC-1.1"
+license-files = ["LICENSE", "src/leitmotif/web/static/vendor/LICENSE-*.txt"]
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.170",
