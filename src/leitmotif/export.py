@@ -99,6 +99,12 @@ def tracks_only(history: pd.DataFrame) -> pd.DataFrame:
     return history[history["content_type"] == "track"]
 
 
+def played_uris(plays: pd.DataFrame) -> pd.Series:
+    """The track that was really played, also where `songs.merge_releases` gave the song's plays one URI. For anything
+    that depends on the release, such as its length."""
+    return plays["played_uri" if "played_uri" in plays else "spotify_track_uri"].astype("object")
+
+
 def counted(plays: pd.DataFrame) -> pd.DataFrame:
     """Only the plays that count as one, for every feature: those of at least 30 seconds."""
     return plays[plays["ms_played"] >= FULL_LISTEN_MS]

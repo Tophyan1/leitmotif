@@ -20,16 +20,15 @@ def overview(
     history: pd.DataFrame,
     freq: str | None = "YS",
     min_plays: int = MIN_PLAYS,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Per period, or over everything with `freq=None`: `hours`, `plays`, `songs`, `artists`, `days` with music and
     `minutes_per_day` on those days; `busiest_day` and its `busiest_hours`; and the longest streak of days with music,
     `streak_days` from `streak_start`.
 
     A streak that goes on into the next period is cut there. Periods with fewer than `min_plays` plays are left out.
-    `merged` is `merge_releases` of the whole history, if already made; `history` can then be a part of it.
+    For a part of the history, pass a part of `merge_releases(history)`, so that its songs are those of the whole.
     """
-    rows = {period: _summary(plays) for period, plays in _periods(history, freq, min_plays, merged)}
+    rows = {period: _summary(plays) for period, plays in _periods(history, freq, min_plays)}
     columns = ["hours", "plays", "songs", "artists", "days", "minutes_per_day"]
     columns += ["busiest_day", "busiest_hours", "streak_days", "streak_start"]
     return pd.DataFrame(list(rows.values()), index=pd.Index(list(rows), name="period"), columns=columns)
@@ -40,11 +39,10 @@ def top_songs(
     freq: str | None = "YS",
     limit: int = 10,
     min_plays: int = MIN_PLAYS,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """The most played songs of each period (see `overview`), with their `rank` in it, `plays` and `hours`."""
     keys = {"spotify_track_uri": "spotify_track_uri", TITLE: "name", ARTIST: "artist"}
-    return _top(history, keys, ["plays", "hours"], freq, limit, min_plays, merged)
+    return _top(history, keys, ["plays", "hours"], freq, limit, min_plays)
 
 
 def top_artists(
@@ -52,10 +50,9 @@ def top_artists(
     freq: str | None = "YS",
     limit: int = 10,
     min_plays: int = MIN_PLAYS,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """The artists you spent most time with in each period (see `overview`), with `rank`, `plays` and `hours`."""
-    return _top(history, {ARTIST: "artist"}, ["hours", "plays"], freq, limit, min_plays, merged)
+    return _top(history, {ARTIST: "artist"}, ["hours", "plays"], freq, limit, min_plays)
 
 
 def listening(history: pd.DataFrame, freq: str) -> pd.DataFrame:
@@ -67,12 +64,9 @@ def listening(history: pd.DataFrame, freq: str) -> pd.DataFrame:
     return table.assign(hours=table["hours"] / MS_PER_HOUR)
 
 
-def _periods(
-    history: pd.DataFrame, freq: str | None, min_plays: int, merged: pd.DataFrame | None
-) -> list[tuple[Any, pd.DataFrame]]:
+def _periods(history: pd.DataFrame, freq: str | None, min_plays: int) -> list[tuple[Any, pd.DataFrame]]:
     """The plays of each period with enough of them, with the `day` they started. Over everything: "All time"."""
-    music = merge_releases(history) if merged is None else merged[merged.index.isin(history.index)]
-    music = counted(music)
+    music = counted(merge_releases(history))
     started = play_starts(music)
     music = music.assign(day=started.dt.tz_localize(None).dt.normalize())
     if freq is None:
@@ -106,11 +100,10 @@ def _top(
     freq: str | None,
     limit: int,
     min_plays: int,
-    merged: pd.DataFrame | None,
 ) -> pd.DataFrame:
     only_named = "spotify_track_uri" not in keys  # a song without a title or artist is still a song
     tables: list[pd.DataFrame] = []
-    for period, plays in _periods(history, freq, min_plays, merged):
+    for period, plays in _periods(history, freq, min_plays):
         ranked: pd.DataFrame = (
             plays.groupby(list(keys), observed=True, dropna=only_named)["ms_played"]
             .agg(plays="size", hours="sum")

@@ -29,7 +29,7 @@ def _places(library: Library) -> Places:
 def _stay(library: Library, countries: list[str], first: str, last: str) -> Stay:
     period = library.calendar().period(f"{first}..{last}")
     plays = library.plays(period)
-    songs: list[Any] = list(top_songs(plays, None, SONGS, min_plays=1, merged=plays).itertuples())
+    songs: list[Any] = list(top_songs(plays, None, SONGS, min_plays=1).itertuples())
     return Stay(
         countries=countries,
         first=first,

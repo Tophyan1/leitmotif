@@ -53,5 +53,5 @@ def _card(library: Library, record: Record) -> RecordCard:
 
 
 def _song(library: Library, uri: str) -> Song:
-    rows = library.merged[library.merged["spotify_track_uri"] == uri]
+    rows = library.music[library.music["spotify_track_uri"] == uri]
     return cards.song(Song, library, uri, rows[TITLE].iloc[0], rows[ARTIST].iloc[0], len(counted(rows)))

@@ -11,7 +11,7 @@ import pandas as pd
 
 from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
-from leitmotif.export import ARTIST, TITLE, tracks_only
+from leitmotif.export import ARTIST, TITLE
 from leitmotif.genres import artist_genres
 from leitmotif.localtime import country_zones, local_times, play_starts
 from leitmotif.lookup import song_table
@@ -24,7 +24,7 @@ from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
 from leitmotif.sessions import session_plays, sessions_of
 from leitmotif.skips import early_skips
-from leitmotif.songs import merge_releases
+from leitmotif.songs import as_played, merge_releases
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
 ERA_FILES = {"detected": DETECTED_ERAS_FILE, "life": ERAS_FILE}
@@ -39,18 +39,17 @@ class NotFound(LookupError):
 class Library:
     """Raises `ValueError` if the history has no music.
 
-    Songs are merged over the whole history, so that a song is the same one in every period. Nothing is fetched from
+    `music` has the plays with songs merged over the whole history (`songs.merge_releases`), so that a song is the same
+    one in every period. `by_start` is the same with `ts` as the start of each play. Nothing is fetched from
     Spotify's API; covers and pictures are downloaded when first shown, from the addresses in the metadata cache.
     """
 
     def __init__(
         self, history: pd.DataFrame, era_files: dict[str, Path] | None = None, playlists_file: Path | None = None
     ) -> None:
-        self.history = history
-        self.music = tracks_only(history)
+        self.music = merge_releases(history)
         if self.music.empty:
             raise ValueError("There is no music in this export")
-        self.merged = merge_releases(history)
         self.started = play_starts(self.music).dt.tz_localize(None)
         self.first: dt.date = self.started.min().date()
         self.last: dt.date = self.started.max().date()
@@ -61,12 +60,11 @@ class Library:
         order = self.started.sort_values(kind="stable").index
         begun = self.started.dt.tz_localize("UTC")
         self.by_start = self.music.assign(ts=begun, begun=begun).loc[order]
-        self.merged_by_start = self.merged.assign(ts=begun, begun=begun).loc[order]
         self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
-        merged_artists = dict(zip(self.music[ARTIST], self.merged[ARTIST], strict=True))
-        kept = set(self.merged[ARTIST].dropna())
+        merged_artists = dict(zip(self.music["played_artist"], self.music[ARTIST], strict=True))
+        kept = set(self.music[ARTIST].dropna())
         self._artists = {old: new for old, new in merged_artists.items() if pd.notna(old) and old not in kept}
-        self._songs = dict(zip(self.music["spotify_track_uri"], self.merged["spotify_track_uri"], strict=True))
+        self._songs = dict(zip(self.music["played_uri"], self.music["spotify_track_uri"], strict=True))
 
         self.era_files = ERA_FILES if era_files is None else era_files
         self.playlists_file = REGISTRY_FILE if playlists_file is None else playlists_file
@@ -85,14 +83,14 @@ class Library:
             if album.get("id") and (url := picture_address(album.get("images"), COVER_SIZE))
         }
         artists = cached_artists()
-        songs = set(self.merged["spotify_track_uri"])
+        songs = set(self.music["spotify_track_uri"])
         self.song_count = len(songs)
         self.songs_missing = len(songs - tracks.keys())  # without details, so without cover
         played = {uri: tracks.get(uri) for uri in self._songs}  # the cache also has songs from playlists
         self.artists_missing = len(set(credited_artists(played)) - artists.keys())
         self._artist_ids: dict[str, str] = {}
         self._picture_urls: dict[str, str] = {}
-        uris = artist_uris(self.music, min_plays=1, tracks=tracks)
+        uris = artist_uris(as_played(self.music), min_plays=1, tracks=tracks)
         self.genres = artist_genres(uris, artists)
         for name, uri in uris.items():
             artist = artists.get(uri)
@@ -118,11 +116,11 @@ class Library:
 
     def plays(self, period: Period) -> pd.DataFrame:
         """The music plays that started in `period`, with one URI, title and artist per song."""
-        return self.merged[period.contains(self.started)]
+        return self.music[period.contains(self.started)]
 
     def begun(self, period: Period) -> pd.DataFrame:
         """`plays`, with `ts` as the start of each play."""
-        plays: pd.DataFrame = self.merged_by_start.loc[self.plays(period).index]
+        plays: pd.DataFrame = self.by_start.loc[self.plays(period).index]
         return plays
 
     def artist_of(self, name: str) -> str:
@@ -159,7 +157,7 @@ class Library:
     @property
     def session_plays(self) -> pd.DataFrame:
         """Every play in a listening session, with one URI, title and artist per song."""
-        return self.once("session plays", lambda: session_plays(self.merged))
+        return self.once("session plays", lambda: session_plays(self.music))
 
     @property
     def local_times(self) -> pd.DataFrame | None:
@@ -187,7 +185,7 @@ class Library:
         """The title and artist of every song, by its URI."""
 
         def calculate() -> dict[str, tuple[Any, Any]]:
-            songs = self.merged.drop_duplicates("spotify_track_uri")
+            songs = self.music.drop_duplicates("spotify_track_uri")
             return dict(zip(songs["spotify_track_uri"], zip(songs[TITLE], songs[ARTIST], strict=True), strict=True))
 
         return self.once("song names", calculate)

@@ -78,7 +78,7 @@ def name_eras(
                 names.add(name)
                 named[i] = replace(named[i], name=name)
         if not era.description:
-            songs = _defining(era_ranking(history, era, limit=20, weights=weights, keep_share=0, merged=merged))
+            songs = _defining(era_ranking(merged, era, limit=20, weights=weights, keep_share=0))
             named[i] = replace(named[i], description=_description(artists[i], _unusual(genre_shares, i), songs))
     return named
 

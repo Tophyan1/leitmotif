@@ -88,7 +88,7 @@ def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory 
 
 def _card(library: Library, era: Period) -> EraCard:
     plays = library.plays(era)
-    numbers = library.once(("era hours", era.start, era.end), lambda: overview(plays, None, 1, merged=plays))
+    numbers = library.once(("era hours", era.start, era.end), lambda: overview(plays, None, 1))
     hours = 0.0 if numbers.empty else float(numbers["hours"].iloc[0])
     return EraCard(
         id=era.id,
@@ -106,9 +106,7 @@ def defining_songs(library: Library, period: Period) -> list[Song]:
 
     def calculate() -> list[Song]:
         era = Era(period.label, period.start, period.end)
-        ranking = era_ranking(
-            library.by_start, era, RANKED, weights=library.weights, keep_share=0, merged=library.merged_by_start
-        )
+        ranking = era_ranking(library.by_start, era, RANKED, weights=library.weights, keep_share=0)
         plays = library.plays(period)
         counts = counted(plays)["spotify_track_uri"].value_counts().to_dict()
         rows: list[Any] = list(ranking.itertuples())
@@ -123,7 +121,7 @@ def defining_songs(library: Library, period: Period) -> list[Song]:
 
 def _mostly(plays: pd.DataFrame) -> str:
     """A description for an era that has none."""
-    names = [str(name) for name in top_artists(plays, None, 3, min_plays=1, merged=plays)["artist"].dropna()]
+    names = [str(name) for name in top_artists(plays, None, 3, min_plays=1)["artist"].dropna()]
     if not names:
         return ""
     return f"Mostly {' and '.join([', '.join(names[:-1]), names[-1]] if len(names) > 1 else names)}."

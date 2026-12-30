@@ -37,6 +37,7 @@ _VERSION = (
     r"acoustic|instrumental|karaoke|bootleg|rework|vip|feat\.?|ft\.?|featuring"
 )
 _VERSION_SUFFIX = rf"\s*(?:\s[-–]\s.*\b(?:{_VERSION})(?!\w).*|[(\[][^)\]]*\b(?:{_VERSION})(?!\w)[^)\]]*[)\]]\s*)$"
+PLAYED = {"played_uri": "spotify_track_uri", "played_title": TITLE, "played_artist": ARTIST}  # see `merge_releases`
 
 
 def song_titles(titles: pd.Series) -> pd.Series:
@@ -110,18 +111,31 @@ def same_songs(tracks: pd.DataFrame, versions: bool = False) -> pd.Series:
 
 def merge_releases(history: pd.DataFrame, versions: bool = False) -> pd.DataFrame:
     """Music plays with one `spotify_track_uri`, title and artist per song (see `same_songs`): its most played ones.
+    What was really played stays in `played_uri`, `played_title` and `played_artist`.
 
     Without this, a song still played from another release would look forgotten and its plays would be split. Lengths
     and ISRCs come from the metadata cache (`scoring.listening_weights` fills it); for tracks not in it only the title
     and artist count.
+
+    Plays that were merged already are returned as they are, so a part of them keeps the songs of the whole history:
+    merge once, and pass that on. Only `versions=True` starts again from what was played.
     """
-    music = tracks_only(history)
+    if "played_uri" in history and not versions:
+        return history
+    music = tracks_only(as_played(history))
     uris = music["spotify_track_uri"].astype("object")
     main = uris.map(same_songs(played_tracks(music), versions))
-    merged = music.assign(spotify_track_uri=main.astype("string"))
+    merged = music.assign(spotify_track_uri=main.astype("string"), **{new: music[old] for new, old in PLAYED.items()})
     for column in [TITLE, ARTIST]:
         merged[column] = main.map(music[column].groupby(uris).first()).astype("string")
     return merged
+
+
+def as_played(plays: pd.DataFrame) -> pd.DataFrame:
+    """The plays with the URI, title and artist of the release that was played: `merge_releases` undone."""
+    if "played_uri" not in plays:
+        return plays
+    return plays.assign(**{old: plays[new] for new, old in PLAYED.items()}).drop(columns=list(PLAYED))
 
 
 def played_tracks(music: pd.DataFrame) -> pd.DataFrame:

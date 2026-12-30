@@ -165,12 +165,12 @@ def create_era_playlists(
     """
     if ranking == "score" and weights is None:
         weights = listening_weights(sp, history)
-    merged = merge_releases(history) if ranking == "score" else None
+    plays = merge_releases(history) if ranking == "score" else history
     urls = {}
     for era in eras:
         streams = filter_by_date(tracks_only(history), era.start, era.end)
         description = era.description or f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
-        uris = era_ranking(history, era, limit, ranking, weights, merged=merged)["spotify_track_uri"].tolist()
+        uris = era_ranking(plays, era, limit, ranking, weights)["spotify_track_uri"].tolist()
         uris = playable_releases(sp, uris, history)
         urls[era.name] = create_playlist(
             sp, uris, era.name, description, public=public, dry_run=dry_run, require_private=require_private

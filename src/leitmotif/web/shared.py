@@ -19,7 +19,7 @@ FREQ: dict[Unit, str] = {"day": "D", "month": "MS", "year": "YS"}
 
 
 def numbers_of(plays: pd.DataFrame) -> Numbers:
-    row = overview(plays, None, 1, merged=plays).iloc[0]
+    row = overview(plays, None, 1).iloc[0]
     return Numbers(
         hours=row["hours"],
         plays=row["plays"],

@@ -171,7 +171,7 @@ def describe_eras(
     for era in music_eras_only(eras):
         part = counted(tracks_only(filter_by_date(history, era.start, era.end)))
         names = top_artists(part, limit=artists)[ARTIST].tolist()
-        top = era_ranking(history, era, limit=tracks, weights=weights, keep_share=0, merged=merged)["name"].tolist()
+        top = era_ranking(merged, era, limit=tracks, weights=weights, keep_share=0)["name"].tolist()
         lines.append(f"{era.start} to {era.end} ({era.days // 7} w): {', '.join(names)} | {'; '.join(top)}")
     return lines
 

@@ -37,13 +37,10 @@ class NotRegistered(StoppedPartway):
 
 
 def playlist_tracks_for(
-    entry: RegisteredPlaylist,
-    history: pd.DataFrame,
-    weights: pd.Series | None = None,
-    merged: pd.DataFrame | None = None,
+    entry: RegisteredPlaylist, history: pd.DataFrame, weights: pd.Series | None = None
 ) -> list[str]:
-    """The tracks a registered playlist should have now, built the way its `kind` says. `merged` is only used for eras
-    (see `era_ranking.era_ranking`)."""
+    """The tracks a registered playlist should have now, built the way its `kind` says. For several playlists, pass
+    `songs.merge_releases(history)`, so the songs aren't merged again for each."""
     if entry.kind == "seasonal":
         if entry.source not in SEASONS:
             raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
@@ -56,7 +53,7 @@ def playlist_tracks_for(
         return evergreen_ranking(history, load_eras(entry.eras_file), weights)["spotify_track_uri"].tolist()
     if entry.kind == "era":
         era = current_era(entry)
-        return era_ranking(history, era, 100, "score", weights, merged=merged)["spotify_track_uri"].tolist()
+        return era_ranking(history, era, 100, "score", weights)["spotify_track_uri"].tolist()
     raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
 
 
@@ -128,10 +125,10 @@ def refresh_playlists(
     entries = [current_entry(e) for e in registered if names is None or e.name in names]
     if weights is None and entries:
         weights = listening_weights(sp, history)
-    merged = merge_releases(history) if any(e.kind == "era" for e in entries) else None
+    plays = merge_releases(history) if entries else history
     rebuilt = []
     for e in entries:
-        uris = playable_releases(sp, playlist_tracks_for(e, history, weights, merged), history)
+        uris = playable_releases(sp, playlist_tracks_for(e, plays, weights), history)
         if not uris:
             raise ValueError(f"No tracks for playlist {e.name!r}")
         rebuilt.append((e, uris))

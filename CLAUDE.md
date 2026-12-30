@@ -39,7 +39,10 @@ The owner is the main user; friends may later clone it and run it with their own
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
   (ignoring feat. and remasters) or ISRC, within 15 s; radio edits and extended mixes count whatever their length, remixes
   don't. `merge_releases(history)` gives each song's plays its most played URI, title and artist (`versions=True` also merges
-  the artist's remixes); `played_tracks(music)` makes its input table.
+  the artist's remixes) and keeps what was really played in `played_uri`, `played_title` and `played_artist`: use
+  `export.played_uris(plays)` for anything about the release, such as its length, and `as_played(plays)` for the plays as
+  they were. Plays merged already stay as they are, so merge the whole history once and pass that, or a part of it, on.
+  `played_tracks(music)` makes the input table of `same_songs`.
   Era detection (`detection.coherent_eras`) still counts tracks, not songs.
 - `client.py`: `spotify_client(scope=None)`: client credentials without scope, OAuth with one; token cached in
   `.spotify_token_cache`. Raises `RateLimited` when Spotify asks to wait over a minute, `NoSpotifyApp` without keys;
@@ -119,7 +122,7 @@ The owner is the main user; friends may later clone it and run it with their own
 
 `web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
 
-- `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
+- `library.py`: `Library(history)`: loaded once; `plays(period)` (from `music`: songs merged over the whole history),
   `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
   `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
 - `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.

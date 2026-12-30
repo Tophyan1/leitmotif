@@ -42,7 +42,7 @@ def _same_day(day: dt.date, year: int) -> dt.date:
 def _week(library: Library, year: int, start: dt.date) -> WeekOfYear:
     period = library.calendar().period(f"{start}..{start + 6 * DAY}")
     plays = library.plays(period)
-    top: list[Any] = list(top_songs(plays, None, 1, min_plays=1, merged=plays).itertuples())
+    top: list[Any] = list(top_songs(plays, None, 1, min_plays=1).itertuples())
     return WeekOfYear(
         year=year,
         period=period.id,

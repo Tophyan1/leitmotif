@@ -101,8 +101,8 @@ def year_story(library: Library, period: Period) -> YearStory | None:
 def _month_tops(library: Library, period: Period) -> list[MonthTop]:
     """The favourites of each month in a year or of all time, as far as there is any history."""
     plays = library.plays(period)
-    songs: list[Any] = list(top_songs(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
-    artists: list[Any] = list(top_artists(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
+    songs: list[Any] = list(top_songs(plays, "MS", 1, min_plays=1).itertuples())
+    artists: list[Any] = list(top_artists(plays, "MS", 1, min_plays=1).itertuples())
     song_of = {row.Index: _song(library, row) for row in songs}
     artist_of = {row.Index: _artist(library, row) for row in artists}
     first = library.regular if period.kind == "all" else library.first.replace(day=1)
@@ -127,8 +127,8 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
             period=about, numbers=None, comparison=None, unit=unit, bars=[], week=None, songs=[], artists=[]
         )
     numbers = numbers_of(plays)
-    songs: list[Any] = list(top_songs(plays, None, min_plays=1, merged=plays).itertuples())
-    artists: list[Any] = list(top_artists(plays, None, min_plays=1, merged=plays).itertuples())
+    songs: list[Any] = list(top_songs(plays, None, min_plays=1).itertuples())
+    artists: list[Any] = list(top_artists(plays, None, min_plays=1).itertuples())
     return Overview(
         period=about,
         numbers=numbers,
@@ -154,7 +154,7 @@ def _artist(library: Library, row: Any) -> Artist:
 
 def _comparison(library: Library, period: Period, numbers: Numbers, compared: Period) -> Comparison | None:
     before = library.plays(compared)
-    table = overview(before, None, MIN_COMPARED_PLAYS, merged=before)
+    table = overview(before, None, MIN_COMPARED_PLAYS)
     if table.empty:
         return None
     change = numbers.hours / float(table["hours"].iloc[0])

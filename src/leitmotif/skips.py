@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from leitmotif.export import FULL_LISTEN_MS
+from leitmotif.export import FULL_LISTEN_MS, played_uris
 from leitmotif.metadata import cached_recordings
 
 
@@ -14,6 +14,6 @@ def early_skips(music: pd.DataFrame, durations: pd.Series | None = None) -> pd.S
     """
     if durations is None:
         durations = cached_recordings()["duration_ms"]
-    length = music["spotify_track_uri"].astype("object").map(durations).astype("float")
+    length = played_uris(music).map(durations).astype("float")
     too_early = (length / 2).where(length > 0, FULL_LISTEN_MS)
     return ((music["reason_end"] == "fwdbtn") & (music["ms_played"] < too_early)).fillna(False).astype(bool)
