@@ -1020,3 +1020,320 @@ def test_an_unknown_period_says_so(browser, address):
     page.goto(f"{address}/?period=2024-99")
     expect(page.get_by_role("alert")).to_contain_text("2024-99")
     page.close()
+
+
+def answer(page, address, what, **query):
+    """What the server says, to compare the page with."""
+    return page.request.get(f"{address}/api/{what}", params=query).json()
+
+
+def topic(page, title):
+    return page.locator("section").filter(has=page.get_by_role("heading", name=title, exact=True))
+
+
+def background(element):
+    return element.evaluate("e => getComputedStyle(e).backgroundColor")
+
+
+def scale(chart):
+    """The height of the chart's area in pixels, and the value at its top. 0 is at the bottom."""
+    lines = [(line.bounding_box()["y"], line.inner_text()) for line in chart.locator(".grid span").all()]
+    lines.sort()
+    assert lines[-1][1].startswith("0")
+    return chart.locator(".area").bounding_box()["height"], float(lines[0][1].rstrip("%h ").replace(",", ""))
+
+
+def centre(element):
+    box = element.bounding_box()
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+@pytest.fixture
+def varied(other_site):
+    """Three years in which every quarter differs in devices, shuffle, skips, session lengths and new songs."""
+    records = []
+    for year in (2022, 2023, 2024):
+        for quarter in range(4):
+            for i in range(140):
+                shuffle = i % 2 == 1
+                skip = (shuffle and i < 30 + 14 * quarter) or i % 12 == 0
+                found = 2022 + (i % 7 % (year - 2021))
+                ms = 10_000 if skip else 200_000 * (1 + i % 5 * (year - 2021))
+                at = f"{year}-{quarter * 3 + 1:02}-{1 + i % 28:02}T{9 + 3 * (i // 28) + year - 2022:02}:50:00Z"
+                record = play(
+                    at, f"{found} {i % 5}", ms, reason_end="fwdbtn" if skip else "trackdone", artist=f"A{i % 5}"
+                )
+                platform = "windows" if i < 20 * (quarter + 1) else "android" if i < 110 else "sonos"
+                how = "clickrow" if i % 4 == 0 else "trackdone"
+                records.append(record | {"platform": platform, "shuffle": shuffle, "reason_start": how})
+    return other_site(records)
+
+
+@pytest.mark.parametrize(
+    "path, title, key", [("habits", "Devices", "devices"), ("habits", "How songs start", "starts")]
+)
+def test_stacked_columns_show_their_shares(page, varied, path, title, key):
+    trend = answer(page, varied, path, period="all")[key]
+    page.goto(f"{varied}/{path}")
+    chart = topic(page, title)
+    expect(chart).to_be_visible()
+    area, top = scale(chart)
+    assert top == 100
+    shown = [i for i, share in enumerate(trend["now"]) if share]
+    assert len(shown) >= 2
+    legend = {
+        entry.locator("dt").inner_text(): background(entry.locator(".swatch"))
+        for entry in chart.locator(".figures > div").all()
+    }
+    assert list(legend) == [trend["names"][i] for i in shown] and len(set(legend.values())) == len(shown)
+    columns = chart.locator(".column").all()
+    assert len(columns) == len(trend["parts"]) == 12
+    for column, part in zip(columns, trend["parts"], strict=True):
+        there = [i for i in shown if part["values"][i]]
+        parts = column.locator(".part").all()
+        for i, drawn in zip(there, parts, strict=True):
+            assert drawn.bounding_box()["height"] / area == pytest.approx(part["values"][i], abs=0.02)
+            assert background(drawn) == legend[trend["names"][i]]
+
+
+def drawn_points(path):
+    return [(float(x), float(y)) for x, y in re.findall(r"[ML]([\d.]+) ([\d.]+)", path.get_attribute("d"))]
+
+
+def test_lines_show_their_shares(page, varied):
+    skips = answer(page, varied, "habits", period="all")["skips"]
+    page.goto(f"{varied}/habits")
+    chart = topic(page, "Skips")
+    expect(chart.locator("path")).to_have_count(1)
+
+    def check(path, i):
+        _, top = scale(chart)
+        expected = [(n + 0.5, 100 - part["values"][i] * 100 / top * 100) for n, part in enumerate(skips["parts"])]
+        for point, right in zip(drawn_points(path), expected, strict=True):
+            assert point == pytest.approx(right, abs=0.01)
+
+    check(chart.locator("path"), 0)
+    end = chart.locator(".end").bounding_box()
+    chart.get_by_label("Compare shuffle on and off").check()
+    expect(chart.locator("path")).to_have_count(2)
+    assert end["height"] > 0
+    for i, name in ((1, "Shuffle on"), (2, "Shuffle off")):
+        path = chart.locator("path").nth(i - 1)
+        check(path, i)
+        swatch = chart.locator(".figures > div", has_text=name).locator(".swatch")
+        assert path.evaluate("e => getComputedStyle(e).stroke") == background(swatch)
+
+
+def test_session_lengths_match_their_scale(page, varied):
+    years = answer(page, varied, "habits", period="all")["sessions"]["years"]
+    assert len({year["long"] for year in years}) == 3
+    page.goto(f"{varied}/habits")
+    chart = topic(page, "Listening sessions")
+    expect(chart).to_be_visible()
+    labels = chart.locator(".grid b").all_inner_texts()
+    assert labels[0] == "0"
+    top = float(labels[-1].split()[0]) * (60 if labels[-1].endswith("h") else 1)
+    area = chart.locator(".area").bounding_box()
+    for column, year in zip(chart.locator(".column").all(), years, strict=True):
+        reach, dot = column.locator(".reach").bounding_box(), centre(column.locator(".typical"))
+        floor = area["y"] + area["height"]
+        assert (floor - reach["y"]) / area["height"] * top == pytest.approx(year["long"], abs=1.5)
+        assert (floor - dot[1]) / area["height"] * top == pytest.approx(year["typical"], abs=1.5)
+
+
+def test_the_hours_are_darker_for_more_plays(page, varied):
+    page.goto(f"{varied}/habits")
+    found = answer(page, varied, "habits", period="all")
+    week = page.locator("section", has=page.get_by_role("heading", name="Through the week"))
+    expect(week.locator(".shades")).to_be_visible()
+    legend = [background(shade) for shade in week.locator(".shades .hour").all()]
+    assert len(set(legend)) == 6
+    plays_there = [n for day in found["week"] for n in day]
+    cells = week.locator(".week .hour").all()
+    assert len(cells) == len(plays_there)
+    for cell, n in zip(cells, plays_there, strict=True):
+        assert re.search(rf": {n} plays?$", cell.get_attribute("data-tip"))
+        assert float(cell.evaluate("e => e.style.getPropertyValue('--share')").rstrip("%")) == pytest.approx(
+            n / max(plays_there) * 100
+        )
+    assert background(cells[plays_there.index(0)]) == legend[0]
+    assert background(cells[plays_there.index(max(plays_there))]) == legend[-1]
+
+
+def test_layers_have_the_newest_songs_on_top(page, varied):
+    layers = answer(page, varied, "taste", period="all")["layers"]
+    page.goto(f"{varied}/taste")
+    chart = page.locator(".layers")
+    expect(chart).to_be_visible()
+    area, _ = scale(chart)
+    assert layers["years"] == [2022, 2023, 2024]
+    for column, part in zip(chart.locator(".column").all(), layers["parts"], strict=True):
+        drawn = [(one.bounding_box(), one.get_attribute("data-tip")) for one in column.locator(".part").all()]
+        there = [(year, share) for year, share in zip(layers["years"], part["values"], strict=True) if share][::-1]
+        assert [box["y"] for box, _ in drawn] == sorted(box["y"] for box, _ in drawn)
+        for (box, tip), (year, share) in zip(drawn, there, strict=True):
+            assert str(year) in tip.split("found in ")[1]
+            assert box["height"] / area == pytest.approx(share, abs=0.02)
+
+
+def test_new_songs_match_their_scale(page, varied):
+    parts = answer(page, varied, "taste", period="all")["new"]["parts"]
+    page.goto(f"{varied}/taste")
+    chart = topic(page, "New to you")
+    expect(chart).to_be_visible()
+    area, top = scale(chart)
+    columns = chart.locator(".column").all()
+    assert len(columns) == len(parts) and len({part["new"] for part in parts}) > 2
+    for column, part in zip(columns, parts, strict=True):
+        bars = column.locator(".part")
+        assert bars.count() == (part["new"] is not None)
+        if part["new"]:
+            assert bars.bounding_box()["height"] / area * top == pytest.approx(part["new"] * 100, abs=top * 0.02)
+
+
+def test_the_first_place_is_at_the_top(page, varied):
+    reigns = answer(page, varied, "taste", period="all")["reigns"]
+    page.goto(f"{varied}/taste")
+    faces = page.locator(".reigns .face")
+    expect(faces).to_have_count(len(reigns))
+    rows = [centre(number)[1] for number in page.locator(".reigns .places span").all()]
+    years = {int(year.get_attribute("aria-label")): centre(year)[0] for year in page.locator(".reign-years a").all()}
+    for place in reigns:
+        face = page.locator(f'.reigns .face[data-tip^="{place["year"]}, place {place["rank"]}: {place["name"]},"]')
+        assert centre(face) == pytest.approx((years[place["year"]], rows[place["rank"] - 1]), abs=3)
+
+
+def test_the_months_of_a_year_match_their_scale(page, varied):
+    months = answer(page, varied, "overview", period="2024")["year"]["months"]
+    page.goto(f"{varied}/?period=2024")
+    chart = topic(page, "Through the year")
+    expect(chart).to_be_visible()
+    area, top = scale(chart)
+    hours = {int(month["start"][5:7]): month["bar"]["hours"] for month in months}
+    assert len({round(n, 2) for n in hours.values()}) > 2
+    for number, column in enumerate(chart.locator(".column").all(), 1):
+        bar = column.locator(".bar")
+        drawn = bar.bounding_box()["height"] if bar.count() else 0
+        assert drawn / area * top == pytest.approx(hours.get(number, 0), abs=top * 0.02)
+
+
+def test_the_calendar_is_darker_for_more_music(page, varied):
+    calendar = answer(page, varied, "overview", period="all")["calendar"]
+    page.goto(varied)
+    section = topic(page, "Every day")
+    expect(section).to_be_visible()
+    legend = [background(shade) for shade in section.locator(".shades .hour").all()]
+    assert len(set(legend)) == 6
+    first = dt.date.fromisoformat(calendar["first"])
+    seen = set()
+    for n, minutes in list(enumerate(calendar["minutes"]))[:120]:
+        date = first + dt.timedelta(days=n)
+        expected = sum(minutes > step for step in calendar["steps"]) + 1 if minutes else 0
+        seen.add(expected)
+        assert background(section.locator(f'a[href$="={date}..{date}"]')) == legend[expected]
+    assert len(seen) >= 3
+
+
+def test_the_timeline_puts_bigger_and_later_obsessions_where_they_belong(page, address):
+    found = answer(page, address, "timeline", period="all")["week"]
+    page.goto(f"{address}/timeline")
+    expect(page.locator(".timeline .line").first).to_be_visible()
+    lines = {float(line.inner_text()): line.bounding_box()["y"] for line in page.locator(".timeline .line").all()}
+    assert len(lines) >= 3
+    places = {}
+    for one in found:
+        at = page.locator(".timeline").get_by_role("button", name=re.compile(f"^{re.escape(one['name'])}, "))
+        places[one["uri"]] = centre(at)
+        for value, y in lines.items():
+            if abs(one["burst"] - value) > 0.3:
+                assert (one["burst"] > value) == (places[one["uri"]][1] < y)
+    by_time = sorted(found, key=lambda one: one["first"])
+    for one, later in pairwise(by_time):
+        if one["first"] < later["first"]:
+            assert places[one["uri"]][0] < places[later["uri"]][0]
+
+
+def test_the_sentences_say_more_or_less(page, address):
+    for period, other, word in (("2024", "2023", "more"), ("2023", "2024", "less")):
+        found = answer(page, address, "compare", period=period, id=other)
+        change = found["figures"][0]["change"]
+        assert (change > 0) == (word == "more")
+        share = f"{abs(round(change * 100))}% {word}"
+        page.goto(f"{address}/compare?period={period}&id={other}")
+        expect(page.locator(".lead")).to_have_text(f"{share} music in {period} than in {other}.")
+        for row, figure in zip(page.locator(".versions tbody tr").all(), found["figures"], strict=True):
+            written = row.locator("td").last.inner_text()
+            if figure["change"] and round(figure["change"] * 100):
+                assert written[0] == ("+" if figure["change"] > 0 else "\N{MINUS SIGN}")
+        for amounts in page.locator(".list .amounts").all_inner_texts():
+            here, there = re.findall(r"[\d.,]+", amounts)[:2]
+            assert float(here.replace(",", "")) >= float(there.replace(",", ""))
+    page.goto(f"{address}/?period=2024")
+    comparison = answer(page, address, "overview", period="2024")["comparison"]
+    assert comparison["change"] > 0
+    expect(page.locator(".lead a")).to_contain_text(f"{round(comparison['change'] * 100)}% more than ")
+
+
+def test_the_figures_of_a_period_have_their_own_names(page, address):
+    numbers = answer(page, address, "overview", period="2024")["numbers"]
+    assert len({numbers[name] for name in ("plays", "songs", "artists")}) == 3
+    page.goto(f"{address}/?period=2024")
+    for name in ("plays", "songs", "artists"):
+        fact = page.locator(".facts div").filter(has=page.locator("dt").get_by_text(name, exact=True))
+        expect(fact.locator("dd")).to_have_text(str(numbers[name]))
+
+
+def test_pointing_at_a_column_says_what_it_is(page, address):
+    page.goto(address)
+    column = page.locator(".columns .column").first
+    column.hover()  # scrolls to it, which hides the label
+    page.wait_for_timeout(200)
+    page.mouse.move(*(at + 1 for at in centre(column)))
+    expect(page.locator("#tip")).to_be_visible()
+    expect(page.locator("#tip")).to_have_text(column.get_attribute("data-tip"))
+
+
+@pytest.fixture
+def obsessed(other_site, tmp_path):
+    """A site with one playlist, `o1`, which should have the songs `a` and `b`; `b2` is another release of `b`."""
+    save_registry([RegisteredPlaylist("Obsessions", "o1", "obsessions")], tmp_path / "playlists.toml")
+    second = [record | {"master_metadata_track_name": "Song b"} for record in plays("b2", 5, 3, "B")]
+    return other_site([r for name in "ab" for month in (1, 2) for r in plays(name, month, 28, name.upper())] + second)
+
+
+def test_every_list_of_a_check(page, obsessed, monkeypatch):
+    account = FakeAccount({"o1": [("spotify:track:b2", "Song b", "B"), ("spotify:track:x", "Not mine", "Somebody")]})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
+    page.goto(f"{obsessed}/playlist?id=o1")
+    page.get_by_role("button", name="Check").click()
+    lists = page.locator(".change-lists > div")
+    expect(lists).to_have_count(3)
+    expect(lists.nth(0)).to_have_text(re.compile(r"^Added \(1\)\s*Song a\s*A$"))
+    expect(lists.nth(1)).to_have_text(re.compile(r"^Removed \(1\)\s*Not mine\s*Somebody$"))
+    expect(lists.nth(2)).to_have_text(re.compile(r"^Replaced by another release \(1\)\s*Song b\s*B$"))
+    expect(lists.nth(2).get_by_role("link", name="Song b")).to_have_attribute("href", re.compile(r"id=b(&|$)"))
+    page.get_by_role("button", name="Update").click()
+    expect(page.locator(".confirmed [role=group]")).to_contain_text("Add 1, remove 1 and replace 1 song on Spotify?")
+    assert account.writes == []
+
+
+def test_an_update_that_stops_partway_asks_for_a_new_check(browser, obsessed, monkeypatch):
+    account = FakeAccount({"o1": [("spotify:track:x", "Not mine", "Somebody")]})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
+    page = browser.new_page()  # the browser logs the failed request, which `page` doesn't allow
+    page.goto(f"{obsessed}/playlist?id=o1")
+    page.get_by_role("button", name="Check").click()
+    page.get_by_role("button", name="Update").click()
+    account.fail_after = 0
+    page.get_by_role("button", name="Yes, update").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("The update didn't work.")
+    expect(alert).to_contain_text("Songs may be missing from the playlist now")
+    expect(page.locator(".changes [role=status]")).to_contain_text("so check again")
+    expect(page.get_by_role("button", name="Update")).to_have_count(0)
+    expect(page.locator(".change-lists")).to_have_count(0)
+    account.fail_after = None
+    page.get_by_role("button", name="Check").click()
+    expect(page.get_by_role("button", name="Update")).to_be_visible()
+    expect(alert).to_have_count(0)
+    page.close()
