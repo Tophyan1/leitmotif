@@ -176,6 +176,28 @@ def test_every_day_in_the_calendar(client):
     assert overview(client, "2023")["calendar"] is None
 
 
+def test_the_soundtrack_of_all_time(client):
+    months = overview(client, "all")["months"]
+    assert [month["period"] for month in months] == [f"2023-{n:02}" for n in range(1, 13)] + ["2024-01", "2024-02"]
+    assert (months[0]["song"]["name"], months[3]["song"], months[-1]["song"]["plays"]) == ("Song a", None, 56)
+    assert overview(client, "2023")["months"] == []
+
+
+def test_where_listening_comes_from(tmp_path):
+    records = [r for month in (1, 2, 3) for r in plays("a", month, 28, "A", year=2023)]
+    records += [r for month in (1, 2, 3) for track in "ab" for r in plays(track, month, 28, "A")]
+    found = get(site(history_from(tmp_path, records)), "taste")["layers"]
+    assert (found["years"], found["since"]) == ([2023, 2024], "2023-09-28")
+    assert [part["values"] for part in found["parts"]] == [[1, 0], None, None, None, [0.5, 0.5]]
+    assert [[(song["name"], song["plays"]) for song in songs] for songs in found["songs"]] == [
+        [("Song a", 84)], [("Song b", 84)],
+    ]  # fmt: skip
+
+
+def test_no_layers_of_one_year(tmp_path):
+    assert get(site(history_from(tmp_path, plays("a", 1, 28))), "taste")["layers"] is None
+
+
 def test_no_such_period(client):
     response = client.get("/api/overview", params={"period": "2023-99"})
     assert response.status_code == 404 and "2023-99" in response.json()["detail"]

@@ -453,12 +453,22 @@ class Decade(BaseModel):
     share: float
 
 
+class Layers(BaseModel):
+    """Every quarter split by the year you first played each song. The first year stands for all before it too."""
+
+    years: list[int]
+    parts: list[Part]  # with a share per year
+    songs: list[list[Song]]  # per year, those you played most lately
+    since: str  # from when that is
+
+
 class Taste(BaseModel):
     period: PeriodInfo
     cover: str | None  # of the most played song, for the page's colour
     genres: Genres
     variety: Variety
     new: NewSongs | None  # null without a year of regular listening
+    layers: Layers | None  # null without at least two years to tell apart
     ages: Trend
     decades: list[Decade]  # of the plays with a known release date
     dated: float | None  # the share of plays that is; null without plays
@@ -587,3 +597,4 @@ class Overview(BaseModel):
     year: YearStory | None = None  # only for years
     day: DayStory | None = None  # only for single days
     calendar: DayCalendar | None = None  # only for all time
+    months: list[MonthTop] = []  # only for all time, from the start of regular listening

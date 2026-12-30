@@ -12,7 +12,7 @@ export const chosenIn = (page) => page.period.kind !== "all" && ((part) => overl
 
 /** The years below a chart whose columns, one per item, are equally wide. */
 export const Years = ({ starts }) => html`<div class="year-ticks" aria-hidden="true">${starts.map((start, i) => (start.slice(5, 7) === "01" || !i) && html`
-  <span key=${start} style=${{ left: `${(i / starts.length) * 100}%` }}>${start.slice(0, 4)}</span>`)}</div>`;
+  <span key=${start} style=${{ left: `${(i / starts.length) * 100}%` }}><i>${start.slice(0, 2)}</i>${start.slice(2, 4)}</span>`)}</div>`;
 
 /** A topic: its name and figures on the left, which are also the chart's legend, and the chart. */
 export function Topic({ title, note, figures, more, children }) {

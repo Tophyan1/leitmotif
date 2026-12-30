@@ -5,18 +5,20 @@ cache (`scoring.listening_weights` fills it); nothing is fetched here. The year 
 date is that of a re-release: some labels put the same year in all their codes.
 """
 
+import datetime as dt
 from dataclasses import dataclass
 
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted
-from leitmotif.grouping import every_period, period_starts
+from leitmotif.grouping import every_period, period_starts, to_periods
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
 from leitmotif.songs import merge_releases
 
 NEW_DAYS = 90  # a song is new to you this long after its first play
 JUDGED_AFTER_DAYS = 180  # whether you kept a song is only judged this long after its first play
+STILL_MONTHS = 6  # at the end of the history: songs played in them are those you still play
 WARM_UP_MONTHS = 12  # at first every song looks new
 REGULAR_PLAYS = 20  # in a month: the first one with this many starts regular listening; before are only stray plays
 AGES = ["Under 1 year", "1 to 10 years", "Over 10 years"]
@@ -100,6 +102,41 @@ def _kept(plays: pd.DataFrame) -> pd.Series:
     kept = (~_new(plays)).groupby(song).any().astype(float)
     early = plays["started"].max() - pd.Timedelta(days=JUDGED_AFTER_DAYS)
     return kept.where(plays.groupby(song)["discovered"].first() <= early)
+
+
+def layers(plays: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
+    """Per period of the `song_plays`: the share of plays per year you discovered the song in.
+
+    The first year is that when regular listening began, and has everything from before it too: you may have known those
+    songs already. Periods with fewer than `min_plays` plays are empty.
+    """
+    if regular_since(plays) is None:
+        return pd.DataFrame()
+    period = to_periods(plays["started"], freq)
+    counts = plays.groupby([period, layer_of(plays)]).size().unstack(fill_value=0)
+    total = counts.sum(axis=1)
+    return every_period(counts.div(total, axis=0)[total >= min_plays], freq)
+
+
+def layer_of(plays: pd.DataFrame) -> pd.Series:
+    """The year each song was discovered in, as in `layers`."""
+    regular = regular_since(plays)
+    found: pd.Series = plays["discovered"].dt.year.rename("layer")
+    return found if regular is None else found.where(found >= regular.year, regular.year)
+
+
+def still_played(plays: pd.DataFrame, limit: int, months: int = STILL_MONTHS) -> tuple[dt.date, pd.DataFrame]:
+    """The songs you played most in the last `months` months of these `song_plays`, up to `limit` per layer: `layer`,
+    uri, `name`, `artist` and `plays` then. With the day those months began."""
+    since = plays["started"].max().normalize() - pd.DateOffset(months=months)
+    recent = plays.assign(layer=layer_of(plays))[plays["started"] >= since]
+    songs = (
+        recent.groupby("spotify_track_uri")
+        .agg(layer=("layer", "first"), name=(TITLE, "first"), artist=(ARTIST, "first"), plays=("started", "size"))
+        .sort_values("plays", ascending=False, kind="stable")
+        .reset_index()
+    )
+    return since.date(), songs.groupby("layer").head(limit).reset_index(drop=True)
 
 
 def release_ages(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
