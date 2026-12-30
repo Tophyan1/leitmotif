@@ -3,7 +3,8 @@
 import socket
 import time
 import webbrowser
-from threading import Thread
+from collections.abc import Callable
+from threading import Event, Thread
 
 import pandas as pd
 import uvicorn
@@ -23,7 +24,7 @@ from leitmotif.web.timeline import timeline_of
 
 HOST = "127.0.0.1"  # this computer only
 PORT = 8750
-_running: list[tuple[uvicorn.Server, Thread]] = []  # the site `open_site` started, if any
+_running: list[tuple[uvicorn.Server, Event, list[Thread]]] = []  # the site `open_site` started, if any
 
 
 def open_site(history: pd.DataFrame) -> str:
@@ -46,19 +47,23 @@ def open_site(history: pd.DataFrame) -> str:
         time.sleep(0.05)
     if not server.started:
         raise RuntimeError("The website didn't start; the messages above may say why")
-    _running.append((server, thread))
-    Thread(target=prepare, args=[library], daemon=True).start()
+    closing = Event()
+    preparing = Thread(target=prepare, args=[library, closing], daemon=True)
+    _running.append((server, closing, [thread, preparing]))
+    preparing.start()
     address = f"http://{HOST}:{port}/"
     webbrowser.open(address)
     return address
 
 
 def close_site() -> None:
-    """Stop the site that `open_site` started, if it runs."""
+    """Stop the site that `open_site` started, if it runs, and what it is still calculating."""
     while _running:
-        server, thread = _running.pop()
+        server, closing, threads = _running.pop()
         server.should_exit = True
-        thread.join()
+        closing.set()
+        for thread in threads:
+            thread.join()
 
 
 def in_use(port: int) -> bool:
@@ -78,12 +83,19 @@ def update(history: pd.DataFrame) -> None:
         print(f"Going on without all details: {explain(problem)}")
 
 
-def prepare(library: Library) -> None:
-    """Calculate what takes longest, so it is ready when you open it; until then the site already works."""
-    timeline_of(library, "all")
-    eras_page(library, "all")
-    profiles(library, library.calendar())
-    habits_of(library, "all")
-    taste_of(library, "all")
-    records_of(library, "all")
-    playlists_page(library, "all")
+def prepare(library: Library, closing: Event | None = None) -> None:
+    """Calculate what takes longest, so it is ready when you open it; until then the site already works. Stops after
+    the current calculation once `closing` is set."""
+    steps: list[Callable[[], object]] = [
+        lambda: timeline_of(library, "all"),
+        lambda: eras_page(library, "all"),
+        lambda: profiles(library, library.calendar()),
+        lambda: habits_of(library, "all"),
+        lambda: taste_of(library, "all"),
+        lambda: records_of(library, "all"),
+        lambda: playlists_page(library, "all"),
+    ]
+    for step in steps:
+        if closing is not None and closing.is_set():
+            return
+        step()
