@@ -8,7 +8,8 @@ import spotipy
 from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.eras import Era, music_eras_only, save_eras
 from leitmotif.export import history_files, tracks_only
-from leitmotif.metadata import cached_recordings, get_tracks
+from leitmotif.genres import Genres, known_genres
+from leitmotif.metadata import artist_uris, cached_recordings, cached_tracks, get_artists, get_tracks
 from leitmotif.paths import HISTORY_DIR
 from leitmotif.scoring import play_weights
 
@@ -52,6 +53,19 @@ def song_weights(history: pd.DataFrame, sp: spotipy.Spotify | None = None) -> pd
     return play_weights(history, cached_recordings()["duration_ms"])
 
 
+def song_genres(history: pd.DataFrame, sp: spotipy.Spotify | None = None) -> Genres:
+    """The genres of the artists you played, looked up for the songs whose details are there. If Spotify can't be asked,
+    only those looked up before."""
+    played = set(tracks_only(history)["spotify_track_uri"])
+    artists = artist_uris({uri: track for uri, track in cached_tracks().items() if uri in played})
+    try:
+        if artists:
+            get_artists(sp or spotify_client(), artists)
+    except PROBLEMS as problem:
+        print(f"{explain(problem)}. Eras are named without some of the genres.")
+    return known_genres(history)
+
+
 def keep_eras(eras: list[Era], path: Path) -> bool:
     """Save detected eras to `path`, unless there is a file already: it may have your own names in it."""
     if path.exists():
@@ -60,6 +74,10 @@ def keep_eras(eras: list[Era], path: Path) -> bool:
     if not music_eras_only(eras):
         print("No eras found: this needs at least a few months of regular listening")
         return False
-    save_eras(music_eras_only(eras), path, header="Eras found in your listening. Change the names to your own.")
+    save_eras(
+        music_eras_only(eras),
+        path,
+        header="Eras found in your listening. Change the names and descriptions to your own.",
+    )
     print(f"Saved to {path}")
     return True

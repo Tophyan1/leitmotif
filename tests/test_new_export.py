@@ -249,11 +249,13 @@ def test_era_changes():
         era("a", "2024-01-01", "2024-04-01"),
         era("b", "2024-04-01", "2024-09-01"),
         era("gap", "2024-09-01", "2024-10-01", kind="quiet"),
-        era("c", "2024-10-01", "2025-01-01"),
+        era("Metal Autumn", "2024-10-01", "2025-01-01"),
+        era("2025-01 to 2025-03", "2025-01-01", "2025-04-01"),
     ]
     assert era_changes(known, known) == []
     assert era_changes(known, found) == [
         "moved: Two: 2024-04-01 to 2024-08-01 is now 2024-04-01 to 2024-09-01",
         "gone:  Three (2024-08-01 to 2024-09-01)",
-        "new:   2024-10-01 to 2025-01-01",
+        'new:   2024-10-01 to 2025-01-01, for example "Metal Autumn"',
+        "new:   2025-01-01 to 2025-04-01",
     ]
