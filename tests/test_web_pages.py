@@ -152,6 +152,19 @@ def test_choosing_periods(page, address):
     assert page.url.endswith("?period=2023-01-01..2023-01-03")
 
 
+def test_back_to_the_whole_history(page, address):
+    page.goto(f"{address}/timeline?period=2024")
+    button = page.get_by_role("button", name="All time", exact=True)
+    expect(button).to_have_attribute("aria-pressed", "false")
+    before = page.locator(".strip .months").bounding_box()
+    button.click()
+    expect(button).to_have_attribute("aria-pressed", "true")
+    expect(page).to_have_url(re.compile(r"/timeline(\?period=all)?$"))
+    months, years = (page.locator(f".strip .{part}").bounding_box() for part in ("months", "years"))
+    assert (months["x"], months["width"]) == (years["x"], years["width"]), "the years aren't below their months"
+    assert months["x"] == before["x"], "the strip moves when the button is chosen"
+
+
 def test_dates_from_before_the_history(page, address):
     page.goto(f"{address}/?period=2022-01-01..2023-01-20")
     page.get_by_role("button", name="Other dates").click()
