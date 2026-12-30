@@ -84,3 +84,9 @@ The notebooks and the website use the package in `src/leitmotif/`, and so can yo
 begins with a description of what it does.
 
 To change the code, see [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions are recorded in `docs/adr/`.
+
+## License
+
+[MIT + No Capture (MITNC-1.1)](LICENSE): free to use, change and share under the same license, except for the AI companies
+it excludes. It is source-available, not an OSI-approved open source license. The libraries in
+`src/leitmotif/web/static/vendor/` keep their own licenses.
