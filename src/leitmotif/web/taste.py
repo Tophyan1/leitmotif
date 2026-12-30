@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, release_ages
-from leitmotif.genres import distinct_genres, genre_years, known_share
+from leitmotif.genres import alike, distinct_genres, genre_years, known_share
 from leitmotif.periods import Period
 from leitmotif.variety import favourite_artists, variety, variety_of
 from leitmotif.web import cards
@@ -81,10 +81,12 @@ def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres
 def _genre_years(library: Library) -> GenreYears:
     regular = library.merged[library.started >= pd.Timestamp(library.regular)]
     table = genre_years(regular, library.genres)
+    groups = alike(regular, library.genres)
     starts: list[Any] = table.columns.tolist()
     return GenreYears(
         years=[start.year for start in starts],
         names=table.index.tolist(),
+        also=[groups[name] for name in table.index],
         shares=[[round(float(share), 4) for share in row] for row in table.to_numpy()],
     )
 

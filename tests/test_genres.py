@@ -40,7 +40,7 @@ def test_genre_years(tmp_path):
     few = plays("a", 1, 2, "A", year=2021)
     history = history_from(tmp_path, few + plays("b", 1, 10, "B", year=2022) + plays("a", 1, 10, "A", year=2023))
     table = genre_years(history, {"A": ["metal", "pop"], "B": ["rock"]}, top=1, min_plays=5)
-    assert table.index.tolist() == ["rock", "metal"]  # by the year they were biggest in; pop was never first
+    assert table.index.tolist() == ["rock", "metal"]  # by the year they were biggest in; pop is the same as metal
     assert table.columns.tolist() == [pd.Timestamp("2022-01-01"), pd.Timestamp("2023-01-01")]
     assert table.to_numpy().tolist() == [[1, 0], [0, 1]]
 

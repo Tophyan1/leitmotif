@@ -33,26 +33,34 @@ def top_genres(plays: pd.DataFrame, genres: Genres) -> pd.DataFrame:
     return table.sort_values("hours", ascending=False, kind="stable").reset_index()
 
 
-def distinct_genres(plays: pd.DataFrame, genres: Genres, top: int) -> pd.DataFrame:
-    """The `top_genres`, but those with nearly the same listening are in one row, under the biggest; `also` names the
-    others. Nearly the same: they share at least `SAME_LISTENING` of the time with either."""
-    table = top_genres(plays, genres)
+def alike(plays: pd.DataFrame, genres: Genres) -> dict[str, list[str]]:
+    """The genres with those that are nearly the same listening, which share at least `SAME_LISTENING` of the time with
+    either: the biggest of each group → the others. Both most time first."""
     heard = _heard(plays)
     time = heard.groupby("artist")["ms_played"].sum().to_dict()
-    kept: dict[int, tuple[set[str], list[str]]] = {}  # row → its artists, and the genres it stands for
-    rows: list[Any] = list(table[["genre", "artists"]].itertuples())
+    found: dict[str, tuple[int, set[str], list[str]]] = {}  # time, artists and the others
+    rows: list[Any] = list(top_genres(plays, genres).itertuples())
     for row in rows:
         artists = set(row.artists)
-        for others, also in kept.values():
+        total = sum(time[name] for name in artists)
+        for bigger, others, also in found.values():
+            if total < SAME_LISTENING * bigger:
+                continue  # too small to share enough
             shared, either = (sum(time[name] for name in names) for names in (artists & others, artists | others))
             if shared >= SAME_LISTENING * either:
                 also.append(row.genre)
                 break
         else:
-            if len(kept) < top:
-                kept[row.Index] = (artists, [])
-    also_of = pd.Series({row: also for row, (_, also) in kept.items()}, dtype="object")
-    return table.loc[list(kept)].assign(also=also_of).reset_index(drop=True)
+            found[row.genre] = (total, artists, [])
+    return {genre: also for genre, (_, _, also) in found.items()}
+
+
+def distinct_genres(plays: pd.DataFrame, genres: Genres, top: int) -> pd.DataFrame:
+    """The `top_genres`, but with one row for those that are `alike`, whose names are in `also`."""
+    groups = alike(plays, genres)
+    table = top_genres(plays, genres)
+    table = table[table["genre"].isin(groups.keys())].head(top)
+    return table.assign(also=table["genre"].map(groups)).reset_index(drop=True)
 
 
 def known_share(plays: pd.DataFrame, genres: Genres) -> float | None:
@@ -64,6 +72,7 @@ def known_share(plays: pd.DataFrame, genres: Genres) -> float | None:
 
 def genre_years(plays: pd.DataFrame, genres: Genres, top: int = 3, min_plays: int = 50) -> pd.DataFrame:
     """The share of each genre (rows) in each year (columns, the first day), for those among the `top` of any year.
+    Of genres that are `alike` over all these plays, only the biggest counts.
 
     In the order of the year they were biggest in. Years with fewer than `min_plays` plays of a known genre are left
     out.
@@ -78,6 +87,7 @@ def genre_years(plays: pd.DataFrame, genres: Genres, top: int = 3, min_plays: in
     shares = time.groupby(["genre", "period"])["ms_played"].sum().unstack(fill_value=0).div(total, axis=1)
     if shares.empty:
         return shares
+    shares = shares[shares.index.isin(alike(plays, genres).keys())]
     biggest = {genre for start in shares for genre in shares[start].nlargest(top).index if shares[start][genre] > 0}
     shown = shares[shares.index.isin(biggest)]
     order = pd.DataFrame({"year": shown.idxmax(axis=1), "share": -shown.max(axis=1)}).sort_values(["year", "share"])

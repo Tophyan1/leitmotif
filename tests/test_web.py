@@ -419,8 +419,9 @@ def test_taste(tmp_path):
         ("pop", [], 0.78, 1),
     ]
     assert genres["top"][1]["artists"][0]["name"] == "B"
-    assert (genres["years"]["years"], genres["years"]["names"]) == ([2022, 2024], ["metal", "rock", "pop"])
-    assert genres["years"]["shares"] == [[1, 0.8], [1, 0.8], [0, 0.2]]
+    assert (genres["years"]["years"], genres["years"]["names"]) == ([2022, 2024], ["metal", "pop"])
+    assert genres["years"]["also"] == [["rock"], []]
+    assert genres["years"]["shares"] == [[1, 0.8], [0, 0.2]]
     assert page["variety"]["artists"] is None  # too few plays
     assert [(y["year"], y["favourite"]["name"]) for y in page["variety"]["years"]] == [(2022, "A"), (2024, "A")]
     new = page["new"]
@@ -442,7 +443,7 @@ def test_taste_without_music_or_details(client):
     assert page["genres"]["top"] == page["decades"] == []
     page = get(client, "taste", period="2024")
     assert page["genres"]["known"] == page["dated"] == 0 and page["ages"]["now"] is None
-    assert page["genres"]["years"] == {"years": [], "names": [], "shares": []}
+    assert page["genres"]["years"] == {"years": [], "names": [], "also": [], "shares": []}
 
 
 def test_comparing_an_unfinished_year(client):

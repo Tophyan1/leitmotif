@@ -24,16 +24,16 @@ function TopGenres({ genres }) {
 
 /** A row per genre and a column per year, stronger for a larger share. */
 function GenreYears({ table, period }) {
-  const { years, names, shares } = table;
+  const { years, names, also, shares } = table;
   const most = Math.max(...shares.flat()) || 1;
   return html`<figure class="chart">
-    <figcaption><h2>Genres, year by year</h2><p class="note">The three biggest genres of each year. The stronger the colour, the larger their share of that year.</p></figcaption>
+    <figcaption><h2>Genres, year by year</h2><p class="note">The three biggest genres of each year; those that are nearly the same listening share a row. The stronger the colour, the larger their share of that year.</p></figcaption>
     <div class="genre-years" style=${{ "--across": years.length }}>
       <span></span>${years.map((year) => html`<${Link} to="/taste" period=${String(year)} aria-current=${period.id === String(year) ? "true" : null} aria-label=${year}><span class="century">${String(year).slice(0, 2)}</span>${String(year).slice(2)}<//>`)}
-      ${names.map((name, row) => [html`<span>${name}</span>`, ...years.map((year, at) => html`
+      ${names.map((name, row) => [html`<span>${name}${also[row].length > 0 && html` <small>also ${also[row].join(", ")}</small>`}</span>`, ...years.map((year, at) => html`
         <span class="hour" aria-hidden="true" style=${{ "--share": `${(shares[row][at] / most) * 100}%` }} data-tip=${`${name}, ${year}: ${exact(shares[row][at])}`}></span>`)])}
     </div>
-    <${AsTable} head=${["", ...years]} rows=${names.map((name, row) => [name, ...shares[row].map(exact)])} />
+    <${AsTable} head=${["", ...years]} rows=${names.map((name, row) => [[name, ...also[row]].join(", "), ...shares[row].map(exact)])} />
   </figure>`;
 }
 

@@ -391,6 +391,7 @@ class GenreYears(BaseModel):
 
     years: list[int]
     names: list[str]
+    also: list[list[str]]  # per name: genres with nearly the same listening
     shares: list[list[float]]
 
 

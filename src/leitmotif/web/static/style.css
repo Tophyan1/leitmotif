@@ -294,8 +294,9 @@ main > section { padding: 44px var(--gutter) 8px; }
 .genres .rank { color: var(--muted); font-size: 14px; text-align: right; }
 .genres button > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .genres .faces { padding: 12px 0 16px 36px; }
-.genre-years { display: grid; grid-template-columns: minmax(96px, 190px) repeat(var(--across), minmax(0, 1fr)); gap: 2px; font-size: 14px; }
-.genre-years .hour { height: 30px; }
+.genre-years { display: grid; grid-template-columns: minmax(96px, 260px) repeat(var(--across), minmax(0, 1fr)); gap: 2px; font-size: 14px; }
+.genre-years .hour { height: auto; min-height: 30px; }
+.genre-years small { font-size: 12px; color: var(--muted); }
 .genre-years > span:not(.hour) { line-height: 1.15; align-self: center; padding-right: 8px; }
 .genre-years a { text-align: center; text-decoration: none; }
 .genre-years a:hover { text-decoration: underline; }
