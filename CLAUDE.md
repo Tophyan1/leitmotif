@@ -95,6 +95,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `periods.py`: `Period` (id, label, dates, `era_set`, `shortened`; read these, not its ID or label; `era_id` makes an era's ID) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
   `2025-03`, `era:detected:<start>`, `<first>..<last>` (`one_day` if both are the same; those have a page of their own). A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
 - `days.py`: `day_sessions(played, day)`: one day's sessions from `sessions.session_plays`; `minutes_per_day` and `fifths` (the calendar's colours).
+- `comebacks.py`: `comebacks(plays, regular)`: songs back after over a year of silence with ≥ 5 plays since.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.
 - `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);
@@ -115,7 +116,7 @@ The owner is the main user; friends may later clone it and run it with their own
   `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
   `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
 - `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
-- `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `day.py` (a single day, and the calendar on All time), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
+- `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `day.py` (a single day, and the calendar on All time), `week.py` (this week in every year, on All time; `today()` is the only place that asks the date), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
   `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
@@ -126,7 +127,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,
   `steps`: every chart's scale, and the mark for the chosen period),
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (`PlainHead`: the top of a page without a cover, facts, listening over time, a mosaic of covers), `year.js` (a year's months and eras on one axis, on the Overview page), `day.js` and `calendar.js` (a single day, and every day as a square), `soundtrack.js` (a cover per month, on All time), `layers.js` (on Taste), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (`PlainHead`: the top of a page without a cover, facts, listening over time, a mosaic of covers), `year.js` (a year's months and eras on one axis, on the Overview page), `day.js` and `calendar.js` (a single day, and every day as a square), `soundtrack.js` (a cover per month, on All time), `week.js` (above it), `layers.js`, `reigns.js` and `comebacks.js` (on Taste), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

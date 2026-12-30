@@ -198,6 +198,35 @@ def test_no_layers_of_one_year(tmp_path):
     assert get(site(history_from(tmp_path, plays("a", 1, 28))), "taste")["layers"] is None
 
 
+def test_this_week_in_every_year(client, monkeypatch):
+    monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 2, 26))  # a Thursday
+    week = overview(client, "all")["this_week"]
+    assert (week["first"], week["last"]) == ("2026-02-23", "2026-03-01")
+    assert [(one["year"], one["covered"], one["song"] and one["song"]["plays"]) for one in week["years"]] == [
+        (2023, True, 7), (2024, True, 12), (2025, False, None),
+    ]  # fmt: skip
+    assert week["years"][0]["period"] == "2023-02-23..2023-03-01" and week["years"][0]["minutes"] == 23
+    assert overview(client, "2023")["this_week"] is None
+    monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 7, 1))
+    assert overview(client, "all")["this_week"] is None  # never any music then
+
+
+def test_this_week_in_a_leap_year(client, monkeypatch):
+    monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2044, 2, 29))  # a Monday
+    first = overview(client, "all")["this_week"]["years"][0]
+    assert first["period"] == "2023-02-28..2023-03-06"
+
+
+def test_comebacks_belong_to_when_they_returned(tmp_path):
+    records = plays("always", 1, 28, year=2022) + plays("back", 1, 28, "A", 2022) + plays("back", 6, 6, "A", 2023)
+    client = site(history_from(tmp_path, records))
+    (song,) = get(client, "taste", period="2023")["comebacks"]["songs"]
+    assert (song["name"], song["plays"], song["left"], song["back"]) == ("Song back", 6, "2022-01-28", "2023-06-01")
+    assert get(client, "taste", period="2022")["comebacks"]["songs"] == []
+    alone = site(history_from(tmp_path, plays("a", 1, 28)))
+    assert get(alone, "taste")["comebacks"] is None
+
+
 def test_no_such_period(client):
     response = client.get("/api/overview", params={"period": "2023-99"})
     assert response.status_code == 404 and "2023-99" in response.json()["detail"]
@@ -488,7 +517,10 @@ def test_taste(tmp_path):
     assert genres["years"]["also"] == [["rock"], []]
     assert genres["years"]["shares"] == [[1, 0.8], [0, 0.2]]
     assert page["variety"]["artists"] is None  # too few plays
-    assert [(y["year"], y["favourite"]["name"]) for y in page["variety"]["years"]] == [(2022, "A"), (2024, "A")]
+    assert page["variety"]["years"] == []
+    assert [(p["year"], p["rank"], p["name"], p["share"]) for p in page["reigns"]] == [
+        (2022, 1, "A", 1), (2024, 1, "A", 0.6667), (2024, 2, "B", 0.1667), (2024, 3, "C", 0.1667),
+    ]  # fmt: skip
     new = page["new"]
     assert (new["since"], new["new"], new["discovered"], new["kept"]) == ("2023-01-01", 0.5, 2, 0)
     assert [(song["uri"][-1], song["plays"]) for song in new["songs"]] == [("b", 14), ("c", 14)]

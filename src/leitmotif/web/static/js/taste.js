@@ -1,11 +1,13 @@
 // What you listen to: genres, how varied and how new it is, and how old the music was.
 import { AsTable, Columns, Plot, steps } from "./charts.js";
 import { useTone } from "./colour.js";
-import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
+import { count, day, html, Link, number, percent, useState } from "./lib.js";
+import { Comebacks } from "./comebacks.js";
 import { Layers } from "./layers.js";
 import { Picker } from "./periods.js";
+import { Reigns } from "./reigns.js";
 import { PlainHead } from "./shared.js";
-import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
+import { Artists, Missing, SongWall } from "./songs.js";
 import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
 
 const FIRST = 6; // genres shown before you ask for all
@@ -58,10 +60,7 @@ function Variety({ page, go }) {
   return html`<${Topic} title="Variety" note=${artists === null ? "The figures need a period with at least 1,000 plays." : "How many different artists there are in 1,000 of your plays, so that years with more and less music compare fairly."}
       figures=${[{ name: "artists in 1,000 plays", value: artists === null ? "–" : number(artists) }, { name: "of plays: the top 10 artists", value: top_ten === null ? "–" : percent(top_ten) }]}>
       ${years.length > 0 && html`<${Bars} page=${page} items=${items} scale=${number} least=${1} go=${go} below=${html`<div class="ticks" aria-hidden="true">${years.map((y) => html`<span>${y.year}</span>`)}</div>`}>
-        <${AsTable} head=${["", "Artists in 1,000 plays", "Top 10 artists"]} rows=${years.map((y) => [y.year, y.artists === null ? "–" : number(y.artists), y.top_ten === null ? "–" : percent(y.top_ten)])} /><//>`}<//>
-    ${years.length > 0 && html`<section><h3>Your favourite artist of each year</h3><ol class="faces favourites">${years.map((y) => html`<li key=${y.year}>
-      <${Link} to="/taste" period=${String(y.year)}>${y.year}<//>
-      <${ArtistLink} name=${y.favourite.name}><${Picture} src=${y.favourite.picture} /><b>${y.favourite.name}</b><//><small>${hours(y.favourite.hours)}, ${percent(y.share)}</small></li>`)}</ol></section>`}`;
+        <${AsTable} head=${["", "Artists in 1,000 plays", "Top 10 artists"]} rows=${years.map((y) => [y.year, y.artists === null ? "–" : number(y.artists), y.top_ten === null ? "–" : percent(y.top_ten)])} /><//>`}<//>`;
 }
 
 function NewSongs({ page, go }) {
@@ -92,7 +91,9 @@ export function TastePage({ page, choices, go }) {
         <${TopGenres} key=${period.id} genres=${genres.top} /></section>`}
       ${genres.years.names.length > 0 && html`<section><${GenreYears} table=${genres.years} period=${period} /></section>`}
       <${Variety} page=${page} go=${go} />
+      ${page.reigns.length > 0 && html`<${Reigns} places=${page.reigns} period=${period} />`}
       <${NewSongs} page=${page} go=${go} />
+      ${page.comebacks && html`<${Comebacks} key=${`comebacks ${period.id}`} page=${page} />`}
       ${page.layers && html`<${Layers} key=${`layers ${period.id}`} page=${page} />`}
       ${(ages.now || ages.parts.length > 0) && html`<${Shares} title="Age of the music" note=${`How old a song was when you played it.${dated !== null && dated < 0.95 ? ` Only ${percent(dated)} of plays have a known release date.` : ""}`} page=${page} trend=${ages} colours=${AGES} go=${go} />`}
       ${decades.length > 0 && html`<section><${Columns} title="Decades the songs came out in" unit="Share of plays" scale=${percent} least=${0.01} items=${decades.map((d) => ({

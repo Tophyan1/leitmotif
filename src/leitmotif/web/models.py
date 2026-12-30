@@ -415,8 +415,6 @@ class VarietyYear(BaseModel):
     year: int
     top_ten: float | None  # null, as `artists`, below 1,000 plays
     artists: float | None
-    favourite: Artist
-    share: float  # of the year's listening time
 
 
 class Variety(BaseModel):
@@ -453,6 +451,31 @@ class Decade(BaseModel):
     share: float
 
 
+class Place(Artist):
+    """One of the top artists of a year, by time."""
+
+    year: int
+    rank: int
+    share: float  # of the year's listening time
+
+
+class Comeback(Song):
+    """A song that returned after more than a year. `plays` is how often you played it since."""
+
+    left: str  # the day of the last play before the silence
+    back: str
+    days: int
+    picked: bool  # whether you chose it yourself when it returned
+
+
+class Comebacks(BaseModel):
+    """Those that returned in the chosen period, longest silence first. The history is from `first` to `last`."""
+
+    first: str
+    last: str
+    songs: list[Comeback]
+
+
 class Layers(BaseModel):
     """Every quarter split by the year you first played each song. The first year stands for all before it too."""
 
@@ -468,6 +491,8 @@ class Taste(BaseModel):
     genres: Genres
     variety: Variety
     new: NewSongs | None  # null without a year of regular listening
+    reigns: list[Place]  # the top 8 of every year, in order
+    comebacks: Comebacks | None  # null if there are none in the whole history
     layers: Layers | None  # null without at least two years to tell apart
     ages: Trend
     decades: list[Decade]  # of the plays with a known release date
@@ -582,6 +607,22 @@ class DayCalendar(BaseModel):
     steps: list[int]  # four values that split the days with music into fifths
 
 
+class WeekOfYear(BaseModel):
+    year: int
+    period: str
+    covered: bool  # whether the history reaches it
+    minutes: int  # of music
+    song: Song | None  # the most played one
+
+
+class ThisWeek(BaseModel):
+    """The week it is now, in every year."""
+
+    first: str
+    last: str
+    years: list[WeekOfYear]
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 
@@ -597,4 +638,5 @@ class Overview(BaseModel):
     year: YearStory | None = None  # only for years
     day: DayStory | None = None  # only for single days
     calendar: DayCalendar | None = None  # only for all time
+    this_week: ThisWeek | None = None  # only for all time
     months: list[MonthTop] = []  # only for all time, from the start of regular listening

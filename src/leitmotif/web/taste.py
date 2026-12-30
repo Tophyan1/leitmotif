@@ -5,14 +5,18 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.comebacks import comebacks
 from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, layers, release_ages, still_played
 from leitmotif.genres import alike, distinct_genres, genre_years, known_share
+from leitmotif.overview import listening, top_artists
 from leitmotif.periods import Period
-from leitmotif.variety import favourite_artists, variety, variety_of
+from leitmotif.variety import variety, variety_of
 from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import (
     Artist,
+    Comeback,
+    Comebacks,
     Decade,
     Genre,
     Genres,
@@ -20,6 +24,7 @@ from leitmotif.web.models import (
     Layers,
     NewPart,
     NewSongs,
+    Place,
     Song,
     Taste,
     Trend,
@@ -34,6 +39,7 @@ TOP_GENRES = 15
 TOP_ARTISTS = 8  # shown per genre
 TOP_SONGS = 10
 LAYER_SONGS = 8
+REIGNING = 8  # artists per year
 
 
 def taste_of(library: Library, text: str) -> Taste:
@@ -50,6 +56,8 @@ def taste_of(library: Library, text: str) -> Taste:
         genres=_genres(library, period, {row.name: row for row in artists_page(library, text).rows}),
         variety=_variety(library, period),
         new=_new_songs(library, period, every),
+        reigns=library.once("reigns", lambda: _reigns(library)),
+        comebacks=_comebacks(library, period),
         layers=library.once("layers", lambda: _layers(library)),
         ages=Trend(
             names=AGES,
@@ -106,22 +114,59 @@ def _variety(library: Library, period: Period) -> Variety:
 
 def _variety_years(library: Library) -> list[VarietyYear]:
     regular = library.merged[library.started >= pd.Timestamp(library.regular)]
-    table: list[Any] = list(variety(regular).dropna().set_axis(["top_ten", "artists"], axis=1).itertuples())
-    figures = {r.Index: r for r in table}
-    favourites: list[Any] = list(favourite_artists(regular).itertuples())
-    found = []
-    for r in favourites:
-        year = figures.get(r.Index)
-        found.append(
-            VarietyYear(
-                year=r.Index.year,
-                top_ten=round(year.top_ten, 4) if year else None,
-                artists=round(year.artists, 1) if year else None,
-                favourite=cards.artist(Artist, library, r.artist, round(r.hours, 2)),
-                share=round(r.share, 4),
-            )
+    table: list[Any] = list(variety(regular).set_axis(["top_ten", "artists"], axis=1).itertuples())
+    return [
+        VarietyYear(
+            year=r.Index.year,
+            top_ten=None if pd.isna(r.top_ten) else round(r.top_ten, 4),
+            artists=None if pd.isna(r.artists) else round(r.artists, 1),
         )
-    return found
+        for r in table
+    ]
+
+
+def _reigns(library: Library) -> list[Place]:
+    regular = library.merged[library.started >= pd.Timestamp(library.regular)]
+    hours = listening(regular, "YS")["hours"]
+    rows: list[Any] = list(top_artists(regular, "YS", REIGNING, merged=regular).itertuples())
+    return [
+        cards.artist(
+            Place,
+            library,
+            r.artist,
+            round(r.hours, 1),
+            year=r.Index.year,
+            rank=r.rank,
+            share=round(r.hours / float(hours[r.Index]), 4),
+        )
+        for r in rows
+    ]
+
+
+def _comebacks(library: Library, period: Period) -> Comebacks | None:
+    found = library.once("comebacks", lambda: comebacks(library.song_plays, library.regular))
+    if found.empty:
+        return None
+    rows: list[Any] = list(found[period.contains(found["back"])].itertuples())
+    return Comebacks(
+        first=library.regular.isoformat(),
+        last=library.last.isoformat(),
+        songs=[
+            cards.song(
+                Comeback,
+                library,
+                r.spotify_track_uri,
+                r.name,
+                r.artist,
+                r.since,
+                left=f"{r.left:%Y-%m-%d}",
+                back=f"{r.back:%Y-%m-%d}",
+                days=r.days,
+                picked=r.picked,
+            )
+            for r in rows
+        ],
+    )
 
 
 def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSongs | None:
