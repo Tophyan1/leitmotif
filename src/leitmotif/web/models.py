@@ -135,6 +135,7 @@ class MonthTop(BaseModel):
     start: str
     song: Song | None
     artist: Artist | None
+    bar: Bar
 
 
 class YearStory(BaseModel):
@@ -150,6 +151,7 @@ class EraCard(BaseModel):
     first: str
     last: str  # at most the last day of the history
     hours: float
+    per_week: float  # hours, over the days of the era that the history covers
     covers: list[str]
 
 
@@ -526,6 +528,7 @@ class RecordCard(BaseModel):
     artist: str | None
     picture: str | None
     equalled: int
+    next: "RecordCard | None" = None  # the next best one, unless it was equalled
 
 
 class Records(BaseModel):

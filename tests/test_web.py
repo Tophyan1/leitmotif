@@ -189,6 +189,7 @@ def test_a_year_month_by_month(client):
     assert months[3]["song"] is None and months[3]["artist"] is None
     unfinished = overview(client, "2024")["year"]["months"]
     assert [(month["period"], month["song"]["plays"]) for month in unfinished] == [("2024-01", 28), ("2024-02", 56)]
+    assert [(month["bar"]["plays"], month["bar"]["until"]) for month in unfinished] == [(28, None), (56, "2024-02-28")]
     assert overview(client, "2020")["year"]["months"][0]["period"] == "2020-05"  # where the history starts
     assert overview(client, "2023-01")["year"] is None and overview(client, "all")["year"] is None
 
@@ -221,7 +222,8 @@ def test_an_era_can_have_a_description_or_no_music(tmp_path, history):
     assert overview(client, "era:life:2023-06-01")["era"] is None
     cards = client.get("/api/eras").json()["sets"][0]["eras"]
     assert [(card["label"], card["covers"]) for card in cards] == [("Described", []), ("Silent", [])]
-    assert cards[0]["hours"] > 0 and cards[1]["hours"] == 0
+    assert cards[0]["hours"] > 0 and cards[1]["hours"] == cards[1]["per_week"] == 0
+    assert cards[0]["per_week"] == pytest.approx(cards[0]["hours"] / 31 * 7, abs=0.1)
 
 
 def test_the_story_names_up_to_three_artists(tmp_path):

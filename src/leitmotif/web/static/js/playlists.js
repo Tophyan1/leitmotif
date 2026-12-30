@@ -3,7 +3,7 @@ import { useChecks } from "./checks.js";
 import { useTone } from "./colour.js";
 import { count, go, html, Link, number, useEffect, useRef, useState } from "./lib.js";
 import { span } from "./periods.js";
-import { Mosaic } from "./shared.js";
+import { Mosaic, PlainHead } from "./shared.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
 /** A check in a few words, for a card. */
@@ -82,11 +82,10 @@ export function PlaylistsPage({ page: { sets } }) {
   const when = (playlist) => checks.of(playlist)?.checked ?? "";
   const order = made.filter((one) => one.song_count).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0));
   return {
-    head: html`<div class="head plain"><div>
-      <h1 class="long">Playlists</h1>
+    head: html`<${PlainHead} title="Playlists">
       <p class="lead">${made.length ? `${count(made.length, "playlist")} made from your history, with the songs each should have now.` : "No playlists yet."}</p>
       ${order.length > 0 && html`<p class="actions"><${Button} checks=${checks} press=${() => checks.start(order.map((one) => one.id))}>Check all against Spotify<//></p>`}
-    </div></div>`,
+    <//>`,
     body: sets.length
       ? html`<${Problem} problem=${checks.problem} />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2><ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
           <${Link} to="/playlist" id=${playlist.id}>

@@ -5,7 +5,8 @@ when a play started; weeks start on Monday. Of equal records, the first one coun
 """
 
 import datetime as dt
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import pandas as pd
@@ -42,6 +43,7 @@ class Record:
     uri: str | None = None  # the song it is about, or the one played most then
     artist: str | None = None  # the artist it is about
     equalled: int = 0  # how often it was reached again
+    next: "Record | None" = None  # the next best one, unless it was equalled
 
 
 def records(
@@ -67,43 +69,53 @@ def records(
     began = sessions["start"].dt.tz_localize(None)
     then = sessions[(began >= pd.Timestamp(start)) & (began < pd.Timestamp(end))]
     if len(then) > 1:
-        longest = then.loc[_first_most(then["minutes"])]
-        artist_then = None if pd.isna(longest["artist"]) else str(longest["artist"])
-        first, last = longest["start"].date(), longest["end"].date()
-        found.append(Record("session", float(longest["minutes"]), first, last, artist=artist_then))
+
+        def session(at: Any) -> Record:
+            row = then.loc[at]
+            artist_then = None if pd.isna(row["artist"]) else str(row["artist"])
+            return Record("session", float(row["minutes"]), row["start"].date(), row["end"].date(), artist=artist_then)
+
+        found.append(_best(then["minutes"], session, equals=False))
 
     counts = chosen.groupby(["day", song]).size()
     if counts.max() > 1:
-        day, uri = _first_most(counts)
-        found.append(Record("song_day", int(counts.max()), day.date(), day.date(), uri=uri, equalled=_equalled(counts)))
+        found.append(_best(counts, lambda at: _on_day("song_day", at[0], int(counts[at]), uri=at[1])))
     run = (song != song.shift()).cumsum()
     runs = chosen.groupby(run).agg(plays=("day", "size"), first=("day", "first"), last=("day", "last"))
     if runs["plays"].max() > 1:
-        at = _first_most(runs["plays"])
-        first, last = runs["first"][at].date(), runs["last"][at].date()
-        uri = song[run == at].iloc[0]
-        found.append(
-            Record("in_a_row", int(runs["plays"][at]), first, last, uri=uri, equalled=_equalled(runs["plays"]))
-        )
+
+        def in_a_row(at: Any) -> Record:
+            first, last = runs["first"][at].date(), runs["last"][at].date()
+            return Record("in_a_row", int(runs["plays"][at]), first, last, uri=song[run == at].iloc[0])
+
+        found.append(_best(runs["plays"], in_a_row))
     time = chosen.groupby(["day", artist])["ms_played"].sum()
     if len(time):
-        day, name = _first_most(time)
-        found.append(Record("artist_day", float(time.max()) / MS_PER_MINUTE, day.date(), day.date(), artist=name))
+
+        def artist_day(at: Any) -> Record:
+            return _on_day("artist_day", at[0], float(time[at]) / MS_PER_MINUTE, artist=at[1])
+
+        found.append(_best(time, artist_day, equals=False))
 
     found += _hundreds(chosen[number[chosen.index] == MANY], warmed_up(plays))
 
     days = pd.Series(chosen["day"].unique())
     streaks = days.groupby((days.diff() != DAY).cumsum()).agg(["size", "min", "max"])
     if streaks["size"].max() > 1:
-        best = streaks.loc[_first_most(streaks["size"])]
-        first, last = best["min"].date(), best["max"].date()
-        found.append(Record("streak", int(best["size"]), first, last, equalled=_equalled(streaks["size"])))
+
+        def streak(at: Any) -> Record:
+            row = streaks.loc[at]
+            return Record("streak", int(row["size"]), row["min"].date(), row["max"].date())
+
+        found.append(_best(streaks["size"], streak, least=2))
     found.append(_break(days, plays["day"].max(), start, end, regular))
     away = (chosen["started"] - before[chosen.index]).dt.days
     if away.max() >= COMEBACK_FROM:
-        at = _first_most(away)
-        first, last = before[at].date(), chosen["started"][at].date()
-        found.append(Record("comeback", int(away[at]), first, last, uri=song[at]))
+
+        def comeback(at: Any) -> Record:
+            return Record("comeback", int(away[at]), before[at].date(), chosen["started"][at].date(), uri=song[at])
+
+        found.append(_best(away, comeback, equals=False, least=COMEBACK_FROM))
 
     new = chosen[(chosen["started"] == chosen["discovered"]) & (chosen["started"] >= warmed_up(plays))]
     found.append(_most(chosen.groupby("day")["spotify_track_uri"].nunique(), "songs", chosen, song))
@@ -128,7 +140,7 @@ def _hundreds(reached: pd.DataFrame, warm: pd.Timestamp) -> list[Record]:
     found = [record("first_100", reached.index[0])]
     known = took[reached["discovered"] >= warm]
     if len(reached) > 1 and len(known):
-        found.append(record("quickest_100", known.idxmin()))
+        found.append(_best(-known, lambda at: record("quickest_100", at), equals=False))
     return found
 
 
@@ -139,18 +151,19 @@ def _busiest(
     time = chosen["ms_played"].groupby(unit).sum()
     if len(time) < 2:
         return None
-    at = _first_most(time)
-    after = at + {"day": DAY, "week": pd.Timedelta(days=7), "month": pd.offsets.MonthBegin()}[kind]
-    first, last = max(at.date(), start), min(after.date(), end) - dt.timedelta(days=1)
-    return Record(kind, float(time[at]) / MS_PER_MINUTE, first, last, uri=_top_song(song[unit == at]))
+
+    def busy(at: Any) -> Record:
+        after = at + {"day": DAY, "week": pd.Timedelta(days=7), "month": pd.offsets.MonthBegin()}[kind]
+        first, last = max(at.date(), start), min(after.date(), end) - dt.timedelta(days=1)
+        return Record(kind, float(time[at]) / MS_PER_MINUTE, first, last, uri=_top_song(song[unit == at]))
+
+    return _best(time, busy, equals=False)
 
 
 def _most(per_day: pd.Series, kind: RecordKind, plays: pd.DataFrame, song: pd.Series) -> Record | None:
     if per_day.empty or per_day.max() < 2:
         return None
-    day = _first_most(per_day)
-    uri = _top_song(song[plays["day"] == day])
-    return Record(kind, int(per_day.max()), day.date(), day.date(), uri=uri, equalled=_equalled(per_day))
+    return _best(per_day, lambda day: _on_day(kind, day, int(per_day[day]), uri=_top_song(song[plays["day"] == day])))
 
 
 def _break(days: pd.Series, last_day: pd.Timestamp, start: dt.date, end: dt.date, regular: dt.date) -> Record | None:
@@ -162,19 +175,27 @@ def _break(days: pd.Series, last_day: pd.Timestamp, start: dt.date, end: dt.date
     empty = (days.diff().dt.days - 1).fillna(0)
     if days.empty or empty.max() < BREAK_FROM:
         return None
-    at = _first_most(empty)
-    first, last = (days[at - 1] + DAY).date(), (days[at] - DAY).date()
-    return Record("break", int(empty[at]), first, last, equalled=_equalled(empty))
+    return _best(
+        empty,
+        lambda at: Record("break", int(empty[at]), (days[at - 1] + DAY).date(), (days[at] - DAY).date()),
+        least=BREAK_FROM,
+    )
 
 
 def _top_song(song: pd.Series) -> str:
     return str(song.value_counts(sort=False).idxmax())  # the first one played, of equals
 
 
-def _first_most(values: pd.Series) -> Any:
-    """Where the largest value is; of equals, the first."""
-    return values.idxmax()
+def _on_day(kind: RecordKind, day: pd.Timestamp, value: float, uri: str | None = None, artist: Any = None) -> Record:
+    return Record(kind, value, day.date(), day.date(), uri=uri, artist=artist)
 
 
-def _equalled(values: pd.Series) -> int:
-    return int((values == values.max()).sum()) - 1
+def _best(values: pd.Series, make: Callable[[Any], Record], equals: bool = True, least: float | None = None) -> Record:
+    """The record that `make` makes of where the largest value is (of equals, the first), with how often it was reached
+    again (if `equals` count) or else the next best one, if that is `least` or more."""
+    at = values.idxmax()
+    equalled = int((values == values.max()).sum()) - 1 if equals else 0
+    rest = values.drop(at).dropna()
+    if equalled or rest.empty or (least is not None and rest.max() < least):
+        return replace(make(at), equalled=equalled)
+    return replace(make(at), next=make(rest.idxmax()))

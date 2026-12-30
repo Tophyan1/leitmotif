@@ -85,6 +85,7 @@ def test_the_first_and_quickest_song_to_100_plays(tmp_path):
     assert (first.uri, first.first, first.last) == ("spotify:track:slow", dt.date(2023, 6, 1), dt.date(2024, 2, 1))
     assert first.value == 245  # its plays from before the period count
     assert (quickest.uri, quickest.first, quickest.value) == ("spotify:track:quick", dt.date(2024, 3, 1), 4)
+    assert (quickest.next.uri, quickest.next.value) == ("spotify:track:slow", 245)
     assert quickest.last == dt.date(2024, 3, 5)
 
     ever = found(tmp_path, items, "2022-01-01")
@@ -96,3 +97,25 @@ def test_the_first_and_quickest_song_to_100_plays(tmp_path):
 
 def test_no_records_without_music(tmp_path):
     assert found(tmp_path, plays("a", 1, 3), "2025-01-01", "2026-01-01") == {}
+
+
+def test_the_next_best(tmp_path):
+    day = [at(f"03-05T10:{n * 4:02}", "b", "B") for n in range(5)]
+    next_day = [at(f"03-06T10:{n * 4:02}", "c", "C") for n in range(3)]
+    best = found(tmp_path, [*plays("a", 1, 3), *day, *next_day])
+    second = best["song_day"].next
+    assert (best["song_day"].value, second.value, second.uri, second.first) == (
+        5, 3, "spotify:track:c", dt.date(2024, 3, 6),
+    )  # fmt: skip
+    assert second.next is None
+    assert (best["day"].value, best["day"].next.value, best["day"].next.uri) == (15, 9, "spotify:track:c")
+    assert (best["artist_day"].next.artist, best["session"].next.artist) == ("C", "C")
+    assert (best["streak"].value, best["streak"].next.value) == (3, 2)
+    assert best["break"].next is None  # only one was long enough
+    assert best["month"].next.first == dt.date(2024, 1, 1)
+
+
+def test_an_equalled_record_has_no_next_best(tmp_path):
+    items = [at(f"03-0{day}T10:{n * 4:02}", "b") for day in (1, 4) for n in range(3)]
+    best = found(tmp_path, [*items, at("03-08T10:00", "c")])["song_day"]
+    assert (best.value, best.equalled, best.next) == (3, 1, None)

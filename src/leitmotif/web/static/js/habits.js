@@ -3,6 +3,7 @@ import { AsTable, Hours, minutes, minuteSteps, Plot, Week } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, duration, html, Link, number, useState } from "./lib.js";
 import { Picker } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { ArtistLink, Picture } from "./songs.js";
 import { chosenIn, COLOURS, exact, Lines, Shares, Topic } from "./trends.js";
 
@@ -41,11 +42,9 @@ export function HabitsPage({ page, choices, go }) {
   const { period, week, years, devices, starts, skips, sessions } = page;
   useTone(page.cover);
   return {
-    head: html`<div class="head plain"><div>
-      <${Picker} choices=${choices} period=${period} go=${go} />
-      <h1 class="long">Habits</h1>
+    head: html`<${PlainHead} title="Habits" beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
       <p class="lead">${skips.now ? "When, on what and how you listen. The figures are about the chosen period, the charts beside them about your whole history." : "No music in this period."}</p>
-    </div></div>`,
+    <//>`,
     body: html`
       ${week && html`<section><${Week} large title="Through the week" week=${week} /></section>`}
       ${years.length > 0 && html`<section><${Hours} title="Hours of the day, year by year" note="The stronger the colour, the more of that year's plays. In local time." rows=${years.map(({ year, plays }) => ({

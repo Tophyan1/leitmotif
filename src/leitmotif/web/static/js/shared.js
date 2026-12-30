@@ -35,17 +35,23 @@ export const Defining = ({ songs, children }) => html`<section><h2>Songs that de
   <${SongWall} songs=${songs} />${children}
 </section>`;
 
+/** The top of a page without a cover: its title, with the choice of period (or anything else) on the same line. */
+export const PlainHead = ({ title, beside, children }) => html`<div class="head plain"><div>
+  <div class="title"><h1 class="long">${title}</h1>${beside}</div>${children}</div></div>`;
+
 const UNITS = {
   day: { title: "Day by day", label: day, tick: (bar, i, all) => (all.length <= 14 || i % 7 === 0 ? day(bar.start).replace(/ \d+$/, "") : "") },
   month: { title: "Month by month", label: month, tick: (bar, i, all) => (all.length <= 14 ? shortMonth(bar.start) : bar.start.slice(5, 7) === "01" ? bar.start.slice(0, 4) : "") },
   year: { title: "Year by year", label: (iso) => iso.slice(0, 4), tick: (bar) => bar.start.slice(0, 4) },
 };
 
-/** The listening over time and through the week, side by side. */
-export function Listening({ page, go }) {
+/** Which part of its month or year a bar is about, if not all of it. */
+export const cut = ({ since, until }) => [since && `from ${dayMonth(since)}`, until && `to ${dayMonth(until)}`].filter(Boolean).join(" ");
+
+/** The listening over time and through the week, side by side; `withoutMonths` if the page has shown those already. */
+export function Listening({ page, go, withoutMonths }) {
   const { period, bars, week, unit } = page;
   const { title, label, tick } = UNITS[unit];
-  const cut = ({ since, until }) => [since && `from ${dayMonth(since)}`, until && `to ${dayMonth(until)}`].filter(Boolean).join(" ");
   const items = bars.map((bar, i) => ({
     cut: cut(bar),
     label: label(bar.start), value: bar.hours, shown: bar.hours.toFixed(1), tick: tick(bar, i, bars),
@@ -53,7 +59,7 @@ export function Listening({ page, go }) {
     select: bar.period && bar.period !== period.id && bars.length > 1 ? () => go(bar.period) : null,
   }));
   return html`<section class="two">
-    <${Columns} title=${title} items=${items} unit="Hours" />
+    ${!(withoutMonths && unit === "month") && html`<${Columns} title=${title} items=${items} unit="Hours" />`}
     ${week && html`<${Week} title="Through the week" week=${week} />`}
   </section>`;
 }

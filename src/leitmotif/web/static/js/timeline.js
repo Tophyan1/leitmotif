@@ -2,6 +2,7 @@
 import { useTone } from "./colour.js";
 import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
 import { DAY, Picker, time } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { Picture, SongLink } from "./songs.js";
 
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -144,14 +145,12 @@ export function TimelinePage({ page, choices, go }) {
   const found = page[kind];
   useTone(found[0]?.cover);
   return {
-    head: html`<div class="head plain"><div>
-      <${Picker} choices=${choices} period=${page.period} go=${go} />
-      <h1 class="long">Timeline</h1>
+    head: html`<${PlainHead} title="Timeline" beside=${html`<${Picker} choices=${choices} period=${page.period} go=${go} />`}>
       <p class="lead">${found.length ? `${count(found.length, "obsession")} ${page.period.kind === "all" ? "in all your listening" : `that began in ${page.period.label}`}` : ""}</p>
       <div class="switch" role="group" aria-label="Kind of obsession">
         ${Object.entries(KINDS).map(([name, { label }]) => html`<button type="button" aria-pressed=${name === kind} onClick=${() => setKind(name)}>${label}</button>`)}
       </div>
-    </div></div>`,
+    <//>`,
     body: html`<section>
       <p class="note">${kind === "week" ? "Songs you couldn't stop playing: their best 7 days, if that was at least once a day."
         : "Songs you kept playing: their best 90 days, with remixes and edits counted together."} Higher is more intense:

@@ -2,7 +2,7 @@
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
 import { Picker, span } from "./periods.js";
-import { compared, Defining, Facts, facts, Listening, Mosaic } from "./shared.js";
+import { compared, Defining, Facts, facts, Listening, Mosaic, PlainHead } from "./shared.js";
 import { ArtistLink, Artists, Picture, SongLink, SongList } from "./songs.js";
 
 export function EraHead({ page, choices, go }) {
@@ -53,19 +53,20 @@ export function ErasPage({ page }) {
   const [shown, show] = useSet(page);
   const set = page.sets[shown];
   useTone(set?.eras[0]?.covers[0]);
+  const most = Math.max(...(set?.eras ?? []).map((era) => era.per_week)) || 1;
   return {
-    head: html`<div class="head plain"><div>
-      <h1 class="long">Eras</h1>
+    head: html`<${PlainHead} title="Eras">
       ${page.sets.length > 1 && html`<div class="switch" role="group" aria-label="Which eras">
         ${page.sets.map((other, i) => html`<button type="button" aria-pressed=${i === shown} onClick=${() => show(i)}>${other.label}</button>`)}
       </div>`}
-    </div></div>`,
+    <//>`,
     body: set?.eras.length
       ? html`<section><ol class="cards">${set.eras.map((era, i) => html`<li key=${era.id}>
           <${Link} to="/" period=${era.id} aria-current=${era.id === page.period.id ? "true" : null}>
             <${Mosaic} covers=${era.covers} />
             <b>${i + 1} ${era.label}</b>
-            <span>${span(era)}</span><span>${hours(era.hours)}</span>
+            <span>${span(era)}</span><span>${hours(era.hours)}, ${hours(era.per_week)} a week</span>
+            <i class="intensity" style=${{ width: `${(era.per_week / most) * 100}%` }}></i>
           <//></li>`)}</ol></section>`
       : html`<p class="message">There are no eras yet. The notebook getting_started.ipynb finds them in your history, and
           you can write your own in data/eras.toml.</p>`,

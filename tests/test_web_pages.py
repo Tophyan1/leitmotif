@@ -243,6 +243,11 @@ def test_the_story_of_a_year(page, address):
     story = page.locator("section", has=page.get_by_role("heading", name="Through the year"))
     expect(story.locator(".year-months > li")).to_have_count(12)
     expect(story.locator(".year-months > li").nth(1)).to_contain_text("No music")
+    bars, months = story.locator(".columns > *"), story.locator(".year-months > li")
+    for i in range(12):  # one axis
+        bar, month = bars.nth(i).bounding_box(), months.nth(i).bounding_box()
+        assert abs(bar["x"] - month["x"]) < 1 and abs(bar["width"] - month["width"]) < 1
+    expect(page.get_by_role("heading", name="Month by month")).to_have_count(0)  # said once
     bands = story.locator(".year-eras li")
     expect(bands).to_have_count(2)
     first, second = (bands.nth(n).bounding_box() for n in range(2))
@@ -569,12 +574,21 @@ def test_comparing(page, address):
 
 def test_records(page, address):
     page.goto(f"{address}/records")
-    for title in ("Busiest times", "On repeat", "Streaks, breaks and comebacks", "Exploring"):
+    for title in ("A day with several records", "Busiest times", "Streaks, breaks and comebacks"):
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     comeback = page.locator(".records li", has_text="Biggest comeback")
     expect(comeback).to_contain_text(re.compile(r"First play in \d+ days.*Back on .*, last played on "))
-    page.locator(".records li", has_text="Most plays of a song in a day").get_by_role("link").last.click()
+
+
+def test_a_day_with_several_records_is_said_once(page, address):
+    page.goto(f"{address}/records")
+    held = page.locator(".record-days")
+    expect(held.locator("h3")).to_have_text(re.compile(r"^20 Apr 2024 holds (two|three|four|five|six) records$"))
+    repeat = held.locator("ul > li", has_text="Most plays of a song in a day")
+    expect(repeat).to_contain_text(re.compile(r"100 plays.*Next best: 5 plays, Song binge by Binge, ", re.DOTALL))
+    expect(page.locator(".records li", has_text="Most plays of a song in a day")).to_have_count(0)
+    held.locator("h3").get_by_role("link").click()
     expect(page.locator("h1")).to_have_text("20 Apr 2024")
 
 
@@ -584,6 +598,23 @@ def test_the_first_song_to_100_plays(page, address):
     expect(card).to_contain_text("20 Apr 2024First song to reach 100 plays")  # the only one, so there is no quickest
     card.get_by_role("link", name="On the day of its first play").click()
     expect(page).to_have_url(f"{address}/?period=2024-04-20..2024-04-20")
+
+
+@pytest.mark.parametrize("path", ["timeline", "songs", "artists", "habits", "taste", "compare", "records"])
+def test_the_title_and_period_share_a_line(browser, address, path):
+    page = browser.new_page(viewport=SIZES["computer"])
+    page.goto(f"{address}/{path}?period=2024")
+    title, period = page.locator("h1").bounding_box(), page.get_by_label("Period", exact=True).bounding_box()
+    page.close()
+    assert title["x"] < period["x"] and abs(title["y"] + title["height"] / 2 - period["y"] - period["height"] / 2) < 3
+
+
+def test_eras_show_how_intense_they_were(page, address):
+    page.goto(f"{address}/eras")
+    cards = page.locator(".cards li")
+    expect(cards.first).to_contain_text(re.compile(r"hours?, [\d.]+ hours? a week"))
+    widths = [bar.evaluate("e => parseFloat(e.style.width)") for bar in page.locator(".intensity").all()]
+    assert len(widths) == cards.count() and max(widths) == 100
 
 
 @pytest.mark.parametrize(

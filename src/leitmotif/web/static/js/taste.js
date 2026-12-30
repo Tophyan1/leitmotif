@@ -3,6 +3,7 @@ import { AsTable, Columns, Plot, steps } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
 import { Picker } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
 import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
 
@@ -80,11 +81,9 @@ export function TastePage({ page, choices, go }) {
   const { period, genres, ages, decades, dated } = page;
   useTone(page.cover);
   return {
-    head: html`<div class="head plain"><div>
-      <${Picker} choices=${choices} period=${period} go=${go} />
-      <h1 class="long">Taste</h1>
+    head: html`<${PlainHead} title="Taste" beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
       <p class="lead">${dated !== null ? "What you listen to: genres, how varied and how new it is, and how old the music was." : "No music in this period."}</p>
-    </div></div>`,
+    <//>`,
     body: html`
       <${Missing} missing=${choices.missing} />
       ${genres.top.length > 0 && html`<section><h2>Biggest genres</h2>

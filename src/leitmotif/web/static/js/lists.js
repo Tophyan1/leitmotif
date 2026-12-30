@@ -2,6 +2,7 @@
 import { useTone } from "./colour.js";
 import { count, day, html, keep, kept, Link, month, number, plain, shortMonth, useEffect, useMemo, useRef, useState } from "./lib.js";
 import { Picker } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { ArtistLink, Artists, Picture, SongLink, SongWall } from "./songs.js";
 
 const STEP = 100; // rows that are added at a time
@@ -118,12 +119,10 @@ function listPage(kind, title) {
     useTone(rows[0] && kind.picture(rows[0]));
     const when = period.kind === "all" ? "in your history" : period.kind === "custom" ? "in these days" : `in ${period.label}`;
     return {
-      head: html`<div class="head plain"><div>
-        <${Picker} choices=${choices} period=${period} go=${go} />
-        <h1 class="long">${artist ? `Songs by ${artist}` : title}</h1>
+      head: html`<${PlainHead} title=${artist ? `Songs by ${artist}` : title} beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
         <p class="lead">${rows.length ? `${count(rows.length, kind.unit)} ${when}` : "No music in this period."}</p>
         ${artist && html`<p class="actions"><${ArtistLink} name=${artist}>About ${artist}<//><${Link} to="/songs">All songs<//></p>`}
-      </div></div>`,
+      <//>`,
       body: rows.length ? html`<${List} key=${artist} page=${page} kind=${kind} />` : html`<p class="message">Choose another period above.</p>`,
     };
   };

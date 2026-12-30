@@ -35,9 +35,9 @@ function PeriodHead({ page, choices, go }) {
 function PeriodOverview({ page, choices, go }) {
   if (!page.numbers) return html`<p class="message">Choose another period above.</p>`;
   return html`
-    ${page.year && html`<${ThroughTheYear} page=${page} choices=${choices} />`}
+    ${page.year && html`<${ThroughTheYear} page=${page} choices=${choices} go=${go} />`}
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} /></section>
     ${page.year && html`<${Defining} songs=${page.year.defining} />`}
     <section><h2>Most time with</h2><${Artists} artists=${page.artists} /></section>
-    <${Listening} page=${page} go=${go} />`;
+    <${Listening} page=${page} go=${go} withoutMonths=${Boolean(page.year)} />`;
 }
