@@ -118,8 +118,10 @@ def no_personal_cache(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_personal_playlists(tmp_path, monkeypatch):
-    """The website in tests doesn't show the real playlists."""
+def no_personal_playlists_or_eras(tmp_path, monkeypatch):
+    """The website in tests doesn't show the real playlists and eras."""
+    files = {"detected": tmp_path / "detected-eras.toml", "life": tmp_path / "eras.toml"}
+    monkeypatch.setattr("leitmotif.web.library.ERA_FILES", files)
     monkeypatch.setattr("leitmotif.web.library.REGISTRY_FILE", tmp_path / "playlists.toml")
 
 

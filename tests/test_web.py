@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import os
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event
@@ -531,7 +532,13 @@ def no_app():
     raise NoSpotifyApp("SPOTIFY_CLIENT_ID is missing")
 
 
-def test_the_command(tmp_path, history, monkeypatch, capsys):
+@pytest.fixture
+def free_port(monkeypatch):
+    """The command finds every port free, whatever runs on this computer; asking takes 2 seconds on Windows."""
+    monkeypatch.setattr(command, "in_use", lambda port: False)
+
+
+def test_the_command(free_port, history, monkeypatch, capsys):
     ran = []
     monkeypatch.setattr(command, "history_files", lambda: ["file"])
     monkeypatch.setattr(command, "load_history", lambda: history)
@@ -544,7 +551,15 @@ def test_the_command(tmp_path, history, monkeypatch, capsys):
     assert "http://127.0.0.1:8751/" in printed and "SPOTIFY_CLIENT_ID is missing" in printed
 
 
-def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
+def test_the_command_when_the_port_is_in_use(monkeypatch):
+    monkeypatch.setattr(command, "history_files", list)  # so it stops there if it doesn't notice
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        with pytest.raises(SystemExit, match=f"Port {port} is in use: is the site running already"):
+            command.main(["--no-browser", "--port", str(port)])
+
+
+def test_the_command_without_an_export_or_music(free_port, tmp_path, monkeypatch):
     monkeypatch.setattr(command, "history_files", list)
     with pytest.raises(SystemExit, match="No history files"):
         command.main(["--no-browser", "--port", "8751"])
