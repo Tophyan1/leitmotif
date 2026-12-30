@@ -36,7 +36,7 @@ def habits_of(library: Library, text: str) -> Habits:
     period = calendar.period(text)
     plays = library.plays(period)
     heard = counted(plays)
-    every = counted(library.merged)
+    every = counted(library.music)
     return Habits(
         period=period_info(calendar, period),
         cover=library.top_cover(period),

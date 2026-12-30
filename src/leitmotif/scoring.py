@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import spotipy
 
-from leitmotif.export import ARTIST, FULL_LISTEN_MS, TITLE, Date, filter_by_date, tracks_only
+from leitmotif.export import ARTIST, FULL_LISTEN_MS, TITLE, Date, filter_by_date, played_uris, tracks_only
 from leitmotif.metadata import get_tracks, tracks_frame
 
 # How deliberately a play was started. Plays on shuffle get SHUFFLE_FACTOR on top.
@@ -49,7 +49,7 @@ def play_weights(
     start_weights = START_WEIGHTS if start_weights is None else start_weights
 
     duration = (
-        music["spotify_track_uri"].astype("object").map(durations).astype("float")
+        played_uris(music).map(durations).astype("float")
         if durations is not None
         else pd.Series(np.nan, index=music.index)
     )
@@ -63,7 +63,7 @@ def play_weights(
 
 def listening_weights(sp: spotipy.Spotify, history: pd.DataFrame) -> pd.Series:
     """`play_weights` with track durations from the Spotify API (cached, see `metadata`)."""
-    durations = tracks_frame(get_tracks(sp, tracks_only(history)["spotify_track_uri"]))
+    durations = tracks_frame(get_tracks(sp, played_uris(tracks_only(history))))
     return play_weights(history, durations.set_index("spotify_track_uri")["duration_ms"])
 
 

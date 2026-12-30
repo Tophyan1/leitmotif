@@ -5,7 +5,7 @@ from typing import Literal
 import pandas as pd
 
 from leitmotif.eras import Era
-from leitmotif.export import ARTIST, TITLE, filter_by_date, tracks_only
+from leitmotif.export import filter_by_date
 from leitmotif.scoring import era_scores
 from leitmotif.songs import merge_releases
 from leitmotif.stats import top_tracks
@@ -21,7 +21,6 @@ def era_ranking(
     ranking: Ranking = "score",
     weights: pd.Series | None = None,
     keep_share: float = KEEP_SHARE,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """An era's top tracks, best first.
 
@@ -34,31 +33,30 @@ def era_ranking(
     also all-time favourites that score low because they are played as much at other times. They take the places of
     the lowest scores.
 
-    When ranking several eras by score, pass `merged=merge_releases(history)`, so the songs aren't merged again for
-    each.
+    When ranking several eras by score, pass `merge_releases(history)`, so the songs aren't merged again for each.
     """
     if ranking == "streams":
         return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)
     if ranking == "score":
-        merged = merge_releases(history) if merged is None else merged
+        merged = merge_releases(history)
         scores = era_scores(merged, era.start, era.end, weights)
         if limit is not None:
             kept = scores["weighted"].nlargest(round(limit * keep_share)).index
             others = scores.index.difference(kept, sort=False)[: limit - len(kept)]
             scores = scores.loc[kept.union(others)].reset_index(drop=True)  # sorted: best score first
-        return _as_played(scores, history, merged, era)
+        return _as_played(scores, merged, era)
     raise ValueError(f"ranking must be 'score' or 'streams', not {ranking!r}")
 
 
-def _as_played(songs: pd.DataFrame, history: pd.DataFrame, merged: pd.DataFrame, era: Era) -> pd.DataFrame:
+def _as_played(songs: pd.DataFrame, merged: pd.DataFrame, era: Era) -> pd.DataFrame:
     """`songs` (rows by song) with the URI, name and artist of the track played most in the era for each."""
-    played = filter_by_date(tracks_only(history), era.start, era.end)
+    played = filter_by_date(merged, era.start, era.end)
     played = pd.DataFrame(
         {
-            "track": played["spotify_track_uri"].astype("object"),
-            "name": played[TITLE],
-            "artist": played[ARTIST],
-            "song": merged.loc[played.index, "spotify_track_uri"].astype("object"),
+            "track": played["played_uri"].astype("object"),
+            "name": played["played_title"],
+            "artist": played["played_artist"],
+            "song": played["spotify_track_uri"].astype("object"),
         }
     )
     tracks = played.groupby(["song", "track"]).agg(
@@ -80,5 +78,5 @@ def era_top_tracks(
     weights: pd.Series | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Top tracks per era, keyed by era name: the preview of what `create_era_playlists` would add."""
-    merged = merge_releases(history) if ranking == "score" else None
-    return {era.name: era_ranking(history, era, limit, ranking, weights, merged=merged) for era in eras}
+    plays = merge_releases(history) if ranking == "score" else history
+    return {era.name: era_ranking(plays, era, limit, ranking, weights) for era in eras}

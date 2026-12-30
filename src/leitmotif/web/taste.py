@@ -90,7 +90,7 @@ def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres
 
 
 def _genre_years(library: Library) -> GenreYears:
-    regular = library.merged[library.started >= pd.Timestamp(library.regular)]
+    regular = library.music[library.started >= pd.Timestamp(library.regular)]
     table = genre_years(regular, library.genres)
     groups = alike(regular, library.genres)
     starts: list[Any] = table.columns.tolist()
@@ -113,7 +113,7 @@ def _variety(library: Library, period: Period) -> Variety:
 
 
 def _variety_years(library: Library) -> list[VarietyYear]:
-    regular = library.merged[library.started >= pd.Timestamp(library.regular)]
+    regular = library.music[library.started >= pd.Timestamp(library.regular)]
     table: list[Any] = list(variety(regular).set_axis(["top_ten", "artists"], axis=1).itertuples())
     return [
         VarietyYear(
@@ -126,9 +126,9 @@ def _variety_years(library: Library) -> list[VarietyYear]:
 
 
 def _reigns(library: Library) -> list[Place]:
-    regular = library.merged[library.started >= pd.Timestamp(library.regular)]
+    regular = library.music[library.started >= pd.Timestamp(library.regular)]
     hours = listening(regular, "YS")["hours"]
-    rows: list[Any] = list(top_artists(regular, "YS", REIGNING, merged=regular).itertuples())
+    rows: list[Any] = list(top_artists(regular, "YS", REIGNING).itertuples())
     return [
         cards.artist(
             Place,

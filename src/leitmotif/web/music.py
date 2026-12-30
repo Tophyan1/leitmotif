@@ -85,7 +85,7 @@ def song_page(library: Library, text: str, track: str) -> SongPage:
     period = calendar.period(text)
     uri = library.song_of(f"spotify:track:{track}")
     _, row = _row(_table(library, calendar.period("all"), "song"), "spotify_track_uri", uri)
-    plays = library.merged_by_start
+    plays = library.by_start
     plays = plays[plays["spotify_track_uri"] == uri]
     return SongPage(
         period=period_info(calendar, period),
@@ -118,10 +118,8 @@ def profiles(library: Library, calendar: Calendar) -> dict[Kind, pd.DataFrame]:
     eras = [era for found in calendar.era_sets.values() for era in found]
 
     def calculate() -> dict[Kind, pd.DataFrame]:
-        history, merged = library.by_start, library.merged_by_start
-        songs = song_profiles(history, eras, library.weights, min_plays=1, merged=merged)
-        # From the merged plays, so that a song has the same artist here as in every list
-        artists = artist_profiles(merged, eras, library.weights, min_plays=1, merged=merged)
+        songs = song_profiles(library.by_start, eras, library.weights, min_plays=1)
+        artists = artist_profiles(library.by_start, eras, library.weights, min_plays=1)
         return {"song": songs.set_index("spotify_track_uri"), "artist": artists.set_index("name")}
 
     return library.once(("profiles", tuple(eras)), calculate)
@@ -132,7 +130,7 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
     table, column = _table(library, everything, kind), "spotify_track_uri" if kind == "song" else "name"
     rank, _ = _row(table, column, item)
     about: Any = profiles(library, calendar)[kind].loc[item]
-    plays = library.merged_by_start
+    plays = library.by_start
     plays = plays[(plays["spotify_track_uri" if kind == "song" else ARTIST] == item).fillna(False)]
     heard = counted(plays)["ts"].dt.floor("D")
     first: dt.date = about["first"].date()
@@ -147,7 +145,7 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
         best_last=f"{about['best_end']:%Y-%m-%d}",
         best_plays=int(heard.between(about["best_start"], about["best_end"]).sum()),
         months=bars(
-            listening(library.merged.loc[plays.index], "MS"), "month", min(first, library.regular), library.last
+            listening(library.music.loc[plays.index], "MS"), "month", min(first, library.regular), library.last
         ),
         clock=about["plays_by_hour"],
         era_sets=_era_shares(calendar, about["era_shares"]),

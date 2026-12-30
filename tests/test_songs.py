@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 
 from leitmotif.era_ranking import era_ranking
-from leitmotif.export import read_history_files
-from leitmotif.songs import merge_releases, same_songs
+from leitmotif.export import read_history_files, tracks_only
+from leitmotif.songs import as_played, merge_releases, same_songs
 
 from .conftest import era, play, write_export
 
@@ -112,3 +112,20 @@ def test_lengths_come_from_the_metadata_cache(history, tmp_path):
     cache = {uri: {"duration_ms": ms, "external_ids": {}} for uri, ms in lengths.items()}
     (tmp_path / "cache" / "tracks.json").write_text(json.dumps(cache), encoding="utf-8")
     assert merge_releases(plain)["spotify_track_uri"].nunique() == 2
+
+
+def test_merging_keeps_what_was_played(history):
+    merged = merge_releases(history)
+    music = tracks_only(history)
+    assert merged["played_uri"].equals(music["spotify_track_uri"])
+    pd.testing.assert_frame_equal(as_played(merged), music)
+    assert as_played(history) is history
+
+
+def test_a_part_of_merged_plays_keeps_the_songs_of_the_whole_history(history):
+    part = merge_releases(history).iloc[:3]
+    assert merge_releases(part) is part
+
+
+def test_versions_start_again_from_what_was_played(history):
+    pd.testing.assert_frame_equal(merge_releases(merge_releases(history), versions=True), merge_releases(history, True))

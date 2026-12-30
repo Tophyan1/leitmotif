@@ -13,6 +13,7 @@ import pandas as pd
 from leitmotif.eras import Era, EraKind
 from leitmotif.export import ARTIST, tracks_only
 from leitmotif.scoring import weights_for
+from leitmotif.songs import as_played
 
 ITEM_COLUMNS = {"artist": ARTIST, "track": "spotify_track_uri"}
 
@@ -24,7 +25,7 @@ def weekly_profiles(
 
     Weeks start on Monday (UTC). `weights` as from `scoring.listening_weights`; default 1 per play.
     """
-    music = tracks_only(history)
+    music = tracks_only(as_played(history))  # tracks, not songs (ADR 0008)
     weight = weights_for(music, weights)
     week = music["ts"].dt.tz_convert("UTC").dt.tz_localize(None).dt.to_period("W-SUN").dt.start_time
     profiles = (

@@ -50,7 +50,6 @@ def artist_profiles(
     eras: list[Era],
     weights: pd.Series | None = None,
     min_plays: int = MIN_PLAYS,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per artist with at least `min_plays` plays, most played first. Artists are the export's album artists, so
     a song counts for the artist it was released by, not for the guests on it.
@@ -60,11 +59,11 @@ def artist_profiles(
     (24 counts in local time, empty if no play has a known country); `era_shares` ((era, share of your listening time
     then) per era, in time order) and `songs` (the 10 most played, as (URI, title, plays)).
 
-    `weights` are per-play weights aligned with `history` (default: 1 per play); `merged` is `merge_releases(history)`,
-    if already made.
+    `weights` are per-play weights aligned with `history` (default: 1 per play). If `history` comes from
+    `songs.merge_releases`, all plays of a song count for the song's artist.
     """
     music = tracks_only(history)
-    merged = merge_releases(history) if merged is None else merged
+    merged = merge_releases(history)
     profiles = _profiles(music, music[ARTIST], eras, weights, min_plays)
 
     listened = counted(merged.assign(by=music[ARTIST].astype("object")))  # the title of the merged song
@@ -86,19 +85,17 @@ def song_profiles(
     eras: list[Era],
     weights: pd.Series | None = None,
     min_plays: int = MIN_PLAYS,
-    merged: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per song (see `songs.same_songs`) with at least `min_plays` plays, most played first.
 
     Columns as in `artist_profiles`, but instead of `songs` it has `spotify_track_uri`, `artist` and `skip_share`: the
     share of all its plays, short ones included, that you skipped (see `skips.early_skips`).
     """
-    music = tracks_only(history)
-    merged = merge_releases(history) if merged is None else merged
+    merged = merge_releases(history)
     uris = merged["spotify_track_uri"].astype("object")
-    profiles = _profiles(music, uris, eras, weights, min_plays)
+    profiles = _profiles(merged, uris, eras, weights, min_plays)
     about = merged.groupby(uris).agg(name=(TITLE, "first"), artist=(ARTIST, "first")).reindex(profiles.index)
-    skipped = early_skips(music).groupby(uris).mean()  # by the length of the release played
+    skipped = early_skips(merged).groupby(uris).mean()  # by the length of the release played
     profiles = about.join(profiles).assign(skip_share=skipped.reindex(profiles.index))
     return profiles.rename_axis("spotify_track_uri").reset_index()
 

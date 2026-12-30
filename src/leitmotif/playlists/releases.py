@@ -5,7 +5,7 @@ import spotipy
 
 from leitmotif.export import tracks_only
 from leitmotif.metadata import BATCH_SIZE
-from leitmotif.songs import played_tracks, same_songs
+from leitmotif.songs import as_played, played_tracks, same_songs
 
 
 def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFrame) -> list[str]:
@@ -14,7 +14,7 @@ def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFram
     unavailable = [uri for uri, playable in _playable(sp, uris).items() if not playable]
     if not unavailable:
         return uris
-    tracks = played_tracks(tracks_only(history)).sort_values("plays", ascending=False, kind="stable")
+    tracks = played_tracks(tracks_only(as_played(history))).sort_values("plays", ascending=False, kind="stable")
     song = same_songs(tracks)
     others = {
         uri: [u for u in tracks.index[song.reindex(tracks.index) == song[uri]] if u not in uris]

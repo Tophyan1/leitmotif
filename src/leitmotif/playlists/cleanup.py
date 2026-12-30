@@ -8,7 +8,7 @@ from typing import TypedDict, Unpack
 import pandas as pd
 import spotipy
 
-from leitmotif.export import ARTIST, TITLE
+from leitmotif.export import ARTIST, TITLE, played_uris
 from leitmotif.metadata import get_tracks, tracks_frame
 from leitmotif.playlists.reading import own_playlists, playlist_items
 from leitmotif.playlists.registry import load_registry
@@ -39,15 +39,13 @@ def song_skips(history: pd.DataFrame, durations: pd.Series | None = None) -> pd.
     What counts as a skip: `skips.early_skips`, which `durations` (URI -> ms) go to.
     """
     music = merge_releases(history)
-    played = history.loc[music.index]
-    own_uri = played["spotify_track_uri"].astype("object")
-    skipped = early_skips(played, durations)
+    skipped = early_skips(music, durations)
     usually = skipped.groupby(music["ts"].dt.strftime("%Y-%m")).transform("mean")
     songs = pd.DataFrame({"song": music["spotify_track_uri"].astype("object"), "skipped": skipped, "usually": usually})
     rates = songs.groupby("song").agg(
         plays=("skipped", "size"), skipped=("skipped", "mean"), usually=("usually", "mean")
     )
-    song_of = songs["song"].groupby(own_uri).first()
+    song_of = songs["song"].groupby(played_uris(music)).first()
     return rates.reindex(song_of).set_axis(song_of.index.rename("spotify_track_uri"))
 
 

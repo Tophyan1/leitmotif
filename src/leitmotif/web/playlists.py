@@ -32,6 +32,7 @@ from leitmotif.playlists.registry import (
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS
 from leitmotif.playlists.writing import PLAYLIST_SCOPE, StoppedPartway, replace_tracks
+from leitmotif.songs import as_played
 from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
@@ -154,7 +155,7 @@ def check_of(library: Library, playlist: str) -> Check:
         last = load_checks(library.checks_file).get(playlist)
         sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
         if _is_own(library, sp, playlist):
-            check = check_playlist(sp, playlist, built.uris, library.history, library.song_of)
+            check = check_playlist(sp, playlist, built.uris, library.music, library.song_of)
             if last and last.public:
                 check = replace(check, public=_is_public(sp, playlist))
         else:
@@ -220,12 +221,12 @@ def make(library: Library, playlist: str, version: str) -> Made:
         if not built.songs or _version(built) != version:
             raise ValueError("It would have other songs by now. Reload the page to see them")
         sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
-        wanted = playable_releases(sp, built.uris, library.history)
+        wanted = playable_releases(sp, built.uris, library.music)
         entry = one.entry
         try:
             url = create_registered_playlist(
                 sp,
-                library.history,
+                library.music,
                 entry.name,
                 entry.kind,
                 entry.source,
@@ -363,7 +364,7 @@ def _built(library: Library, entry: RegisteredPlaylist) -> _Built:
 
 def _build(library: Library, entry: RegisteredPlaylist) -> _Built:
     entry = current_entry(entry)
-    uris = playlist_tracks_for(entry, library.history, library.weights, library.merged)
+    uris = playlist_tracks_for(entry, library.music, library.weights)
     return _Built(entry, [_song(library, uri) for uri in uris])
 
 
@@ -377,9 +378,11 @@ def _song(library: Library, uri: str, name: Any = cards.UNKNOWN, artist: Any = c
 
 def _names_and_plays(library: Library) -> tuple[pd.DataFrame, dict[str, int]]:
     """The title and artist of each track, and how often its song was played."""
-    names = library.music.drop_duplicates("spotify_track_uri").set_index("spotify_track_uri")[[TITLE, ARTIST]]
+    names = (
+        as_played(library.music).drop_duplicates("spotify_track_uri").set_index("spotify_track_uri")[[TITLE, ARTIST]]
+    )
     names.index = names.index.astype("object")
-    counts = counted(library.merged)["spotify_track_uri"].value_counts()
+    counts = counted(library.music)["spotify_track_uri"].value_counts()
     return names, {str(uri): int(plays) for uri, plays in counts.items()}
 
 

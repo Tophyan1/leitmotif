@@ -38,7 +38,7 @@ def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
     """
     rates = (
         merge_releases(history)
-        .assign(skipped=early_skips(tracks_only(history)))  # by the length of the release played
+        .assign(skipped=early_skips)
         .groupby(TRACK_KEYS, observed=True)
         .agg(streams=("skipped", "size"), skips=("skipped", "sum"))
         .assign(skip_pct=lambda x: x["skips"] / x["streams"] * 100)
