@@ -1,6 +1,5 @@
 """The site in a real browser: every kind of period, on a computer and a phone, without any error."""
 
-import gc
 import json
 import os
 import re
@@ -22,15 +21,7 @@ from leitmotif.web.run import prepare
 from .conftest import era, history_from, play, plays
 from .fakes import FakeAccount
 
-# On Windows, Python's event loop forgets to close a connection that the browser resets while the server closes it, and
-# warns when the memory is freed, during any test. A connection still in use isn't "closing", so that one still fails.
-pytestmark = [
-    pytest.mark.slow,
-    pytest.mark.filterwarnings("ignore:unclosed transport <_ProactorSocketTransport closing:ResourceWarning"),
-    pytest.mark.filterwarnings(
-        r"ignore:unclosed <socket\.socket .* laddr=\('127\.0\.0\.1', \d+\), raddr=\('127\.0\.0\.1':ResourceWarning"
-    ),
-]
+pytestmark = pytest.mark.slow
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
 ZONES = {"phone": "America/Los_Angeles"}  # days are in UTC, whatever the clock where you look at them says
 TITLE = "<img src=x onerror=alert(1)>"
@@ -73,7 +64,10 @@ def address(tmp_path_factory):
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        server = uvicorn.Server(uvicorn.Config(create_app(library), host="127.0.0.1", port=port, log_level="warning"))
+        # Python's usual event loop on Windows never closes a connection that the browser resets just as the server
+        # closes it, and warns about that during any later test. This one, which Linux always has, does close it.
+        options = {"host": "127.0.0.1", "port": port, "log_level": "warning", "loop": "asyncio:SelectorEventLoop"}
+        server = uvicorn.Server(uvicorn.Config(create_app(library), **options))
         thread = Thread(target=server.run)
         thread.start()
         while not server.started and thread.is_alive():
@@ -81,7 +75,6 @@ def address(tmp_path_factory):
         yield f"http://127.0.0.1:{port}"
         server.should_exit = True
         thread.join()
-        gc.collect()  # here, where the warnings about the server's connections are expected
 
 
 @pytest.fixture(scope="module")
