@@ -1,4 +1,5 @@
 // The list of all eras, and an era's own page.
+import { Alike } from "./alike.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
 import { Picker, span } from "./periods.js";
@@ -67,7 +68,8 @@ export function ErasPage({ page }) {
             <b>${i + 1} ${era.label}</b>
             <span>${span(era)}</span><span>${hours(era.hours)}, ${hours(era.per_week)} a week</span>
             <i class="intensity" style=${{ width: `${(era.per_week / most) * 100}%` }}></i>
-          <//></li>`)}</ol></section>`
+          <//></li>`)}</ol></section>
+        ${set.pairs.length > 0 && html`<${Alike} key=${set.label} eras=${set.eras} pairs=${set.pairs} />`}`
       : html`<p class="message">There are no eras yet. The notebook getting_started.ipynb finds them in your history, and
           you can write your own in data/eras.toml.</p>`,
   };

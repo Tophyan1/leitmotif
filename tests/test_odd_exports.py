@@ -98,7 +98,7 @@ def addresses(client):
     tracks = {row["uri"].rsplit(":", 1)[-1] for row in songs}
     sets = get(client, "playlists")["sets"]
     return {
-        **{page: [{}] for page in ("history", "overview", "timeline", "eras", "habits", "taste", "records")},
+        **{page: [{}] for page in ("history", "overview", "timeline", "eras", "habits", "taste", "records", "places")},
         "songs": [{}, *({"id": row["name"]} for row in artists)],
         "artists": [{}],
         "song": [{"id": track} for track in sorted(tracks)],

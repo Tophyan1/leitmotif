@@ -227,6 +227,26 @@ def test_comebacks_belong_to_when_they_returned(tmp_path):
     assert get(alone, "taste")["comebacks"] is None
 
 
+def test_eras_that_sound_alike(client):
+    pairs = [pair for one in get(client, "eras")["sets"] for pair in one["pairs"]]
+    assert pairs and all(pair["earlier"] < pair["later"] and 0 <= pair["like"] <= 1 for pair in pairs)
+    for song in (song for pair in pairs for song in pair["songs"]):
+        assert song["plays"] == song["plays_earlier"] + song["plays_later"]
+
+
+def test_stays_elsewhere(tmp_path):
+    away = [r | {"conn_country": "BE"} for r in plays("there", 6, 12)]
+    client = site(history_from(tmp_path, plays("a", 1, 28) + plays("a", 3, 28) + away))
+    (stay,) = get(client, "places")["stays"]
+    assert (stay["countries"], stay["first"], stay["last"]) == (["BE"], "2024-06-01", "2024-06-12")
+    assert (stay["period"], stay["songs"][0]["name"]) == ("2024-06-01..2024-06-12", "Song there")
+
+
+def test_no_stays_without_countries(tmp_path):
+    client = site(history_from(tmp_path, [r | {"conn_country": None} for r in plays("a", 1, 28)]))
+    assert get(client, "places")["stays"] == []
+
+
 def test_no_such_period(client):
     response = client.get("/api/overview", params={"period": "2023-99"})
     assert response.status_code == 404 and "2023-99" in response.json()["detail"]
