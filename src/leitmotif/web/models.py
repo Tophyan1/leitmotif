@@ -44,7 +44,7 @@ class Bar(BaseModel):
     start: str
     hours: float
     plays: int
-    period: str | None  # the ID of the bar's own period; days have none
+    period: str | None  # the ID of the bar's own period
     since: str | None  # the first and last day it is about, if that isn't the whole month or year
     until: str | None
 
@@ -537,6 +537,41 @@ class Records(BaseModel):
     records: list[RecordCard]
 
 
+class DayPlay(Song):
+    """One play. `plays` is how often the song was played that day."""
+
+    at: str  # local time, "08:14"
+    minutes: float
+    skipped: bool
+
+
+class DaySession(BaseModel):
+    """A listening session, as far as it was on this day. Times are local."""
+
+    start: str
+    end: str
+    began: str | None  # when it began, if that was the day before
+    ended: str | None  # when it ended, if that was the day after
+    minutes: int  # of music
+    silence: int | None  # minutes since the session before
+    device: str
+    shuffled: bool
+    plays: list[DayPlay]
+
+
+class DayStory(BaseModel):
+    """What a single day's page has."""
+
+    offset: int | None  # minutes that the clocks were ahead of UTC; null if the times are in UTC
+    sessions: list[DaySession]
+
+
+class DayCalendar(BaseModel):
+    first: str
+    minutes: list[int]  # of music, for every day from `first`
+    steps: list[int]  # four values that split the days with music into fifths
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 
@@ -550,3 +585,5 @@ class Overview(BaseModel):
     artists: list[Artist]
     era: EraStory | None = None  # only for eras
     year: YearStory | None = None  # only for years
+    day: DayStory | None = None  # only for single days
+    calendar: DayCalendar | None = None  # only for all time

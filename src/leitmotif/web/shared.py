@@ -78,7 +78,7 @@ def bars(
             start=f"{r.Index:%Y-%m-%d}",
             hours=round(r.hours, 2),
             plays=r.plays,
-            period=f"{r.Index:%Y-%m-%d}"[:length] or None,
+            period=f"{day}"[:length] if length else f"{day}..{day}",
             since=since.isoformat() if day < since < after else None,
             until=end.isoformat() if day <= end < after - DAY else None,
         )

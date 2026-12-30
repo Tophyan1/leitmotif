@@ -3,7 +3,7 @@ import datetime as dt
 import pandas as pd
 import pytest
 
-from leitmotif.periods import Calendar, PeriodError, era_id
+from leitmotif.periods import DAY, Calendar, PeriodError, era_id
 
 from .conftest import era
 
@@ -80,6 +80,15 @@ def test_the_start_is_included_and_the_end_is_not():
 def test_neighbours(text, before, after):
     found = CALENDAR.neighbours(CALENDAR.period(text))
     assert tuple(period and period.id for period in found) == (before, after)
+
+
+def test_the_days_around_a_day():
+    first, last = CALENDAR.first, CALENDAR.last
+    before, after = CALENDAR.neighbours(CALENDAR.period(f"{first}..{first}"))
+    assert before is None and after.start == first + DAY and after.one_day
+    before, after = CALENDAR.neighbours(CALENDAR.period(f"{last}..{last}"))
+    assert before.start == last - DAY and after is None
+    assert CALENDAR.compared_with(before) is None
 
 
 def test_names_and_descriptions_made_for_playlists_are_shortened():
