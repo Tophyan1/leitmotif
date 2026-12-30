@@ -96,17 +96,12 @@ class Artist(BaseModel):
     picture: str | None
 
 
-class Obsession(BaseModel):
-    """A song's best days: as many as the kind of obsession has, from `first` to `last`."""
+class Obsession(Song):
+    """A song's best days: as many as the kind of obsession has, from `first` to `last`, with its plays then."""
 
-    name: str
-    artist: str
-    uri: str
-    cover: str | None
     first: str
     last: str
     burst: float  # weighted plays
-    plays: int
     share: float  # of all weighted listening in those days
 
 

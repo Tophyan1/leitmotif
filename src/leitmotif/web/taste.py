@@ -9,6 +9,7 @@ from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate
 from leitmotif.genres import genre_years, known_share, top_genres
 from leitmotif.periods import Period
 from leitmotif.variety import favourite_artists, variety, variety_of
+from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import (
     Artist,
@@ -68,10 +69,7 @@ def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres
             Genre(
                 name=r.genre,
                 hours=round(r.hours, 2),
-                artists=[
-                    Artist(name=name, hours=artists[name].hours, picture=artists[name].picture)
-                    for name in r.artists[:TOP_ARTISTS]
-                ],
+                artists=[cards.artist(Artist, library, name, artists[name].hours) for name in r.artists[:TOP_ARTISTS]],
                 artist_count=len(r.artists),
             )
             for r in rows
@@ -114,7 +112,7 @@ def _variety_years(library: Library) -> list[VarietyYear]:
                 year=r.Index.year,
                 top_ten=round(year.top_ten, 4) if year else None,
                 artists=round(year.artists, 1) if year else None,
-                favourite=Artist(name=r.artist, hours=round(r.hours, 2), picture=library.picture_address(r.artist)),
+                favourite=cards.artist(Artist, library, r.artist, round(r.hours, 2)),
                 share=round(r.share, 4),
             )
         )
@@ -132,16 +130,7 @@ def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSong
         new=None if found.new is None else round(found.new, 4),
         discovered=len(found.songs),
         kept=None if found.kept is None else round(found.kept, 4),
-        songs=[
-            Song(
-                name="Unknown" if pd.isna(r.name) else r.name,
-                artist="Unknown" if pd.isna(r.artist) else r.artist,
-                uri=r.spotify_track_uri,
-                plays=r.plays,
-                cover=library.cover_address(r.spotify_track_uri),
-            )
-            for r in rows
-        ],
+        songs=[cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows],
         parts=library.once("new songs", lambda: _new_parts(library)),
     )
 

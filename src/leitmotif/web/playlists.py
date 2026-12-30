@@ -31,6 +31,7 @@ from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS
 from leitmotif.playlists.writing import PLAYLIST_SCOPE, StoppedPartway, replace_tracks
 from leitmotif.songs import song_titles
+from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
     Check,
@@ -335,14 +336,12 @@ def _build(library: Library, entry: RegisteredPlaylist) -> _Built:
     return _Built(entry, [_song(library, uri) for uri in uris])
 
 
-def _song(library: Library, uri: str, name: str = "Unknown", artist: str = "Unknown") -> Song:
+def _song(library: Library, uri: str, name: Any = cards.UNKNOWN, artist: Any = cards.UNKNOWN) -> Song:
     """The song with this track; `name` and `artist` are for one that isn't in the history."""
     names, plays = library.once("track names and plays", lambda: _names_and_plays(library))
     if uri in names.index:
-        name, artist = str(names.at[uri, TITLE]), str(names.at[uri, ARTIST])
-    return Song(
-        name=name, artist=artist, uri=uri, plays=plays.get(library.song_of(uri), 0), cover=library.cover_address(uri)
-    )
+        name, artist = names.at[uri, TITLE], names.at[uri, ARTIST]
+    return cards.song(Song, library, uri, name, artist, plays.get(library.song_of(uri), 0))
 
 
 def _names_and_plays(library: Library) -> tuple[pd.DataFrame, dict[str, int]]:

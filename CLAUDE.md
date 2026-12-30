@@ -110,6 +110,7 @@ The owner is the main user; friends may later clone it and run it with their own
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
+- `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
 - `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;

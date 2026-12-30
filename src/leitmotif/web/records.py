@@ -5,6 +5,7 @@ from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.periods import DAY
 from leitmotif.records import Record, records
 from leitmotif.sessions import sessions
+from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import RecordCard, Records, Song
 from leitmotif.web.music import songs_page
@@ -53,5 +54,4 @@ def _card(library: Library, record: Record) -> RecordCard:
 
 def _song(library: Library, uri: str) -> Song:
     rows = library.merged[library.merged["spotify_track_uri"] == uri]
-    name, artist = rows[TITLE].iloc[0], rows[ARTIST].iloc[0]
-    return Song(name=str(name), artist=str(artist), uri=uri, plays=len(counted(rows)), cover=library.cover_address(uri))
+    return cards.song(Song, library, uri, rows[TITLE].iloc[0], rows[ARTIST].iloc[0], len(counted(rows)))

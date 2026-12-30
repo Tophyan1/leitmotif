@@ -9,6 +9,7 @@ from leitmotif.discovery import discoveries, song_plays, warmed_up
 from leitmotif.export import counted
 from leitmotif.periods import DAY, Period
 from leitmotif.variety import variety_of
+from leitmotif.web import cards
 from leitmotif.web.habits import skipped_shares
 from leitmotif.web.library import Library
 from leitmotif.web.models import Compare, Figure, FigureUnit, Mover, Movers, Side
@@ -130,8 +131,8 @@ def _movers(
         song = kind == "song"
         return [
             Mover(
-                name=_text(r.name if song else r.Index),
-                artist=_text(r.artist) if song else None,
+                name=cards.text(r.name if song else r.Index),
+                artist=cards.text(r.artist) if song else None,
                 uri=r.Index if song else None,
                 picture=library.cover_address(r.Index) if song else library.picture_address(r.Index),
                 one=round(r.one, 2),
@@ -141,7 +142,3 @@ def _movers(
         ]
 
     return Movers(more=rows(more), less=rows(less))
-
-
-def _text(value: Any) -> str:
-    return "Unknown" if pd.isna(value) else str(value)

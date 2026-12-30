@@ -9,6 +9,7 @@ from leitmotif.eras import Era
 from leitmotif.export import counted
 from leitmotif.overview import overview, top_artists
 from leitmotif.periods import DAY, Calendar, Period
+from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
 from leitmotif.web.periods import period_info
@@ -78,13 +79,7 @@ def defining_songs(library: Library, period: Period) -> list[Song]:
         counts = counted(plays)["spotify_track_uri"].value_counts().to_dict()
         rows: list[Any] = list(ranking.itertuples())
         return [
-            Song(
-                name=r.name,
-                artist=r.artist,
-                uri=r.spotify_track_uri,
-                plays=counts[song],
-                cover=library.cover_address(r.spotify_track_uri),
-            )
+            cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, counts[song])
             for r in rows
             if (song := library.song_of(r.spotify_track_uri)) in counts
         ]

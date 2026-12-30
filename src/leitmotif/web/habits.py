@@ -20,6 +20,7 @@ from leitmotif.patterns import (
 from leitmotif.periods import DAY, Period
 from leitmotif.sessions import session_lengths, sessions
 from leitmotif.skips import early_skips
+from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Habits, Part, Session, Sessions, SessionYear, Trend, YearHours
 from leitmotif.web.music import songs_page
@@ -109,7 +110,7 @@ def _sessions(library: Library, period: Period) -> Sessions:
                 start=f"{r.start:%Y-%m-%d}",
                 minutes=round(r.minutes),
                 plays=r.plays,
-                artist="Unknown" if pd.isna(r.artist) else r.artist,
+                artist=cards.text(r.artist),
                 picture=library.picture_address(r.artist),
             )
             for r in longest
