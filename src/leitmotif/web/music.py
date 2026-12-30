@@ -85,7 +85,7 @@ def song_page(library: Library, text: str, track: str) -> SongPage:
     period = calendar.period(text)
     uri = library.song_of(f"spotify:track:{track}")
     _, row = _row(_table(library, calendar.period("all"), "song"), "spotify_track_uri", uri)
-    plays = library.by_start
+    plays = library.music
     plays = plays[plays["spotify_track_uri"] == uri]
     return SongPage(
         period=period_info(calendar, period),
@@ -118,8 +118,8 @@ def profiles(library: Library, calendar: Calendar) -> dict[Kind, pd.DataFrame]:
     eras = [era for found in calendar.era_sets.values() for era in found]
 
     def calculate() -> dict[Kind, pd.DataFrame]:
-        songs = song_profiles(library.by_start, eras, library.weights, min_plays=1)
-        artists = artist_profiles(library.by_start, eras, library.weights, min_plays=1)
+        songs = song_profiles(library.music, eras, library.weights, min_plays=1)
+        artists = artist_profiles(library.music, eras, library.weights, min_plays=1)
         return {"song": songs.set_index("spotify_track_uri"), "artist": artists.set_index("name")}
 
     return library.once(("profiles", tuple(eras)), calculate)
@@ -130,9 +130,9 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
     table, column = _table(library, everything, kind), "spotify_track_uri" if kind == "song" else "name"
     rank, _ = _row(table, column, item)
     about: Any = profiles(library, calendar)[kind].loc[item]
-    plays = library.by_start
+    plays = library.music
     plays = plays[(plays["spotify_track_uri" if kind == "song" else ARTIST] == item).fillna(False)]
-    heard = counted(plays)["ts"].dt.floor("D")
+    heard = counted(plays)["started"].dt.floor("D")
     first: dt.date = about["first"].date()
     return Profile(
         rank=rank,
@@ -144,9 +144,7 @@ def _profile(library: Library, calendar: Calendar, period: Period, kind: Kind, i
         best_first=f"{about['best_start']:%Y-%m-%d}",
         best_last=f"{about['best_end']:%Y-%m-%d}",
         best_plays=int(heard.between(about["best_start"], about["best_end"]).sum()),
-        months=bars(
-            listening(library.music.loc[plays.index], "MS"), "month", min(first, library.regular), library.last
-        ),
+        months=bars(listening(plays, "MS"), "month", min(first, library.regular), library.last),
         clock=about["plays_by_hour"],
         era_sets=_era_shares(calendar, about["era_shares"]),
         inside=None if period.kind == "all" else _inside(_table(library, period, kind), column, item),
@@ -178,7 +176,7 @@ def _era_shares(calendar: Calendar, shares: list[tuple[str, float]]) -> list[Era
 def _table(library: Library, period: Period, kind: Kind) -> pd.DataFrame:
     if kind == "song":
         return library.songs(period)
-    return library.once(("artist table", period.start, period.end), lambda: artist_table(library.begun(period)))
+    return library.once(("artist table", period.start, period.end), lambda: artist_table(library.plays(period)))
 
 
 def _row(table: pd.DataFrame, column: str, item: str) -> tuple[int, pd.DataFrame]:
@@ -196,13 +194,13 @@ def _times(library: Library, period: Period) -> tuple[Unit, pd.DatetimeIndex]:
 
 def _listed_songs(library: Library, period: Period) -> list[SongRow]:
     rows = _songs(library, _table(library, period, "song"))
-    over_time = plays_over_time(library.begun(period), "spotify_track_uri", _times(library, period)[1])
+    over_time = plays_over_time(library.plays(period), "spotify_track_uri", _times(library, period)[1])
     return [row.model_copy(update={"over_time": over_time.get(row.uri, [])}) for row in rows]
 
 
 def _listed_artists(library: Library, period: Period) -> list[ArtistRow]:
     rows = _artists(library, _table(library, period, "artist"))
-    over_time = plays_over_time(library.begun(period), ARTIST, _times(library, period)[1])
+    over_time = plays_over_time(library.plays(period), ARTIST, _times(library, period)[1])
     return [row.model_copy(update={"over_time": over_time.get(row.name, [])}) for row in rows]
 
 

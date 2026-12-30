@@ -4,7 +4,7 @@ import pytest
 from leitmotif.charts import heatmap, share_lines, stacked_shares
 from leitmotif.export import read_history_files
 from leitmotif.grouping import to_periods
-from leitmotif.localtime import country_zones, local_times, play_starts, zones_used
+from leitmotif.localtime import country_zones, local_times, zones_used
 from leitmotif.patterns import device_shares, plays_by_hour, skip_shares, start_shares
 
 from .conftest import play
@@ -49,7 +49,7 @@ def test_zones_used_marks_countries_with_several_zones(load):
     assert country_zones()["DE"] == ("Europe/Berlin", False)  # two zones, same clocks
 
 
-def test_play_starts_uses_the_offline_timestamp_when_plausible(load):
+def test_the_start_of_a_play_uses_the_offline_timestamp_when_plausible(load):
     start = int(pd.Timestamp("2024-01-01T08:00:00Z").timestamp())
     history = load(
         at("2024-01-10T10:00:00Z", offline_timestamp=start),  # synced nine days later
@@ -57,7 +57,7 @@ def test_play_starts_uses_the_offline_timestamp_when_plausible(load):
         at("2024-01-10T10:00:02Z", offline_timestamp=0, ms_played=2_000),
         at("2024-01-10T10:00:10Z", ms_played=10_000),
     )
-    starts = play_starts(history).dt.strftime("%m-%d %H:%M:%S").tolist()
+    starts = history["started"].dt.strftime("%m-%d %H:%M:%S").tolist()
     assert starts == ["01-01 08:00:00"] * 2 + ["01-10 10:00:00"] * 2
 
 

@@ -30,10 +30,13 @@ The owner is the main user; friends may later clone it and run it with their own
 ## Architecture (`src/leitmotif/`)
 
 - `paths.py`: `REPO_ROOT`, `DATA_DIR`, `HISTORY_DIR`, `CACHE_DIR`; absolute, so code works from any cwd.
-- `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC, when the play ended), with a `content_type`
+- `export.py`: `load_history()` → typed DataFrame sorted by `ts` (UTC, when the play ended), with `started` (by the device's
+  clock if known) and a `content_type`
   column (track / episode / audiobook / unknown); offline plays logged when the phone came back online get their real
   end, the export's own time stays in `logged_at` (ADR 0007); `history_files()`, `tracks_only()`, `filter_by_date()` (start included,
   end excluded).
+- `ts` or `started`: eras and playlists go by the end of a play (moving it would change results chosen by comparison), the
+  website by the start. Functions that both use take `by="ended"` (default) or `"started"`; pass it on, and never replace `ts`.
 - `export.py` also has the names shared by every module: `TITLE`, `ARTIST` (columns) and `MS_PER_HOUR`, and
   `counted(plays)`: the plays of ≥ 30 s (ADR 0012); use it wherever only plays that count matter.
 - `songs.py`: which tracks are the same song, for every feature (ADR 0008): `same_songs(tracks)` by title and artist
@@ -84,8 +87,7 @@ The owner is the main user; friends may later clone it and run it with their own
   once, None if that fails; `picture_address` picks one of Spotify's sizes; `artist_uris(history)`: artist name → URI.
 - `timeline.py`: `obsession_timeline(found, eras)`: SVG string, dots over era bands, hover via `<title>`; no plotting
   dependency.
-- `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
-  known (or the column `begun`, which `web`'s `by_start` has, as its `ts` is the start already). `local_times` adds country, zone and local wall time (from
+- `localtime.py`: `local_times` adds country, zone and local wall time (from
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
 - `grouping.py`: `period_starts`, `to_periods` (the month, quarter or year of each play), `every_period` (fills the gaps between) and `By` (streams or time).
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
@@ -132,7 +134,7 @@ The owner is the main user; friends may later clone it and run it with their own
   `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
   `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
   `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
-  `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
+  `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,

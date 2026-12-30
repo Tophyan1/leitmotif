@@ -4,12 +4,14 @@ import datetime as dt
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 
 from leitmotif.paths import HISTORY_DIR
 
 Date = str | dt.date  # a string can also have a time
+Moment = Literal["ended", "started"]  # which time of a play a statistic goes by, see `moments`
 
 # The export's columns that say what was played, besides `spotify_track_uri`
 TITLE = "master_metadata_track_name"
@@ -60,8 +62,9 @@ def history_files(history_dir: Path = HISTORY_DIR, include_video: bool = False) 
 def read_history_files(files: Sequence[str | Path]) -> pd.DataFrame:
     """Read history files into one typed DataFrame, with a `content_type` column.
 
-    `ts` is when each play ended. The export's own time is kept as `logged_at`: it is the same, except for offline
-    plays that were logged when the device came back online, up to weeks later (see `_play_ends`).
+    `ts` is when each play ended and `started` when it started (see `_play_starts`), both in UTC. The export's own time
+    is kept as `logged_at`: it is the same as `ts`, except for offline plays that were logged when the device came back
+    online, up to weeks later (see `_play_ends`).
     Columns missing from older exports (e.g. audiobooks) are added as empty; unknown new columns are kept.
     Raises `ValueError` if a play has no readable time or time played, saying where.
     """
@@ -82,6 +85,7 @@ def read_history_files(files: Sequence[str | Path]) -> pd.DataFrame:
     df = df.astype(COLUMN_TYPES)
     df["logged_at"] = pd.to_datetime(df["ts"], utc=True)
     df["ts"] = _play_ends(df)
+    df["started"] = _play_starts(df)
     df["content_type"] = _content_type(df)
     return df.sort_values("ts", ignore_index=True)
 
@@ -110,9 +114,19 @@ def counted(plays: pd.DataFrame) -> pd.DataFrame:
     return plays[plays["ms_played"] >= FULL_LISTEN_MS]
 
 
-def filter_by_date(history: pd.DataFrame, start: Date | None, end: Date | None, tz: str = "UTC") -> pd.DataFrame:
-    """Rows with `start <= ts < end`, dates read in time zone `tz`. A missing bound means unbounded."""
-    ts = history["ts"].dt.tz_convert(tz)
+def moments(plays: pd.DataFrame, by: Moment) -> pd.Series:
+    """When each play ended or started (UTC). Eras and playlists go by the end; the website goes by the start."""
+    if by not in ("ended", "started"):
+        raise ValueError(f"by must be 'ended' or 'started', not {by!r}")
+    return plays["ts" if by == "ended" else "started"]
+
+
+def filter_by_date(
+    history: pd.DataFrame, start: Date | None, end: Date | None, tz: str = "UTC", by: Moment = "ended"
+) -> pd.DataFrame:
+    """Plays that `by` (ended or started) from `start` on and before `end`, dates read in time zone `tz`. A missing
+    bound means unbounded."""
+    ts = moments(history, by).dt.tz_convert(tz)
     mask = pd.Series(True, index=history.index)
     if start is not None:
         mask &= ts >= pd.Timestamp(start, tz=tz)
@@ -157,6 +171,12 @@ def _play_ends(df: pd.DataFrame) -> pd.Series:
     ended = offline_starts(df, df["logged_at"]) + pd.to_timedelta(df["ms_played"], unit="ms")
     late = df["offline"].fillna(False).astype(bool) & (df["logged_at"] - ended > LATE)
     return df["logged_at"].mask(late, ended)
+
+
+def _play_starts(df: pd.DataFrame) -> pd.Series:
+    """By the device's clock if known, otherwise the end minus the time played."""
+    estimate = df["ts"] - pd.to_timedelta(df["ms_played"], unit="ms")
+    return offline_starts(df, df["logged_at"]).fillna(estimate)
 
 
 def _content_type(df: pd.DataFrame) -> pd.Series:

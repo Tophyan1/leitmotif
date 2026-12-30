@@ -12,7 +12,6 @@ import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, played_uris
 from leitmotif.grouping import every_period, period_starts, to_periods
-from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
 from leitmotif.songs import merge_releases
 
@@ -179,13 +178,14 @@ def decades(plays: pd.DataFrame) -> pd.DataFrame:
 
 
 def song_plays(history: pd.DataFrame) -> pd.DataFrame:
-    """Plays of at least 30 seconds, one URI per song, with `started`, and the song's `discovered` and `released`."""
+    """Plays of at least 30 seconds, one URI per song, with `started` (UTC, without a time zone here), and the song's
+    `discovered` and `released`."""
     merged = merge_releases(history)
     song = merged["spotify_track_uri"]
     played = played_uris(merged)
     released = cached_recordings()["release_date"].reindex(played).set_axis(merged.index)
     merged = merged.assign(
-        started=play_starts(merged).dt.tz_localize(None), released=released.groupby(song).transform("min")
+        started=merged["started"].dt.tz_localize(None), released=released.groupby(song).transform("min")
     )
     plays = counted(merged)
     return plays.assign(discovered=plays.groupby("spotify_track_uri")["started"].transform("min"))

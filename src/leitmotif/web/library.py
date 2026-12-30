@@ -13,7 +13,7 @@ from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, TITLE
 from leitmotif.genres import artist_genres
-from leitmotif.localtime import country_zones, local_times, play_starts
+from leitmotif.localtime import country_zones, local_times
 from leitmotif.lookup import song_table
 from leitmotif.metadata import artist_uris as credited_artists
 from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
@@ -40,7 +40,7 @@ class Library:
     """Raises `ValueError` if the history has no music.
 
     `music` has the plays with songs merged over the whole history (`songs.merge_releases`), so that a song is the same
-    one in every period. `by_start` is the same with `ts` as the start of each play. Nothing is fetched from
+    one in every period. On every page a play belongs to when it `started`. Nothing is fetched from
     Spotify's API; covers and pictures are downloaded when first shown, from the addresses in the metadata cache.
     """
 
@@ -50,16 +50,12 @@ class Library:
         self.music = merge_releases(history)
         if self.music.empty:
             raise ValueError("There is no music in this export")
-        self.started = play_starts(self.music).dt.tz_localize(None)
+        self.started = self.music["started"].dt.tz_localize(None)
         self.first: dt.date = self.started.min().date()
         self.last: dt.date = self.started.max().date()
         regular = regular_since(self.music)
         self.regular: dt.date = self.first.replace(day=1) if regular is None else regular.date()
         self.months = listening(self.music, "MS")
-        # For statistics that go by `ts`, when a play ended: here a play belongs to when it started, on every page
-        order = self.started.sort_values(kind="stable").index
-        begun = self.started.dt.tz_localize("UTC")
-        self.by_start = self.music.assign(ts=begun, begun=begun).loc[order]
         self.weights = play_weights(self.music, cached_recordings()["duration_ms"])
         merged_artists = dict(zip(self.music["played_artist"], self.music[ARTIST], strict=True))
         kept = set(self.music[ARTIST].dropna())
@@ -117,11 +113,6 @@ class Library:
     def plays(self, period: Period) -> pd.DataFrame:
         """The music plays that started in `period`, with one URI, title and artist per song."""
         return self.music[period.contains(self.started)]
-
-    def begun(self, period: Period) -> pd.DataFrame:
-        """`plays`, with `ts` as the start of each play."""
-        plays: pd.DataFrame = self.by_start.loc[self.plays(period).index]
-        return plays
 
     def artist_of(self, name: str) -> str:
         """The artist whose songs these are now, for one whose releases were all merged with somebody else's."""
@@ -192,7 +183,7 @@ class Library:
 
     def songs(self, period: Period) -> pd.DataFrame:
         """Every song played in `period` (`lookup.song_table`), most played first."""
-        return self.once(("song table", period.start, period.end), lambda: song_table(self.begun(period)))
+        return self.once(("song table", period.start, period.end), lambda: song_table(self.plays(period)))
 
     def top_cover(self, period: Period) -> str | None:
         """Where the site has the cover of the song played most in `period`, which colours the page."""
