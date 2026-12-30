@@ -1,27 +1,40 @@
-"""The playlists this project made: what each is built from, the songs it should have now, and how that differs from
-Spotify. Only `check_of` asks Spotify."""
+"""The playlists this project made or could make: what each is built from, the songs it should have now, and how that
+differs from Spotify. Only `check_of`, `update` and `make` ask Spotify, and only the last two change something there."""
 
 import datetime as dt
+import hashlib
 import time
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from threading import Lock
 from typing import Any
 
 import pandas as pd
 import spotipy
 
-from leitmotif.client import spotify_client
+from leitmotif.client import PROBLEMS, explain, spotify_client
+from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.periods import DAY, Period
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
-from leitmotif.playlists.reading import own_playlists
-from leitmotif.playlists.refresh import playlist_tracks_for
-from leitmotif.playlists.registry import RegisteredPlaylist, current_entry, load_registry
-from leitmotif.playlists.writing import PLAYLIST_SCOPE
+from leitmotif.playlists.reading import own_playlists, playlist_items
+from leitmotif.playlists.refresh import create_registered_playlist, playlist_tracks_for
+from leitmotif.playlists.registry import (
+    RegisteredPlaylist,
+    current_entry,
+    era_source,
+    find_registered,
+    load_registry,
+    save_registry,
+)
+from leitmotif.playlists.releases import playable_releases
+from leitmotif.playlists.seasonal import SEASONS
+from leitmotif.playlists.writing import PLAYLIST_SCOPE, StoppedPartway, replace_tracks
 from leitmotif.songs import song_titles
 from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
     Check,
+    Made,
     PlaylistCard,
     PlaylistCards,
     PlaylistLink,
@@ -37,10 +50,12 @@ ABOUT = {
     "evergreens": "Songs that keep coming back, era after era.",
     "obsessions": "Songs you kept playing for months, in time order.",
 }
+ABOUT_ERA = "Songs that define this era, and the ones you played most in it."
 CARD_COVERS = 4
 MOSAIC = 9
 OWN_KEPT_S = 60  # checking all playlists doesn't ask for the list of your playlists each time
-_checking = Lock()  # one check at a time
+NEW = "new:"  # starts the ID of a playlist that isn't made yet
+_asking = Lock()  # one check or change at a time, so pressing twice can't make two playlists
 
 
 @dataclass(frozen=True)
@@ -51,19 +66,36 @@ class _Built:
     songs: list[Song]
     problem: str | None = None
 
+    @property
+    def uris(self) -> list[str]:
+        return [song.uri for song in self.songs]
+
+
+@dataclass(frozen=True)
+class _Possible:
+    """A playlist this project can make: its `entry` with a made-up ID, the text it gets on Spotify, and the entry of
+    the one that was made, if any."""
+
+    entry: RegisteredPlaylist
+    description: str
+    made: RegisteredPlaylist | None
+
 
 def playlists_page(library: Library, text: str) -> Playlists:
     """All playlists, and the period with this ID, which stays chosen."""
     calendar = library.calendar()
     checks = load_checks(library.checks_file)
     sets: dict[str, list[_Built]] = {"Across all eras": [], **{label: [] for label in ERA_LABELS.values()}, "Other": []}
-    for entry in load_registry(library.playlists_file):
+    entries = load_registry(library.playlists_file)
+    for entry in entries:
         built = _built(library, entry)
         era_set = library.era_set(entry.eras_file) if entry.kind == "era" else None
         sets["Across all eras" if entry.kind != "era" else ERA_LABELS[era_set] if era_set else "Other"].append(built)
     for label, found in sets.items():
         if label != "Across all eras":
             found.sort(key=lambda built: built.entry.start or dt.date.max)
+    possible = [_built(library, one.entry) for one in _possible(library, entries) if not one.made]
+    sets["Not made yet"] = [built for built in possible if built.songs]
     return Playlists(
         period=period_info(calendar, calendar.period(text)),
         sets=[
@@ -77,14 +109,29 @@ def playlists_page(library: Library, text: str) -> Playlists:
 def playlist_page(library: Library, text: str, playlist: str) -> PlaylistPage:
     """The playlist with this Spotify ID."""
     calendar = library.calendar()
-    built = _registered(library, playlist)
+    entries = load_registry(library.playlists_file)
+    description = None
+    if playlist.startswith(NEW):
+        one = _possible_one(library, entries, playlist)
+        built = _built(library, one.made or one.entry)
+        description = None if one.made else one.description
+    else:
+        built = _registered(library, playlist)
     checks = load_checks(library.checks_file)
     card = _card(library, built, MOSAIC, checks)
     songs = built.songs
     if card.check and not card.check.outdated and not card.check.gone:
-        songs = [_song(library, uri) for uri in checks[playlist].wanted]  # with releases that can be played
+        songs = [_song(library, uri) for uri in checks[card.id].wanted]  # with releases that can be played
         card.song_count = len(songs)
-    return PlaylistPage(period=period_info(calendar, calendar.period(text)), playlist=card, songs=songs)
+    if description:
+        card.about = description
+    return PlaylistPage(
+        period=period_info(calendar, calendar.period(text)), playlist=card, songs=songs, version=_version(built)
+    )
+
+
+def _version(built: _Built) -> str:
+    return hashlib.sha256("\n".join(built.uris).encode()).hexdigest()[:16]
 
 
 def check_of(library: Library, playlist: str) -> Check:
@@ -95,15 +142,139 @@ def check_of(library: Library, playlist: str) -> Check:
     built = _registered(library, playlist)
     if not built.songs:
         raise ValueError(built.problem or "There are no songs for this playlist")
-    expected = [song.uri for song in built.songs]
-    with _checking:
+    with _asking:
+        last = load_checks(library.checks_file).get(playlist)
         sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
         if _is_own(library, sp, playlist):
-            check = check_playlist(sp, playlist, expected, library.history, library.song_of)
+            check = check_playlist(sp, playlist, built.uris, library.history, library.song_of)
+            if last and last.public:
+                check = replace(check, public=_is_public(sp, playlist))
         else:
-            check = PlaylistCheck(checked=now(), expected=expected, gone=True)
+            check = PlaylistCheck(checked=now(), expected=built.uris, gone=True)
         save_check(playlist, check, library.checks_file)
-    return _check(library, check, expected)
+    return _check(library, check, built.uris)
+
+
+def update(library: Library, playlist: str, checked: str) -> Check:
+    """Change the playlist on Spotify into what the check at `checked` showed, and return its new state.
+
+    Raises `ValueError` and changes nothing if that isn't the last check, or if the playlist or its songs changed since;
+    `StoppedPartway` if Spotify stops answering halfway; and one of `client.PROBLEMS` if it can't be asked at all.
+    """
+    built = _registered(library, playlist)
+    with _asking:
+        last = load_checks(library.checks_file).get(playlist)
+        if not last or last.checked != checked or last.gone or last.expected != built.uris:
+            raise ValueError("This isn't the last check any more. Check again to see what would change now")
+        if last.found == last.wanted:
+            raise ValueError("The playlist is up to date already")
+        sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
+        library.own_playlists = (0.0, set())  # ask again: it may just have been deleted
+        there = playlist_items(sp, playlist, only_tracks=False) if _is_own(library, sp, playlist) else None
+        if there is None or there["spotify_track_uri"].tolist() != last.found:
+            _forget(library, playlist, last)
+            raise ValueError("The playlist on Spotify changed since the check, so nothing was updated. Check again")
+        # An era can have been renamed since; the registry follows, as with `refresh_playlists`
+        entries = load_registry(library.playlists_file)
+        current = [built.entry if entry.id == playlist else entry for entry in entries]
+        if current != entries:
+            save_registry(current, library.playlists_file)
+        try:
+            replace_tracks(sp, playlist, last.wanted, built.entry.name)
+        except StoppedPartway as problem:
+            _forget(library, playlist, last)
+            raise StoppedPartway(
+                f"Songs may be missing from the playlist now. Check it again and then update it. {_reason(problem)}"
+            ) from problem
+        done = PlaylistCheck(now(), last.expected, last.wanted, found=last.wanted, public=last.public)
+        save_check(playlist, done, library.checks_file)
+    return _check(library, done, built.uris)
+
+
+def make(library: Library, playlist: str, version: str) -> Made:
+    """Make a playlist that isn't there yet (an ID from the "Not made yet" ones) and register it. It is public, as
+    Spotify makes no others.
+
+    Raises like `update`; `version` is what the page showed, see `PlaylistPage`.
+    """
+    with _asking:
+        one = _possible_one(library, load_registry(library.playlists_file), playlist)
+        if one.made:
+            raise ValueError("This playlist was made already")
+        built = _built(library, one.entry)
+        if not built.songs or _version(built) != version:
+            raise ValueError("It would have other songs by now. Reload the page to see them")
+        sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
+        wanted = playable_releases(sp, built.uris, library.history)
+        entry = one.entry
+        try:
+            url = create_registered_playlist(
+                sp,
+                library.history,
+                entry.name,
+                entry.kind,
+                entry.source,
+                one.description,
+                path=library.playlists_file,
+                dry_run=False,
+                require_private=False,
+                tracks=wanted,
+            )
+        except StoppedPartway as problem:
+            # Its message says whether there is something to delete; the reason is at its end
+            raise StoppedPartway(
+                f"{str(problem).removesuffix(f': {problem.__cause__}')}. {_reason(problem)}"
+            ) from problem
+        made = str(url).rsplit("/", 1)[-1].partition("?")[0]
+        done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made))
+        save_check(made, done, library.checks_file)
+    return Made(id=made)
+
+
+def _reason(problem: StoppedPartway) -> str:
+    return explain(problem.__cause__) if isinstance(problem.__cause__, PROBLEMS) else ""
+
+
+def _forget(library: Library, playlist: str, check: PlaylistCheck) -> None:
+    """The check doesn't hold any more; it is only kept to say when it was."""
+    save_check(playlist, replace(check, expected=[]), library.checks_file)
+
+
+def _is_public(sp: spotipy.Spotify, playlist: str) -> bool:
+    """Whether everybody can see the playlist; also if that can't be found out, as new ones are public."""
+    try:
+        return bool(sp.playlist(playlist, fields="public")["public"])
+    except PROBLEMS:
+        return True
+
+
+def _possible(library: Library, entries: list[RegisteredPlaylist]) -> Iterator[_Possible]:
+    """Every playlist the history and the eras allow, in the order the page shows them."""
+    kinds = {entry.kind: entry for entry in reversed(entries)}
+    eras = {name: file for name, file in library.era_files.items() if file.exists()}
+    across = {"rediscover": "Rediscover", "evergreens": "Evergreens", "obsessions": "Obsessions"}
+    for kind, name in across.items():
+        source = ""
+        if kind != "obsessions":
+            if not eras:
+                continue
+            source = era_source(next(iter(eras.values())), "").removesuffix("#")
+        yield _Possible(RegisteredPlaylist(name, f"{NEW}{kind}", kind, source), ABOUT[kind], kinds.get(kind))
+    for era_set, file in eras.items():
+        for era in music_eras_only(load_eras(file)):
+            source = era_source(file, era.name)
+            entry = RegisteredPlaylist(era.name, f"{NEW}era:{era_set}:{era.start}", "era", source, era.start, era.end)
+            yield _Possible(entry, era.description or ABOUT_ERA, find_registered(entries, "era", source))
+    for season in SEASONS:
+        entry = RegisteredPlaylist(season, f"{NEW}seasonal:{season}", "seasonal", season)
+        yield _Possible(entry, _about(entry), find_registered(entries, "seasonal", season))
+
+
+def _possible_one(library: Library, entries: list[RegisteredPlaylist], playlist: str) -> _Possible:
+    for one in _possible(library, entries):
+        if one.entry.id == playlist:
+            return one
+    raise NotFound("There is no such playlist to make")
 
 
 def _is_own(library: Library, sp: spotipy.Spotify, playlist: str) -> bool:
@@ -133,6 +304,7 @@ def _check(library: Library, check: PlaylistCheck, expected: list[str]) -> Check
             for old, new in check.replaced
         ],
         reordered=check.reordered,
+        public=check.public,
     )
 
 
@@ -181,6 +353,12 @@ def _names_and_plays(library: Library) -> tuple[pd.DataFrame, dict[str, int]]:
     return names, {str(uri): int(plays) for uri, plays in counts.items()}
 
 
+def _about(entry: RegisteredPlaylist) -> str:
+    if entry.kind == "seasonal":
+        return f"Songs that come back every {entry.source}."
+    return ABOUT_ERA if entry.kind == "era" else ABOUT.get(entry.kind, "")
+
+
 def _card(library: Library, built: _Built, covers: int, checks: dict[str, PlaylistCheck]) -> PlaylistCard:
     entry = built.entry
     check = checks.get(entry.id) if built.songs else None
@@ -192,17 +370,15 @@ def _card(library: Library, built: _Built, covers: int, checks: dict[str, Playli
         }
         if (era_set := library.era_set(entry.eras_file)) and not built.problem:
             dates["era"] = f"era:{era_set}:{entry.start}"
-    about = f"Songs that come back every {entry.source}." if entry.kind == "seasonal" else ABOUT.get(entry.kind, "")
-    if entry.kind == "era":
-        about = "Songs that define this era, and the ones you played most in it."
     return PlaylistCard(
         id=entry.id,
         name=entry.name,
-        about=about,
+        about=_about(entry),
+        made=not entry.id.startswith(NEW),
         song_count=len(built.songs),
         covers=different_covers(built.songs, covers),
         problem=built.problem,
-        check=_check(library, check, [song.uri for song in built.songs]) if check else None,
+        check=_check(library, check, built.uris) if check else None,
         **dates,
     )
 

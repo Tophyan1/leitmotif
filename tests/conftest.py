@@ -1,8 +1,11 @@
 import datetime as dt
 import json
+from urllib.parse import urlsplit
 
 import pandas as pd
 import pytest
+import requests
+from requests.adapters import HTTPAdapter
 
 from leitmotif.detection.runs import DetectionParams
 from leitmotif.eras import Era
@@ -90,6 +93,22 @@ def taste_history(tmp_path, silent_weeks=6):
         for _ in range(3)
     ]
     return load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
+
+
+@pytest.fixture(autouse=True, scope="session")
+def no_real_spotify():
+    """No test reaches Spotify, where the saved login could change real playlists: not even a server that still
+    runs after its test, and with it that test's stand-in, has ended."""
+    send = HTTPAdapter.send
+
+    def refuse(self, request, *args, **kwargs):
+        if (urlsplit(request.url).hostname or "").endswith("spotify.com"):
+            raise requests.ConnectionError(f"A test asked the real Spotify: {request.url}")
+        return send(self, request, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(HTTPAdapter, "send", refuse)
+        yield
 
 
 @pytest.fixture(autouse=True)

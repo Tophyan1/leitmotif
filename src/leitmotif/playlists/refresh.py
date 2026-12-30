@@ -67,22 +67,24 @@ def create_registered_playlist(
     path: Path = REGISTRY_FILE,
     dry_run: bool = True,
     require_private: bool = True,
+    tracks: list[str] | None = None,
 ) -> str | None:
     """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
 
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
-    Returns the playlist URL.
+    `tracks` are its tracks if you have them already, from `playlist_tracks_for` and `playable_releases`; without them
+    they are worked out. Returns the playlist URL.
     """
     entries = load_registry(path)
     if registered := find_registered(entries, kind, source):
         raise ValueError(f"Already registered as {registered.name!r} ({registered.id}); use refresh_playlists")
-    if weights is None:
-        weights = listening_weights(sp, history)
     entry = current_entry(RegisteredPlaylist(name, "", kind, source))
-    uris = playlist_tracks_for(entry, history, weights)
-    uris = playable_releases(sp, uris, history)
-    url = create_playlist(sp, uris, name, description, dry_run=dry_run, require_private=require_private)
+    if tracks is None:
+        if weights is None:
+            weights = listening_weights(sp, history)
+        tracks = playable_releases(sp, playlist_tracks_for(entry, history, weights), history)
+    url = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
     if url is not None:
         playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
         save_registry(register(entries, replace(entry, id=playlist_id)), path)

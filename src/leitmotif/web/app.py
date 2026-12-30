@@ -1,8 +1,9 @@
-"""The web server: the pages, and the data they ask for. It only answers this computer, and changes nothing on
-Spotify."""
+"""The web server: the pages, and the data they ask for. It only answers this computer, and changes
+playlists on Spotify only when you press a button for it."""
 
 import mimetypes
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -12,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from leitmotif.client import PROBLEMS, explain
 from leitmotif.periods import PeriodError
+from leitmotif.playlists.writing import StoppedPartway
 from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
 from leitmotif.web.habits import habits_of
@@ -25,6 +27,7 @@ from leitmotif.web.models import (
     Found,
     Habits,
     History,
+    Made,
     Overview,
     PlaylistPage,
     Playlists,
@@ -36,7 +39,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
-from leitmotif.web.playlists import check_of, playlist_page, playlists_page
+from leitmotif.web.playlists import check_of, make, playlist_page, playlists_page, update
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -153,12 +156,18 @@ def create_app(library: Library) -> FastAPI:
 
     @app.post("/api/check")
     def check(id: str) -> Check:
-        try:
+        with _in_words():
             return check_of(library, id)
-        except PROBLEMS as problem:
-            raise HTTPException(503, explain(problem)) from problem
-        except ValueError as problem:
-            raise HTTPException(409, str(problem)) from problem
+
+    @app.post("/api/update")
+    def update_playlist(id: str, checked: str) -> Check:
+        with _in_words():
+            return update(library, id, checked)
+
+    @app.post("/api/make")
+    def make_playlist(id: str, version: str) -> Made:
+        with _in_words():
+            return make(library, id, version)
 
     @app.get("/api/search")
     def find(text: str) -> Found:
@@ -176,6 +185,20 @@ def create_app(library: Library) -> FastAPI:
         app.add_api_route(page, _index, methods=["GET"], include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC))
     return app
+
+
+@contextmanager
+def _in_words() -> Iterator[None]:
+    """What went wrong with Spotify, as an answer: 503 if nothing changed there, 409 if what the page showed isn't true
+    any more, 502 if a change stopped partway."""
+    try:
+        yield
+    except PROBLEMS as problem:
+        raise HTTPException(503, explain(problem)) from problem
+    except ValueError as problem:
+        raise HTTPException(409, str(problem)) from problem
+    except StoppedPartway as problem:
+        raise HTTPException(502, str(problem)) from problem
 
 
 def _index() -> FileResponse:

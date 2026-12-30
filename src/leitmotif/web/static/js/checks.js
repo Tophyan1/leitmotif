@@ -1,38 +1,59 @@
-// Comparing playlists with Spotify. This goes on, and is remembered, while you look at other pages.
+// Comparing playlists with Spotify, and changing them there. This goes on, and is remembered, while you look at other pages.
 import { ask, useEffect, useState } from "./lib.js";
 
-let state = { running: null, results: {}, problem: null }; // running: { ids, done }
+let state = { doing: null, results: {}, problem: null }; // doing: what the buttons say meanwhile
 const watching = new Set();
 const change = (more) => { state = { ...state, ...more }; watching.forEach((show) => show(state)); };
+const post = (what, query) => ask(`/api/${what}?${new URLSearchParams(query)}`, { method: "POST" });
+const keepResult = (id, result) => change({ results: { ...state.results, [id]: result } });
 
-/** Checks these playlists one after the other. A problem stops it, as the next one would have the same. */
-async function start(ids) {
-  if (state.running || !ids.length) return;
-  change({ running: { ids, done: 0 }, problem: null });
+/** One thing at a time: does nothing while something else is going on. `title` heads the message if it fails. */
+async function run(doing, title, work) {
+  if (state.doing) return;
+  change({ doing, problem: null });
   let problem = null;
-  for (const [done, id] of ids.entries()) {
-    change({ running: { ids, done } });
-    try {
-      const result = await ask(`/api/check?id=${encodeURIComponent(id)}`, { method: "POST" });
-      change({ results: { ...state.results, [id]: result } });
-    } catch (error) {
-      problem = error.message;
-      break;
-    }
+  try {
+    await work();
+  } catch (error) {
+    problem = { title, text: error.message };
   }
-  change({ running: null, problem });
+  change({ doing: null, problem });
 }
 
-/** `of(playlist)`: its last check, `start(ids)`, `problem`: why the last run stopped, and `progress` during one. */
+/** Checks these playlists one after the other. A problem stops it, as the next one would have the same. */
+const start = (ids) => run("Checking …", "The check stopped.", async () => {
+  for (const [done, id] of ids.entries()) {
+    if (ids.length > 1) change({ doing: `Checking ${done + 1} of ${ids.length}` });
+    keepResult(id, await post("check", { id }));
+  }
+});
+
+/** Makes the playlist on Spotify what this check showed. */
+const update = (id, check) => run("Updating …", "The update didn't work.", async () => {
+  try {
+    keepResult(id, { ...(await post("update", { id, checked: check.checked })), updated: true });
+  } catch (error) {
+    if (error.status === 409 || error.status === 502) keepResult(id, { ...check, outdated: true }); // 503: nothing changed
+    throw error;
+  }
+});
+
+/** Makes a new playlist on Spotify, and gives its ID to `then`. */
+const make = (id, version, then) => run("Making …", "The playlist wasn't made.", async () => then((await post("make", { id, version })).id));
+
+/** `of(playlist)`: its last check; `problem`: why the last work stopped; `doing`: what is going on. */
 export function useChecks() {
-  const [{ running, results, problem }, show] = useState(state);
+  const [{ doing, results, problem }, show] = useState(state);
   useEffect(() => {
     watching.add(show);
     show(state);
     return () => watching.delete(show);
   }, []);
-  // The page can be newer than the result here, and know that it is outdated
-  const of = ({ id, check }) => (results[id] && (!check || results[id].checked > check.checked) ? results[id] : check);
-  const progress = running && (running.ids.length > 1 ? `Checking ${running.done + 1} of ${running.ids.length}` : "Checking …");
-  return { of, start, problem, progress };
+  // The page can be newer than the result here, and either can know that the check is outdated
+  const of = ({ id, check }) => {
+    const result = results[id];
+    if (!result || (check && result.checked < check.checked)) return check;
+    return check?.checked === result.checked ? { ...result, outdated: result.outdated || check.outdated } : result;
+  };
+  return { of, start, update, make, problem, doing };
 }

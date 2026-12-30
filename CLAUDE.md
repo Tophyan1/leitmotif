@@ -22,6 +22,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
   `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error.
+  No test can reach spotify.com (`no_real_spotify` in `conftest.py`); use the stand-ins in `tests/fakes.py`.
   `-m "not slow"` skips the notebook runs and the browser.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
@@ -105,7 +106,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
-`web/` (ADR 0011): `uv run python -m leitmotif.web`, on 127.0.0.1:8750, read-only.
+`web/` (ADR 0011): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
@@ -113,12 +114,13 @@ The owner is the main user; friends may later clone it and run it with their own
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
   `trends.py` has the shares per quarter that the last two use.
-  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; only `check_of` asks Spotify).
+  `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
+  `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `checks.js` (playlist checks, which go on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

@@ -30,18 +30,21 @@ class PlaylistCheck:
     """What updating a playlist would have changed when it was `checked` (UTC, ISO format).
 
     `expected` are the tracks it should have by the history, `wanted` the same with releases that can be played in your
-    country: what an update would write. `replaced` has the tracks (old, new) that change to another release of the same
-    song; they aren't in `added` and `removed`. `gone` means the playlist isn't in the account any more.
+    country: what an update would write. `found` is what was in the playlist. `replaced` has the tracks (old, new) that
+    change to another release of the same song; they aren't in `added` and `removed`. `gone` means the playlist isn't in
+    the account any more, and `public` that Spotify made it public when the website made it, and it still was.
     """
 
     checked: str
     expected: list[str]
     wanted: list[str] = field(default_factory=list)
+    found: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
     removed: list[OnSpotify] = field(default_factory=list)
     replaced: list[tuple[OnSpotify, str]] = field(default_factory=list)
     reordered: bool = False
     gone: bool = False
+    public: bool = False
 
 
 def check_playlist(
@@ -66,6 +69,7 @@ def check_playlist(
         checked=now(),
         expected=expected,
         wanted=wanted,
+        found=items["spotify_track_uri"].tolist(),
         added=diff.added,
         removed=[there[uri] for uri in dict.fromkeys(diff.removed)],
         replaced=[(there[old], uri) for old, uri in swaps.items()],

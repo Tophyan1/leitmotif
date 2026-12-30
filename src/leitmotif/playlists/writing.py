@@ -7,7 +7,7 @@ import requests
 import spotipy
 from spotipy.oauth2 import SpotifyOauthError
 
-from leitmotif.client import RateLimited
+from leitmotif.client import NoLogin, RateLimited
 from leitmotif.era_ranking import Ranking, era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import filter_by_date, tracks_only
@@ -19,7 +19,11 @@ from leitmotif.songs import merge_releases
 ADD_BATCH_SIZE = 100  # API maximum for adding items to a playlist
 # Modify to create and update playlists; read-private to find your own private playlists by name.
 PLAYLIST_SCOPE = "playlist-modify-public playlist-modify-private playlist-read-private"
-SPOTIFY_ERRORS = (spotipy.SpotifyException, SpotifyOauthError, requests.RequestException, RateLimited)
+SPOTIFY_ERRORS = (spotipy.SpotifyException, SpotifyOauthError, requests.RequestException, NoLogin, RateLimited)
+
+
+class StoppedPartway(RuntimeError):
+    """Spotify couldn't be reached halfway through a change; the message says what to do."""
 
 
 def create_playlist(
@@ -37,14 +41,22 @@ def create_playlist(
     playlist public even when asked for a private one, so a private playlist is set private again after creation;
     if it still isn't, the empty playlist is deleted again and an error is raised, or with `require_private=False` a
     warning is printed and the playlist is filled anyway (make it private in the Spotify app). If Spotify can't be
-    reached partway, the playlist is deleted again too, so trying again doesn't leave two.
+    reached partway, the playlist is deleted again too, so trying again doesn't leave two; `StoppedPartway` says so.
     """
     if not track_uris:
         raise ValueError(f"No tracks for playlist {name!r}")
     if dry_run:
         print(f"[dry run] would create {name!r} with {len(track_uris)} tracks")
         return None
-    playlist = sp.current_user_playlist_create(name, public=public, description=description)
+    try:
+        playlist = sp.current_user_playlist_create(name, public=public, description=description)
+    except (requests.RequestException, spotipy.SpotifyException) as error:
+        if isinstance(error, spotipy.SpotifyException) and error.http_status < 500:
+            raise  # refused, so there is no playlist
+        raise StoppedPartway(
+            f"Spotify didn't confirm that it made {name!r}; if there is an empty playlist with that name in the "
+            f"Spotify app, delete it before you try again: {error}"
+        ) from error
     url = str(playlist["external_urls"]["spotify"])
     try:
         if not public:
@@ -62,7 +74,9 @@ def create_playlist(
             sp.playlist_add_items(playlist["id"], track_uris[i : i + ADD_BATCH_SIZE])
     except SPOTIFY_ERRORS as error:
         _delete_new(sp, playlist["id"], url, f"Creating {name!r} stopped partway ({error})")
-        raise RuntimeError(f"Creating {name!r} stopped partway, so it was deleted again; try again: {error}") from error
+        raise StoppedPartway(
+            f"Creating {name!r} stopped partway, so it was deleted again; try again: {error}"
+        ) from error
     print(f"Created {name!r} with {len(track_uris)} tracks: {url}")
     return url
 
@@ -72,7 +86,7 @@ def _delete_new(sp: spotipy.Spotify, playlist_id: str, url: str, problem: str) -
     try:
         sp.current_user_unfollow_playlist(playlist_id)  # Spotify's way to delete your own playlist
     except SPOTIFY_ERRORS as error:
-        raise RuntimeError(f"{problem}, and deleting it failed; delete it in the Spotify app: {url}") from error
+        raise StoppedPartway(f"{problem}, and deleting it failed; delete it in the Spotify app: {url}") from error
 
 
 @dataclass(frozen=True)
@@ -112,16 +126,24 @@ def update_playlist(
     diff = playlist_diff(playlist_track_uris(sp, playlist_id), track_uris)
     if dry_run or diff.unchanged:
         return diff
+    replace_tracks(sp, playlist_id, track_uris, name)
+    return diff
+
+
+def replace_tracks(sp: spotipy.Spotify, playlist_id: str, track_uris: list[str], name: str = "") -> None:
+    """Give a playlist exactly these tracks, without looking at what is in it. Raises `StoppedPartway` like
+    `update_playlist`."""
+    if not track_uris:
+        raise ValueError(f"No tracks for playlist {name or playlist_id!r}")
     try:
         sp.playlist_replace_items(playlist_id, track_uris[:ADD_BATCH_SIZE])
         for i in range(ADD_BATCH_SIZE, len(track_uris), ADD_BATCH_SIZE):
             sp.playlist_add_items(playlist_id, track_uris[i : i + ADD_BATCH_SIZE])
     except SPOTIFY_ERRORS as error:
-        raise RuntimeError(
+        raise StoppedPartway(
             f"Updating {name or playlist_id} stopped partway, so songs may be missing from it; run it again to "
             f"repair it: {error}"
         ) from error
-    return diff
 
 
 def create_era_playlists(

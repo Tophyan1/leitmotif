@@ -163,12 +163,19 @@ class Check(BaseModel):
     removed: list[Song]  # those not in the history have 0 plays
     replaced: list[Replaced]  # by another release of the same song
     reordered: bool
+    public: bool  # made public by Spotify when the website made it, and not known to be private since
+
+
+class Made(BaseModel):
+    id: str
 
 
 class PlaylistCard(BaseModel):
-    """A playlist and what it should have now. With a `problem`, that isn't known."""
+    """A playlist and what it should have now. With a `problem`, that isn't known. One that isn't `made` yet has an ID
+    that says what it would be made from."""
 
     id: str
+    made: bool
     name: str
     about: str
     song_count: int
@@ -194,6 +201,7 @@ class PlaylistPage(BaseModel):
     period: PeriodInfo
     playlist: PlaylistCard
     songs: list[Song]  # in the playlist's order
+    version: str  # changes with the songs
 
 
 class Timeline(BaseModel):
