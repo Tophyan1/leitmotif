@@ -1,6 +1,9 @@
 import datetime as dt
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from threading import Event
 
 import pytest
 import requests
@@ -660,7 +663,7 @@ OTHER = ("spotify:track:other", "Not in the history", "Somebody")
 @pytest.fixture
 def account(monkeypatch):
     found = FakeAccount({"p1": [SONG_A], "p2": [OTHER, SONG_A], "p4": []})
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: found)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", found.client)
     return found
 
 
@@ -791,9 +794,11 @@ def test_an_update_follows_a_renamed_era(playlists, account, tmp_path):
     file = tmp_path / "eras.toml"
     eras.save_eras([era("Renamed", "2024-01-01", "2024-02-11")], file)
     os.utime(file, ns=(1, 1))
+    before = load_registry(tmp_path / "registry.toml")
     assert update(playlists, "p2", check(playlists, "p2").json()["checked"]).status_code == 200
-    entry = next(one for one in load_registry(tmp_path / "registry.toml") if one.id == "p2")
-    assert (entry.name, entry.era_name) == ("Two", "Renamed")
+    renamed = era_source(file, "Renamed")
+    expected = [replace(one, source=renamed) if one.id == "p2" else one for one in before]
+    assert load_registry(tmp_path / "registry.toml") == expected != before  # the others stay as they were
 
 
 NEW_ERA = "new:era:detected:2024-01-01"
@@ -817,6 +822,39 @@ def test_making_a_playlist(client, account, tmp_path):
     assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1  # pressed twice
     account.private.add(new)
     assert not check(client, new).json()["public"]
+
+
+def test_two_requests_at_once_make_one_playlist(client, account, monkeypatch, tmp_path):
+    version = get(client, "playlist", id=NEW_ERA)["version"]
+    first_is_writing, second_is_writing = Event(), Event()
+    create = account.current_user_playlist_create
+
+    def slow(*args, **kwargs):
+        if first_is_writing.is_set():
+            second_is_writing.set()
+        first_is_writing.set()
+        second_is_writing.wait(0.5)  # in vain if the second request waits for the first, as it should
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(account, "current_user_playlist_create", slow)
+    with ThreadPoolExecutor(1) as other:
+        first = other.submit(make, client, NEW_ERA, version)
+        assert first_is_writing.wait(10)
+        second = make(client, NEW_ERA, version)
+    assert (first.result().status_code, second.status_code) == (200, 409)
+    assert len(account.names) == 1 and len(load_registry(tmp_path / "playlists.toml")) == 1
+
+
+def test_a_new_playlist_that_cannot_be_registered_is_named(client, account, monkeypatch):
+    def in_use(*args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("leitmotif.playlists.refresh.save_registry", in_use)
+    answer = make(client, NEW_ERA)
+    said = answer.json()["detail"]
+    assert answer.status_code == 502 and "https://open.spotify.com/playlist/new0" in said
+    assert "isn't registered" in said and "second playlist" in said and said.endswith("in use")
+    assert account.listed[-1] == "new0"  # not deleted
 
 
 def test_only_playlists_that_are_not_made_are_offered(playlists):

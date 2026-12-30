@@ -509,7 +509,7 @@ def test_the_playlists(page, address):
 
 def test_checking_the_playlists(page, address, monkeypatch):
     account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})  # and o1 was deleted
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlists")
     button = page.get_by_role("button", name="Check all against Spotify")
     button.click()
@@ -525,7 +525,7 @@ def test_checking_the_playlists(page, address, monkeypatch):
 
 def test_updating_and_making_a_playlist(page, address, monkeypatch):
     account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")], "o1": []})
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlist?id=w1")
     page.get_by_role("button", name="Check").click()
     page.get_by_role("button", name="Update").click()

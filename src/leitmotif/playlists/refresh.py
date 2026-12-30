@@ -27,9 +27,13 @@ from leitmotif.playlists.registry import (
 )
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
-from leitmotif.playlists.writing import PlaylistDiff, create_playlist, update_playlist
+from leitmotif.playlists.writing import PlaylistDiff, StoppedPartway, create_playlist, update_playlist
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
+
+
+class NotRegistered(StoppedPartway):
+    """A playlist was made on Spotify but couldn't be saved in the registry; the message has its address."""
 
 
 def playlist_tracks_for(
@@ -74,7 +78,8 @@ def create_registered_playlist(
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     `tracks` are its tracks if you have them already, from `playlist_tracks_for` and `playable_releases`; without them
-    they are worked out. Returns the playlist URL.
+    they are worked out. Returns the playlist URL. Raises `NotRegistered` if the playlist was made but the registry
+    can't be saved; the playlist stays, and trying again would make a second one.
     """
     entries = load_registry(path)
     if registered := find_registered(entries, kind, source):
@@ -87,7 +92,14 @@ def create_registered_playlist(
     url = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
     if url is not None:
         playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
-        save_registry(register(entries, replace(entry, id=playlist_id)), path)
+        try:
+            save_registry(register(entries, replace(entry, id=playlist_id)), path)
+        except Exception as error:  # whatever it is, you have to know that there is a playlist
+            raise NotRegistered(
+                f"{name!r} exists on Spotify now ({url}), but it isn't registered, as {path.name} couldn't be saved. "
+                f"Trying again would make a second playlist, so delete this one in the Spotify app first. "
+                f"What went wrong: {error}"
+            ) from error
     return url
 
 

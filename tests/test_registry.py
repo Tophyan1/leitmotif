@@ -7,7 +7,7 @@ import requests
 from leitmotif.eras import save_eras
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.reading import own_playlists
-from leitmotif.playlists.refresh import create_registered_playlist, refresh_playlists
+from leitmotif.playlists.refresh import NotRegistered, create_registered_playlist, refresh_playlists
 from leitmotif.playlists.registry import (
     RegisteredPlaylist,
     era_source,
@@ -19,7 +19,7 @@ from leitmotif.playlists.registry import (
 )
 
 from .conftest import era, history_from, plays
-from .fakes import FakePlaylistItems, FakeSpotify
+from .fakes import FakePlaylistItems, FakeSpotify, check_page
 
 JANUARY = dt.date(2024, 1, 1), dt.date(2024, 2, 1)
 
@@ -60,6 +60,7 @@ class FakeLister:
             [{"name": "Mine", "id": "1", "owner": {"id": "me"}}, {"name": "Followed", "id": "2", "owner": {"id": "x"}}],
             [{"name": "Mine", "id": "3", "owner": {"id": "me"}}, None],
         ]
+        check_page(limit)
         return {"items": pages[offset], "next": offset + 1 if offset + 1 < len(pages) else None}
 
     def next(self, page):
@@ -136,6 +137,31 @@ def test_trying_again_after_a_lost_connection_makes_one_playlist(tmp_path, histo
     assert sp.public == {} and load_registry(registry) == []
     create_registered_playlist(sp, *args, dry_run=False)
     assert list(sp.public) == ["January"] and len(load_registry(registry)) == 1
+
+
+def test_a_playlist_that_cannot_be_registered_is_named(tmp_path, history, monkeypatch):
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([era("January", "2024-01-01", "2024-02-01")], eras_file)
+    problem = PermissionError("in use")
+
+    def in_use(self, target):
+        raise problem
+
+    sp = FakeSpotify()
+    monkeypatch.setattr("pathlib.Path.replace", in_use)
+    with pytest.raises(NotRegistered, match=r"playlist/January\).*isn't registered.*second playlist.*in use") as raised:
+        create_registered_playlist(
+            sp,
+            history,
+            "January",
+            "era",
+            era_source(eras_file, "January"),
+            weights=history["ms_played"] * 0 + 1.0,
+            path=registry,
+            dry_run=False,
+        )
+    assert raised.value.__cause__ is problem
+    assert list(sp.public) == ["January"] and load_registry(registry) == []  # it stays on Spotify
 
 
 def test_an_interrupted_refresh_names_the_playlist(tmp_path, history, monkeypatch):

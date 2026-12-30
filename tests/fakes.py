@@ -1,6 +1,24 @@
-"""Stand-ins for the Spotify client, shared by the tests that write playlists."""
+"""Stand-ins for the Spotify client, shared by the tests that write playlists. They refuse what Spotify would refuse, or
+answer without saying that something is missing."""
+
+import re
 
 import requests
+
+SCOPES = {"playlist-modify-public", "playlist-modify-private", "playlist-read-private"}
+
+
+def check_page(limit, fields=None):
+    """Spotify gives at most 50 entries at a time, and with `fields` only what they name: without `next` the first page
+    looks like the only one, and a song is an entry's `item`."""
+    assert 1 <= limit <= 50, f"{limit} entries at a time"
+    if fields is not None:
+        assert "next" in re.sub(r"\(.*\)", "", fields).split(","), f"no next page in {fields!r}"
+        assert "item" in re.findall(r"\w+", fields), f"no item in {fields!r}"
+
+
+def check_batch(uris):
+    assert 1 <= len(uris) <= 100, f"{len(uris)} songs in one request"
 
 
 class FakeCatalogue:
@@ -38,6 +56,7 @@ class FakeSpotify(FakeCatalogue):
         del self.public[playlist_id]
 
     def playlist_add_items(self, playlist_id, uris):
+        check_batch(uris)
         self.added.append(list(uris))
 
 
@@ -48,7 +67,8 @@ class FakePlaylistItems(FakeCatalogue):
         self.uris = list(uris)
         self.calls = []
 
-    def playlist_items(self, playlist_id, fields=None, additional_types=None, offset=0):
+    def playlist_items(self, playlist_id, fields=None, limit=50, additional_types=None, offset=0):
+        check_page(limit, fields)
         items = [{"item": {"uri": uri, "type": "track"}} for uri in self.uris[offset : offset + 2]]
         more = offset + 2 < len(self.uris)
         return {"items": items, "next": offset + 2 if more else None}
@@ -57,10 +77,12 @@ class FakePlaylistItems(FakeCatalogue):
         return self.playlist_items(None, offset=page["next"])
 
     def playlist_replace_items(self, playlist_id, uris):
+        check_batch(uris)
         self.calls.append(("replace", len(uris)))
         self.uris = list(uris)
 
     def playlist_add_items(self, playlist_id, uris):
+        check_batch(uris)
         self.calls.append(("add", len(uris)))
         self.uris += list(uris)
 
@@ -77,6 +99,12 @@ class FakeAccount(FakeCatalogue):
         self.private = set()
         self.writes = []
         self.fail_after = None
+
+    def client(self, scope=None, saved_login=False):
+        """Instead of `spotify_client` on the website, which may never start a login."""
+        assert saved_login is True, "this would open a login and wait for it"
+        assert set((scope or "").split()) >= SCOPES, f"not allowed with {scope!r}"
+        return self
 
     def _write(self, *what):
         if self.fail_after is not None and len(self.writes) >= self.fail_after:
@@ -100,10 +128,12 @@ class FakeAccount(FakeCatalogue):
         self.listed.remove(playlist_id)
 
     def playlist_replace_items(self, playlist_id, uris):
+        check_batch(uris)
         self._write("replace", playlist_id)
         self.playlists[playlist_id] = [(uri, uri, "Somebody") for uri in uris]
 
     def playlist_add_items(self, playlist_id, uris):
+        check_batch(uris)
         self._write("add", playlist_id)
         self.playlists[playlist_id] += [(uri, uri, "Somebody") for uri in uris]
 
@@ -113,9 +143,11 @@ class FakeAccount(FakeCatalogue):
         return {"id": "me"}
 
     def current_user_playlists(self, limit=50):
+        check_page(limit)
         return {"items": [{"name": "Same", "id": one, "owner": {"id": "me"}} for one in self.listed], "next": None}
 
-    def playlist_items(self, playlist_id, limit=50, market=None, additional_types=()):
+    def playlist_items(self, playlist_id, fields=None, limit=50, market=None, additional_types=()):
+        check_page(limit, fields)
         tracks = self.playlists[playlist_id]
         items = [{"type": "track", "uri": uri, "name": name, "artists": [{"name": by}]} for uri, name, by in tracks]
         return {"items": [{"item": item} for item in items], "next": None}
