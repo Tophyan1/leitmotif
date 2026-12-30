@@ -40,7 +40,7 @@ def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory 
         return None
     name = period.id.split(":")[1]
     eras = calendar.eras(name)
-    ranked = _ranked(library, period)
+    ranked = defining_songs(library, period)
     return EraStory(
         set_label=ERA_LABELS[name],
         number=eras.index(period) + 1,
@@ -62,11 +62,11 @@ def _card(library: Library, era: Period) -> EraCard:
         first=era.start.isoformat(),
         last=min(era.end - DAY, max(library.last, era.start)).isoformat(),
         hours=0 if numbers.empty else round(float(numbers["hours"].iloc[0]), 1),
-        covers=different_covers(_ranked(library, era), CARD_COVERS),
+        covers=different_covers(defining_songs(library, era), CARD_COVERS),
     )
 
 
-def _ranked(library: Library, period: Period) -> list[Song]:
+def defining_songs(library: Library, period: Period) -> list[Song]:
     """The songs that define the period (`era_ranking`), with their plays counted as everywhere on the site."""
 
     def calculate() -> list[Song]:

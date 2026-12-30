@@ -128,6 +128,22 @@ class EraStory(BaseModel):
     playlist: PlaylistLink | None  # the one made for it
 
 
+class MonthTop(BaseModel):
+    """A month's most played song, and the artist you listened to longest; both null without music."""
+
+    period: str  # the ID of the month
+    start: str
+    song: Song | None
+    artist: Artist | None
+
+
+class YearStory(BaseModel):
+    """What a year's page has besides the statistics of any period."""
+
+    months: list[MonthTop]  # as far as there is any history
+    defining: list[Song]
+
+
 class EraCard(BaseModel):
     id: str
     label: str
@@ -519,3 +535,4 @@ class Overview(BaseModel):
     songs: list[Song]
     artists: list[Artist]
     era: EraStory | None = None  # only for eras
+    year: YearStory | None = None  # only for years

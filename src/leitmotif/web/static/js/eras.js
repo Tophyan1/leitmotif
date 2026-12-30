@@ -24,16 +24,20 @@ export function EraHead({ page, choices, go }) {
   </div>`;
 }
 
+/** The songs that make an era or a year special, and what else belongs with them. */
+export const Defining = ({ songs, children }) => html`<section><h2>Songs that define it</h2>
+  <p class="note">Played a lot then, and more than at other times.</p>
+  <${SongWall} songs=${songs} />${children}
+</section>`;
+
 export function EraOverview({ page, go }) {
   const { period, numbers, comparison, era, songs, artists } = page;
   const all = [[html`${numbers.hours < 1.5 ? "hour" : "hours"} of music${compared(comparison)}`, number(numbers.hours)], ...facts(numbers)];
   return html`
     <section class="row"><${Facts} items=${all} /></section>
-    <section><h2>Songs that define it</h2>
-      <p class="note">Played a lot then, and more than at other times.</p>
-      <${SongWall} songs=${era.defining} />
+    <${Defining} songs=${era.defining}>
       ${era.playlist && html`<p class="more"><${Link} to="/playlist" id=${era.playlist.id}>See its playlist, ${count(era.playlist.song_count, "song")}<//></p>`}
-    </section>
+    <//>
     ${era.obsessions.length > 0 && html`<section><h2>Obsessions that began here</h2>
       <ul class="weeks">${era.obsessions.map((found) => html`<li key=${found.uri}>
         <${Picture} src=${found.cover} />

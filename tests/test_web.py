@@ -153,6 +153,36 @@ def test_only_eras_have_a_story(client):
     assert [(song["name"], song["plays"]) for song in story["defining"]] == [("Song b", 48)]
 
 
+def test_a_year_month_by_month(client):
+    months = overview(client, "2023")["year"]["months"]
+    assert [month["period"] for month in months] == [f"2023-{n:02}" for n in range(1, 13)]
+    assert (months[2]["song"]["name"], months[2]["song"]["plays"], months[2]["artist"]["name"]) == ("Song a", 28, "A")
+    assert months[3]["song"] is None and months[3]["artist"] is None
+    unfinished = overview(client, "2024")["year"]["months"]
+    assert [(month["period"], month["song"]["plays"]) for month in unfinished] == [("2024-01", 28), ("2024-02", 56)]
+    assert overview(client, "2020")["year"]["months"][0]["period"] == "2020-05"  # where the history starts
+    assert overview(client, "2023-01")["year"] is None and overview(client, "all")["year"] is None
+
+
+def test_a_month_can_have_another_top_song_than_artist(tmp_path):
+    """Songs go by plays and artists by time. A play after midnight belongs to the month it started in."""
+    records = [*plays("short", 1, 9, "A"), play("2024-01-20T12:00:00Z", "long", ms=3_600_000, artist="B")]
+    records.append(play("2024-02-01T00:01:00Z", "short", ms=180_000, artist="A"))
+    months = overview(site(history_from(tmp_path, records)), "2024")["year"]["months"]
+    assert len(months) == 1
+    assert (months[0]["song"]["plays"], months[0]["artist"]) == (10, {"name": "B", "hours": 1.0, "picture": None})
+
+
+def test_the_songs_that_define_a_year(tmp_path):
+    """Not the one played as much in every year, though it has more plays."""
+    records = [r for year in (2023, 2024) for month in range(1, 6) for r in plays("always", month, 6, "A", year)]
+    records += plays("then", 3, 25, "B", 2024) + plays("before", 3, 25, "C", 2023)
+    page = overview(site(history_from(tmp_path, records)), "2024")
+    assert [song["name"] for song in page["songs"]] == ["Song always", "Song then"]
+    defining = page["year"]["defining"][0]
+    assert (defining["name"], defining["plays"]) == ("Song then", 25)
+
+
 def test_an_era_can_have_a_description_or_no_music(tmp_path, history):
     file = tmp_path / "eras.toml"
     described = era("Described", "2023-01-01", "2023-02-01", description="Mostly rain")

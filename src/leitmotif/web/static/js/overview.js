@@ -1,9 +1,10 @@
 import { Columns, Week } from "./charts.js";
 import { useTone } from "./colour.js";
-import { EraHead, EraOverview } from "./eras.js";
+import { Defining, EraHead, EraOverview } from "./eras.js";
 import { count, day, duration, hours, html, Link, month, number, shortMonth } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { Artists, Picture, SongWall } from "./songs.js";
+import { ThroughTheYear } from "./year.js";
 
 /** ", 63% more than in 2024", which leads to the whole comparison, or nothing if there is nothing fair to compare with. */
 export function compared(comparison) {
@@ -72,10 +73,12 @@ export function Listening({ page, go }) {
   </section>`;
 }
 
-function PeriodOverview({ page, go }) {
+function PeriodOverview({ page, choices, go }) {
   if (!page.numbers) return html`<p class="message">Choose another period above.</p>`;
   return html`
+    ${page.year && html`<${ThroughTheYear} page=${page} choices=${choices} />`}
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} /></section>
+    ${page.year && html`<${Defining} songs=${page.year.defining} />`}
     <section><h2>Most time with</h2><${Artists} artists=${page.artists} /></section>
     <${Listening} page=${page} go=${go} />`;
 }

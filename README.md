@@ -59,7 +59,8 @@ uv run python -m leitmotif.web
 ```
 
 opens your music history in the browser: numbers, top songs and artists, and when you listened, for all time, a year, a
-month, an era or any dates. Eras have pages of their own, and the timeline shows the songs you couldn't stop playing.
+month, an era or any dates. A year also shows its eras, the top song and artist of each month and the songs that define
+it. Eras have pages of their own, and the timeline shows the songs you couldn't stop playing.
 Every song and artist has a page, found through the lists or the search (press `/`), and Habits shows when, on what and
 how you listen. Taste is about genres, variety, songs new to you and the age of the music. Compare puts two periods
 beside each other, Records has your personal bests, and Playlists keeps the playlists you made with this project up to
