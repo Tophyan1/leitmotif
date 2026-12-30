@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 import os
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event
@@ -21,6 +22,7 @@ from leitmotif.playlists.registry import (
 )
 from leitmotif.scoring import play_weights
 from leitmotif.web import __main__ as command
+from leitmotif.web import playlists as website
 from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
@@ -447,6 +449,17 @@ def test_comparing_periods_of_different_length(client):
     assert by_era["figures"][0]["change"] == pytest.approx(change, abs=0.001)
 
 
+def test_new_songs_and_shares_in_periods_of_different_length(tmp_path):
+    items = plays("a", 1, 28, year=2022)  # known, and starts the first year of listening
+    items += plays("a", 3, 12, year=2023) + [r for new in ("k", "l", "m") for r in plays(new, 3, 4, year=2023)]
+    items += plays("a", 3, 24, year=2024) + [r for new in ("n", "o") for r in plays(new, 3, 4, year=2024)]
+    page = get(site(history_from(tmp_path, items)), "compare", period="2024-03-01..2024-03-24", id="2023-03")
+    figures = {figure["name"]: figure for figure in page["figures"]}
+    songs, share = figures["Songs discovered"], figures["Plays of songs new to you"]
+    assert songs["one"] == 2.5 and songs["other"] == pytest.approx(3 / 31 * 30, abs=0.001)  # 2 in 24 days, 3 in 31
+    assert (share["one"], share["other"], share["change"]) == (0.25, 0.5, -0.25)
+
+
 @pytest.mark.parametrize("period, other", [("all", ""), ("2023", ""), ("2023", "2023"), ("2022", "2023")])
 def test_nothing_to_compare_with(client, period, other):
     page = get(client, "compare", period=period, id=other)
@@ -472,7 +485,9 @@ def test_other_websites_cannot_read_it(client):
 
 def test_the_page_only_uses_its_own_files(client):
     page = client.get("/")
-    assert page.status_code == 200 and "default-src 'none'" in page.headers["content-security-policy"]
+    rules = [rule.split() for rule in page.headers["content-security-policy"].split(";")]
+    assert page.status_code == 200 and ["default-src", "'none'"] in rules
+    assert [rule for rule in rules if rule[0].startswith("script-src")] == [["script-src", "'self'"]]
     assert "http" not in page.text.replace("http-equiv", "")
     for file, kind in {"style.css": "css", "js/app.js": "javascript", "vendor/htm-preact.js": "javascript"}.items():
         assert client.get(f"/static/{file}").headers["content-type"].startswith(f"text/{kind}")
@@ -517,7 +532,13 @@ def no_app():
     raise NoSpotifyApp("SPOTIFY_CLIENT_ID is missing")
 
 
-def test_the_command(tmp_path, history, monkeypatch, capsys):
+@pytest.fixture
+def free_port(monkeypatch):
+    """The command finds every port free, whatever runs on this computer; asking takes 2 seconds on Windows."""
+    monkeypatch.setattr(command, "in_use", lambda port: False)
+
+
+def test_the_command(free_port, history, monkeypatch, capsys):
     ran = []
     monkeypatch.setattr(command, "history_files", lambda: ["file"])
     monkeypatch.setattr(command, "load_history", lambda: history)
@@ -530,7 +551,15 @@ def test_the_command(tmp_path, history, monkeypatch, capsys):
     assert "http://127.0.0.1:8751/" in printed and "SPOTIFY_CLIENT_ID is missing" in printed
 
 
-def test_the_command_without_an_export_or_music(tmp_path, monkeypatch):
+def test_the_command_when_the_port_is_in_use(monkeypatch):
+    monkeypatch.setattr(command, "history_files", list)  # so it stops there if it doesn't notice
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        with pytest.raises(SystemExit, match=f"Port {port} is in use: is the site running already"):
+            command.main(["--no-browser", "--port", str(port)])
+
+
+def test_the_command_without_an_export_or_music(free_port, tmp_path, monkeypatch):
     monkeypatch.setattr(command, "history_files", list)
     with pytest.raises(SystemExit, match="No history files"):
         command.main(["--no-browser", "--port", "8751"])
@@ -801,6 +830,53 @@ def test_an_update_follows_a_renamed_era(playlists, account, tmp_path):
     assert load_registry(tmp_path / "registry.toml") == expected != before  # the others stay as they were
 
 
+def unsaveable(monkeypatch, name, works=0):
+    """Saving with this function of the website's playlists fails from now on, after it worked so many times."""
+    save, calls = getattr(website, name), []
+
+    def in_use(*args):
+        calls.append(args)
+        if len(calls) > works:
+            raise PermissionError("in use")
+        save(*args)
+
+    monkeypatch.setattr(website, name, in_use)
+
+
+@pytest.mark.parametrize("function, file", [("save_registry", "registry.toml"), ("save_check", "playlist-checks.json")])
+def test_nothing_is_updated_if_it_cannot_be_saved_first(playlists, account, tmp_path, monkeypatch, function, file):
+    eras.save_eras([era("Renamed", "2024-01-01", "2024-02-11")], tmp_path / "eras.toml")  # the registry follows
+    os.utime(tmp_path / "eras.toml", ns=(1, 1))
+    found = check(playlists, "p2").json()
+    with monkeypatch.context() as patch:
+        unsaveable(patch, function)
+        answer = update(playlists, "p2", found["checked"])
+    said = answer.json()["detail"]
+    assert answer.status_code == 503 and said.startswith(f"{file} couldn't be saved, so nothing was changed on Spotify")
+    assert account.writes == [] and get(playlists, "playlist", id="p2")["playlist"]["check"] == found
+    assert update(playlists, "p2", found["checked"]).status_code == 200
+
+
+def test_an_update_that_worked_says_so_even_if_that_cannot_be_saved(playlists, account, monkeypatch):
+    found = check(playlists, "p2").json()
+    unsaveable(monkeypatch, "save_check", works=1)
+    done = update(playlists, "p2", found["checked"])
+    assert done.status_code == 200 and uris(account, "p2") == ["spotify:track:b"]
+    assert (done.json()["added"], done.json()["outdated"]) == ([], False)
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"]["outdated"]  # the one from before
+
+
+def test_a_check_that_cannot_be_saved(playlists, account, monkeypatch):
+    found = check(playlists, "p2").json()
+    unsaveable(monkeypatch, "save_check")
+    answer = check(playlists, "p2")
+    assert answer.status_code == 503 and "playlist-checks.json couldn't be saved" in answer.json()["detail"]
+    account.playlists["p2"].append(SONG_B)
+    answer = update(playlists, "p2", found["checked"])
+    assert answer.status_code == 409 and "nothing was updated" in answer.json()["detail"]
+    assert account.writes == []
+
+
 NEW_ERA = "new:era:detected:2024-01-01"
 
 
@@ -855,6 +931,15 @@ def test_a_new_playlist_that_cannot_be_registered_is_named(client, account, monk
     assert answer.status_code == 502 and "https://open.spotify.com/playlist/new0" in said
     assert "isn't registered" in said and "second playlist" in said and said.endswith("in use")
     assert account.listed[-1] == "new0"  # not deleted
+
+
+def test_a_new_playlist_whose_check_cannot_be_saved_is_made(client, account, monkeypatch):
+    unsaveable(monkeypatch, "save_check")
+    answer = make(client, NEW_ERA)
+    assert answer.status_code == 200 and account.listed[-1] == answer.json()["id"]
+    page = get(client, "playlist", id=NEW_ERA)["playlist"]
+    assert page["made"] and page["check"] is None
+    assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1
 
 
 def test_only_playlists_that_are_not_made_are_offered(playlists):

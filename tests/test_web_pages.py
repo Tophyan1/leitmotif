@@ -23,6 +23,7 @@ from .fakes import FakeAccount
 
 pytestmark = pytest.mark.slow
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
+ZONES = {"phone": "America/Los_Angeles"}  # days are in UTC, whatever the clock where you look at them says
 TITLE = "<img src=x onerror=alert(1)>"
 
 
@@ -63,7 +64,17 @@ def address(tmp_path_factory):
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        server = uvicorn.Server(uvicorn.Config(create_app(library), host="127.0.0.1", port=port, log_level="warning"))
+        # Python's usual event loop on Windows never closes a connection that the browser resets just as the server
+        # closes it, and warns about that during any later test. This one, which Linux always has, does close it.
+        config = uvicorn.Config(
+            create_app(library),
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            loop="asyncio:SelectorEventLoop",
+            timeout_graceful_shutdown=2,  # as in `run.py`: a connection that stays open must not hang the tests
+        )
+        server = uvicorn.Server(config)
         thread = Thread(target=server.run)
         thread.start()
         while not server.started and thread.is_alive():
@@ -89,7 +100,7 @@ def browser():
 @pytest.fixture(params=SIZES)
 def page(request, browser):
     """A page that fails the test if anything in it goes wrong, also what the content security policy blocks."""
-    opened = browser.new_page(viewport=SIZES[request.param])
+    opened = browser.new_page(viewport=SIZES[request.param], timezone_id=ZONES.get(request.param))
     opened.set_default_timeout(10_000)
     problems = []
     opened.on("pageerror", lambda error: problems.append(str(error)))
@@ -580,6 +591,26 @@ def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, addres
     expect(alert).to_contain_text("Making the playlist stopped partway.")
     expect(alert).to_contain_text("https://open.spotify.com/playlist/new0")
     expect(alert).not_to_contain_text("wasn't made")
+    page.close()
+
+
+def test_an_update_that_cannot_be_saved_says_that_nothing_changed(browser, address, monkeypatch):
+    def in_use(*args):
+        raise PermissionError("in use")
+
+    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
+    page = browser.new_page()
+    page.goto(f"{address}/playlist?id=w1")
+    page.get_by_role("button", name="Check").click()
+    page.get_by_role("button", name="Update").click()
+    monkeypatch.setattr("leitmotif.web.playlists.save_check", in_use)
+    page.get_by_role("button", name="Yes, update").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("The update didn't work.")
+    expect(alert).to_contain_text("nothing was changed on Spotify")
+    expect(page.get_by_role("button", name="Update")).to_be_enabled()  # the check still holds
+    assert account.writes == []
     page.close()
 
 
