@@ -9,7 +9,7 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.discovery import song_plays, warmed_up
+from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, tracks_only
 from leitmotif.genres import artist_genres
@@ -28,7 +28,6 @@ from leitmotif.songs import merge_releases
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
 ERA_FILES = {"detected": DETECTED_ERAS_FILE, "life": ERAS_FILE}
-REGULAR_PLAYS = 20  # in a month: the first one with this many starts regular listening; before are only stray plays
 COVER_SIZE = 480  # pixels
 PICTURE_SIZE = 320
 
@@ -55,9 +54,8 @@ class Library:
         self.started = play_starts(self.music).dt.tz_localize(None)
         self.first: dt.date = self.started.min().date()
         self.last: dt.date = self.started.max().date()
-        months = self.started.dt.to_period("M").value_counts()
-        busy = months.index[months >= REGULAR_PLAYS]
-        self.regular: dt.date = (busy if len(busy) else months.index).min().start_time.date()
+        regular = regular_since(self.music)
+        self.regular: dt.date = self.first.replace(day=1) if regular is None else regular.date()
         self.months = listening(self.music, "MS")
         # For statistics that go by `ts`, when a play ended: here a play belongs to when it started, on every page
         order = self.started.sort_values(kind="stable").index

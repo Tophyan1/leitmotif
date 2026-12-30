@@ -82,7 +82,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`. Release dates come from
-  `metadata.cached_recordings`; fetches nothing.
+  `metadata.cached_recordings`; fetches nothing. `regular_since` is the one rule for when regular listening began: the first month with 20 plays of ≥ 30 s.
 - `genres.py`: `top_genres`, `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artist
   (`artist_genres`, from the metadata cache); a play counts for each of them, shares are of the time with a known genre.
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
