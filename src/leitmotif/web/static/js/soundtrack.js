@@ -28,6 +28,7 @@ export function Soundtrack({ months }) {
       ${years.map((year) => html`<div key=${year}><b>${year}</b>${runsOf(year, months).map((run) => (run ? html`<div class=${run.length > 1 ? "run joined" : "run"} style=${{ gridColumn: `span ${run.length}` }}>
         ${run.map((month) => html`<${Link} key=${month.period} to="/" period=${month.period} tabindex="-1" class=${month.song.plays < WEAK ? "weak" : ""} data-tip=${about(month)}><${Picture} src=${month.song.cover} /><//>`)}</div>` : html`<span></span>`))}</div>`)}
     </div>
+    <p class="actions"><${Link} to="/film" class="button">▶ Play it back<//><${Link} to="/guess" class="button">Guess the year<//></p>
     <${AsTable} head=${["", "Most played song", "Artist", "Plays"]} rows=${played.map(({ start, song }) => [longMonth(start), song.name, song.artist, song.plays])} />
   </section>`;
 }
