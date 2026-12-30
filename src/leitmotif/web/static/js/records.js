@@ -3,10 +3,10 @@ import { useTone } from "./colour.js";
 import { count, day, duration, html, Link, long, month } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { PlainHead } from "./shared.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { ArtistLink, By, Picture, SongLink } from "./songs.js";
 
-const mostly = ({ song }) => html`Most played: <${SongLink} uri=${song.uri}>${song.name}<//> by <${ArtistLink} name=${song.artist} />`;
-const about = ({ song }) => html`<${SongLink} uri=${song.uri}>${song.name}<//> by <${ArtistLink} name=${song.artist} />`;
+const mostly = ({ song }) => html`Most played: <${SongLink} uri=${song.uri}>${song.name}<//> by <${By} song=${song} />`;
+const about = ({ song }) => html`<${SongLink} uri=${song.uri}>${song.name}<//> by <${By} song=${song} />`;
 const artist = (record) => record.artist && html`<${ArtistLink} name=${record.artist} />`;
 
 // `title` (or how to make it from the value), how the value is written, and `who`: the song or artist it is about

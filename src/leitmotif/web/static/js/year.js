@@ -3,7 +3,7 @@ import { AsTable, Plot, steps } from "./charts.js";
 import { count, day, hours, html, Link, monthName, shortMonth } from "./lib.js";
 import { DAY, overlaps, placeAmong, time } from "./periods.js";
 import { cut } from "./shared.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, byText, Picture, SongLink } from "./songs.js";
 
 const earlier = (a, b) => (a < b ? a : b);
 
@@ -30,7 +30,7 @@ const tip = ({ start, bar, artist }) => `${[monthName(start), cut(bar)].filter(B
 const Month = ({ start, period, song, artist, bar }) => html`<li>
   <h3><${Link} to="/" period=${period} aria-label=${monthName(start)} data-tip=${tip({ start, bar, artist })}>${shortMonth(start)}<//>${cut(bar) && html`<small>${cut(bar)}</small>`}</h3>
   ${song ? html`<${SongLink} uri=${song.uri}><${Picture} src=${song.cover} /><b>${song.name}</b><//>
-    <p><${ArtistLink} name=${song.artist} /></p><p>${count(song.plays, "play")}</p>` : html`<${Picture} /><p>No music</p>`}
+    <p><${By} song=${song} /></p><p>${count(song.plays, "play")}</p>` : html`<${Picture} /><p>No music</p>`}
 </li>`;
 
 export function ThroughTheYear({ page: { period, year }, choices, go }) {
@@ -47,6 +47,6 @@ export function ThroughTheYear({ page: { period, year }, choices, go }) {
       <div class="columns" aria-hidden="true">${all.map((month) => (month.bar ? html`<button type="button" tabindex="-1" key=${month.start} class="column" data-tip=${tip(month)} onClick=${() => go(month.period)}>
         <span class=${cut(month.bar) ? "bar cut" : "bar"} style=${{ height: `${(month.bar.hours / most) * 100}%` }}></span></button>` : html`<span key=${month.start} class="column"></span>`))}</div><//>
     <${AsTable} head=${["", "Hours", "Most played song", "Plays", "Most time with", "Hours"]} rows=${year.months.map(({ start, bar, song, artist }) => [
-      [monthName(start), cut(bar)].filter(Boolean).join(", "), bar.hours.toFixed(1), song ? `${song.name} by ${song.artist}` : "–", song ? song.plays : "–", artist ? artist.name : "–", artist ? artist.hours.toFixed(1) : "–"])} />
+      [monthName(start), cut(bar)].filter(Boolean).join(", "), bar.hours.toFixed(1), song ? `${song.name} by ${byText(song)}` : "–", song ? song.plays : "–", artist ? artist.name : "–", artist ? artist.hours.toFixed(1) : "–"])} />
   </section>`;
 }

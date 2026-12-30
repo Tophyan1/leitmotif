@@ -4,7 +4,7 @@ import { useTone } from "./colour.js";
 import { count, go, html, Link, number, useEffect, useRef, useState } from "./lib.js";
 import { span } from "./periods.js";
 import { Mosaic, PlainHead } from "./shared.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, byText, Picture, SongLink } from "./songs.js";
 
 /** A check in a few words, for a card. */
 function summary(check) {
@@ -44,7 +44,7 @@ const Problem = ({ problem }) => problem && html`<section><p class="problem" rol
 const Changed = ({ title, songs }) => songs.length > 0 && html`<div><h3>${title} (${number(songs.length)})</h3>
   <ul class="list">${songs.map(({ song, note }) => html`<li key=${song.uri}><${Picture} src=${song.cover} />
     <span class="what">${song.plays ? html`<${SongLink} uri=${song.uri}><b>${song.name}</b><//>` : html`<b>${song.name}</b>`}
-      <span>${song.plays ? html`<${ArtistLink} name=${song.artist} />` : song.artist}${note}</span></span></li>`)}</ul></div>`;
+      <span><${By} song=${song} />${note}</span></span></li>`)}</ul></div>`;
 
 /** What the update will do, as a question. */
 function question({ added, removed, replaced }) {
@@ -131,8 +131,8 @@ export function PlaylistPage({ page: { period, playlist, songs, version } }) {
         <table class="music">
           <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th><th scope="col" class="name">Name</th><th scope="col" class="artist">Artist</th><th scope="col" class="plays">Plays</th></tr></thead>
           <tbody>${songs.map((song, i) => html`<tr key=${song.uri}><td class="rank">${i + 1}</td>
-            <th scope="row" class="name"><span class="of-song"><${Picture} src=${song.cover} /><span>${song.plays ? html`<${SongLink} uri=${song.uri}>${song.name}<//>` : song.name}<small>${song.artist}</small></span></span></th>
-            <td class="artist"><${ArtistLink} name=${song.artist} /></td><td class="plays">${number(song.plays)}</td></tr>`)}</tbody>
+            <th scope="row" class="name"><span class="of-song"><${Picture} src=${song.cover} /><span>${song.plays ? html`<${SongLink} uri=${song.uri}>${song.name}<//>` : song.name}<small>${byText(song)}</small></span></span></th>
+            <td class="artist"><${By} song=${song} /></td><td class="plays">${number(song.plays)}</td></tr>`)}</tbody>
         </table></section>`,
   };
 }

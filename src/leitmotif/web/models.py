@@ -87,9 +87,17 @@ class Comparison(BaseModel):
     shortened: bool  # with only as many days as there are of this period
 
 
+class Credit(BaseModel):
+    """An artist of a song. `page` says whether there is a page to link to."""
+
+    name: str
+    page: bool
+
+
 class Song(BaseModel):
     name: str
-    artist: str
+    artist: str  # the one its album is filed under, whom its plays count for
+    credits: list[Credit]  # everybody
     uri: str
     plays: int
     cover: str | None
@@ -578,7 +586,8 @@ class Mover(BaseModel):
     """A song with its plays, or an artist with their hours."""
 
     name: str
-    artist: str | None  # of a song, as `uri`
+    artist: str | None  # of a song, as `uri` and `credits`
+    credits: list[Credit]
     uri: str | None
     picture: str | None
     one: float

@@ -13,7 +13,7 @@ paths:
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (from `music`: songs merged over the whole history),
   `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
   `top_cover(period)`), `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
-- `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page.
+- `cards.py`: `song` and `artist` build every song and artist a page shows, `text` words a missing name ("Unknown"); use them on every page. A song's `credits` are all its artists, with whether each has a page; show them with `By` or `byText` (`songs.js`), not `artist`.
 - `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `day.py` (a single day, and the calendar on All time), `film.py` and `guess.py` (the film and the game), `week.py` (this week in every year, on All time; `today()` is the only place that asks the date), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;

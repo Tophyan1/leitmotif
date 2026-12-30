@@ -9,9 +9,10 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.credits import credited, written_as
 from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
-from leitmotif.export import ARTIST, TITLE
+from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.genres import artist_genres
 from leitmotif.localtime import country_zones, local_times
 from leitmotif.lookup import song_table
@@ -70,7 +71,7 @@ class Library:
         self._results: dict[Hashable, Any] = {}
         self._locks: defaultdict[Path, Lock] = defaultdict(Lock)
 
-        tracks = cached_tracks()
+        self._tracks = tracks = cached_tracks()
         albums = {uri: track["album"] for uri, track in tracks.items() if track and track.get("album")}
         self._album_of = {uri: str(album["id"]) for uri, album in albums.items() if album.get("id")}
         self._cover_urls = {
@@ -180,6 +181,17 @@ class Library:
             return dict(zip(songs["spotify_track_uri"], zip(songs[TITLE], songs[ARTIST], strict=True), strict=True))
 
         return self.once("song names", calculate)
+
+    @property
+    def artists_with_page(self) -> dict[str, None]:
+        """The artists with a page: those with a play that counts."""
+        return self.once("artists", lambda: dict.fromkeys(counted(self.music)[ARTIST].dropna()))
+
+    def credited(self, uri: str, artist: Any) -> list[str]:
+        """Every artist of a song (`credits.credited`), written as in your history. `artist` is the export's."""
+        known = self.once("artist names", lambda: written_as(self.artists_with_page))
+        names = credited(self._tracks.get(uri), artist)
+        return list(dict.fromkeys(known.get(name.casefold(), name) for name in names))
 
     def songs(self, period: Period) -> pd.DataFrame:
         """Every song played in `period` (`lookup.song_table`), most played first."""

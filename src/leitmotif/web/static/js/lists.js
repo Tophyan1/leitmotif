@@ -3,7 +3,7 @@ import { useTone } from "./colour.js";
 import { count, day, html, keep, kept, Link, month, number, plain, shortMonth, useEffect, useMemo, useRef, useState } from "./lib.js";
 import { Picker } from "./periods.js";
 import { PlainHead } from "./shared.js";
-import { ArtistLink, Artists, Picture, SongLink, SongWall } from "./songs.js";
+import { ArtistLink, Artists, By, byText, Picture, SongLink, SongWall } from "./songs.js";
 
 const STEP = 100; // rows that are added at a time
 const text = (key) => (a, b) => a[key].localeCompare(b[key], "en", { sensitivity: "base" });
@@ -38,8 +38,8 @@ const DATES = [
 ];
 const SONGS = {
   unit: "song", sort: "plays",
-  columns: [NAME, { key: "artist", label: "Artist", compare: text("artist"), cell: (row) => html`<${ArtistLink} name=${row.artist} />` }, ...NUMBERS, ...DATES],
-  id: (row) => row.uri, words: (row) => `${row.name} ${row.artist}`, picture: (row) => row.cover,
+  columns: [NAME, { key: "artist", label: "Artist", compare: text("artist"), cell: (row) => html`<${By} song=${row} />` }, ...NUMBERS, ...DATES],
+  id: (row) => row.uri, words: (row) => `${row.name} ${row.credits.map(({ name }) => name).join(" ")}`, picture: (row) => row.cover,
   link: (row) => html`<${SongLink} uri=${row.uri}>${row.name}<//>`,
   grid: (rows) => html`<${SongWall} even songs=${rows} />`,
 };
@@ -105,7 +105,7 @@ function List({ page, kind }) {
       <tbody>${rows.map(({ row, rank }) => html`<tr key=${kind.id(row)}>
         <td class="rank">${rank}</td>
         ${columns.map((column) => column.key === "name"
-          ? html`<th scope="row" class="name"><span class=${`of-${kind.unit}`}><${Picture} src=${kind.picture(row)} /><span>${kind.link(row)}${row.artist && html`<small>${row.artist}</small>`}</span></span></th>`
+          ? html`<th scope="row" class="name"><span class=${`of-${kind.unit}`}><${Picture} src=${kind.picture(row)} /><span>${kind.link(row)}${row.credits && html`<small>${byText(row)}</small>`}</span></span></th>`
           : html`<td class=${column.key}>${column.cell(row, page)}${column.key === kind.sort && html`<i class="amount" style=${{ width: `${(row[column.key] / most) * 100}%` }}></i>`}</td>`)}</tr>`)}</tbody>
     </table>`}
     ${shown.length === 0 && html`<p>Nothing matches.</p>`}

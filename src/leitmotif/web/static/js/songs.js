@@ -6,6 +6,22 @@ export const SongLink = ({ uri, children }) => html`<${Link} to="/song" id=${tra
 /** Nothing to link to if the export has no name. */
 export const ArtistLink = ({ name, children }) => (name === "Unknown" ? children ?? name : html`<${Link} to="/artist" id=${name}>${children ?? name}<//>`);
 
+const MOST = 4, SHOWN = 3; // some charity songs credit twenty artists
+/** The artists of a song: those to show, and how many more there are. With `all`, everybody. */
+const listed = ({ credits }, all) => (all || credits.length <= MOST ? [credits, 0] : [credits.slice(0, SHOWN), credits.length - SHOWN]);
+
+/** Every artist of a song, each leading to their page, if there is one. */
+export function By({ song, all }) {
+  const [shown, more] = listed(song, all);
+  return html`${shown.map(({ name, page }, i) => html`${i > 0 && ", "}${page ? html`<${ArtistLink} name=${name} />` : name}`)}${more > 0 && ` and ${more} more`}`;
+}
+
+/** The same as text. */
+export function byText(song) {
+  const [shown, more] = listed(song);
+  return `${shown.map(({ name }) => name).join(", ")}${more ? ` and ${more} more` : ""}`;
+}
+
 /** A cover or picture; an empty square if there is none, or it can't be downloaded. */
 export function Picture({ src, big }) {
   const [failed, setFailed] = useState(null);
@@ -26,11 +42,11 @@ export function Missing({ missing: { songs, all_songs, artists } }) {
 /** Covers in rows; the first two larger unless `even`. */
 export const SongWall = ({ songs, even }) => html`<ol class=${even ? "wall even" : "wall"}>${songs.map((song) => html`<li key=${song.uri}>
   <${SongLink} uri=${song.uri}><${Picture} src=${song.cover} /><b>${song.name}</b><//>
-  <span><${ArtistLink} name=${song.artist} /></span><span>${count(song.plays, "play")}</span></li>`)}</ol>`;
+  <span><${By} song=${song} /></span><span>${count(song.plays, "play")}</span></li>`)}</ol>`;
 
 export const SongList = ({ songs }) => html`<ol class="list">${songs.map((song, i) => html`<li key=${song.uri}>
   <span class="rank">${i + 1}</span><${Picture} src=${song.cover} />
-  <span class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${ArtistLink} name=${song.artist} /></span></span>
+  <span class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${By} song=${song} /></span></span>
   <span>${count(song.plays, "play")}</span></li>`)}</ol>`;
 
 /** Faces in one row, or in as many as needed with `grid`. */

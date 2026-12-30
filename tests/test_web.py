@@ -407,7 +407,7 @@ def test_the_year_after_an_obsession(tmp_path):
 def test_a_mosaic_shows_each_song_once():
     names = ["Song", "Song - DJ Edit", "Other", "None", "Same album"]
     covers = ["/1", "/2", "/3", None, "/3"]
-    songs = [Song(name=n, artist="A", uri=n, plays=1, cover=c) for n, c in zip(names, covers, strict=True)]
+    songs = [Song(name=n, artist="A", credits=[], uri=n, plays=1, cover=c) for n, c in zip(names, covers, strict=True)]
     assert different_covers(songs, 9) == ["/1", "/3"]
 
 
@@ -493,6 +493,24 @@ def test_any_release_leads_to_its_song_and_artist(tmp_path):
     assert get(client, "song", id="single")["song"]["uri"] == "spotify:track:album"
     assert get(client, "artist", id="Other")["artist"]["name"] == "Main"
     assert get(client, "artist", id="Main")["profile"]["plays"] == 45
+
+
+def test_a_song_has_all_its_artists(tmp_path):
+    """Those without a page of their own aren't linked, and names are written as in the export."""
+    names = {"a": ["MAIN", "Known Guest", "New Guest"], "b": ["Known Guest"]}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    tracks = {
+        f"spotify:track:{track}": {"duration_ms": 200_000, "artists": [{"uri": n, "name": n} for n in credits]}
+        for track, credits in names.items()
+    }
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    client = site(history_from(tmp_path, plays("a", 1, 20, "Main") + plays("b", 2, 5, "Known Guest", 2025)))
+    everybody = [("Main", True), ("Known Guest", True), ("New Guest", False)]
+    song = get(client, "song", id="a")["song"]
+    assert song["artist"] == "Main" and [(one["name"], one["page"]) for one in song["credits"]] == everybody
+    songs = get(client, "compare", period="2024", id="2025")["songs"]
+    assert [(one["name"], one["page"]) for one in songs["more"][0]["credits"]] == everybody
 
 
 def test_search(client):

@@ -4,7 +4,7 @@ import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { compared, Defining, Facts, facts, Listening, Mosaic, PlainHead } from "./shared.js";
-import { ArtistLink, Artists, Picture, SongLink, SongList } from "./songs.js";
+import { Artists, By, Picture, SongLink, SongList } from "./songs.js";
 
 export function EraHead({ page, choices, go }) {
   const { period, era } = page;
@@ -32,7 +32,7 @@ export function EraOverview({ page, go }) {
     ${era.obsessions.length > 0 && html`<section><h2>Obsessions that began here</h2>
       <ul class="weeks">${era.obsessions.map((found) => html`<li key=${found.uri}>
         <${Picture} src=${found.cover} />
-        <span class="what"><${SongLink} uri=${found.uri}><b>${found.name}</b><//><span><${ArtistLink} name=${found.artist} /></span>
+        <span class="what"><${SongLink} uri=${found.uri}><b>${found.name}</b><//><span><${By} song=${found} /></span>
           <${Link} to="/" period=${`${found.first}..${found.last}`}>${count(found.plays, "play")} in the week from ${day(found.first)}<//></span></li>`)}</ul>
       <p class="more"><${Link} to="/timeline" period=${period.id}>See them on the timeline<//></p>
     </section>`}

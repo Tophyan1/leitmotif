@@ -1,6 +1,6 @@
 // The year after an obsession: a small chart per song, in three groups.
 import { count, html, useState } from "./lib.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, Picture, SongLink } from "./songs.js";
 
 const FIRST = 8; // charts per group before you ask for all
 const GROUPS = [
@@ -13,7 +13,7 @@ function Chart({ song, middle }) {
   const values = [song.plays, ...song.months], top = Math.max(...values, 1), last = values.length - 1;
   const line = (points) => points.map((value, i) => `${i ? "L" : "M"}${(i / last) * 100} ${100 - Math.min(value, 1) * 100}`).join("");
   return html`<li>
-    <div class="fade-song"><${Picture} src=${song.cover} /><div><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${ArtistLink} name=${song.artist} /></span></div></div>
+    <div class="fade-song"><${Picture} src=${song.cover} /><div><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${By} song=${song} /></span></div></div>
     <div class="fade" role="img" aria-label=${`${count(song.plays, "play")} in its best week, then per 30 days: ${song.months.join(", ")}`}>
       <b>${top}</b><b>0</b>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="middle" d=${line(middle.map((share) => (share * song.plays) / top))} /><path d=${line(values.map((value) => value / top))} /></svg>

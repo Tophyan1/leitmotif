@@ -3,7 +3,7 @@ import { useTone } from "./colour.js";
 import { day, duration, html, number, percent } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { PlainHead } from "./shared.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { ArtistLink, By, Picture, SongLink } from "./songs.js";
 
 const amount = (n) => (n < 10 ? String(Math.round(n * 10) / 10) : number(n));
 const WRITTEN = { hours: amount, number: (n, whole) => (whole ? number(n) : amount(n)), minutes: (n) => duration(Math.round(n)), share: percent };
@@ -30,7 +30,7 @@ function More({ title, items, unit, here, there, most }) {
   const at = (n) => `${(n / most) * 100}%`;
   return html`<div><h3>${title}</h3>${!items.length && html`<p class="note">Nothing.</p>`}<ol class="list">${items.map((item) => html`<li key=${item.uri ?? item.name}>
     <span class=${item.uri ? "thumb" : "thumb round"}><${Picture} src=${item.picture} /></span>
-    <span class="what">${item.uri ? html`<${SongLink} uri=${item.uri}><b>${item.name}</b><//><span><${ArtistLink} name=${item.artist} /></span>` : html`<${ArtistLink} name=${item.name}><b>${item.name}</b><//>`}</span>
+    <span class="what">${item.uri ? html`<${SongLink} uri=${item.uri}><b>${item.name}</b><//><span><${By} song=${item} /></span>` : html`<${ArtistLink} name=${item.name}><b>${item.name}</b><//>`}</span>
     <span class="gap" aria-hidden="true"><i style=${{ left: at(Math.min(item.one, item.other)), width: at(Math.abs(item.one - item.other)) }}></i>
       <u class="then" style=${{ left: at(item.other) }}></u><u style=${{ left: at(item.one) }}></u></span>
     <span class="amounts"><b>${amount(item[here])}</b> vs ${amount(item[there])} ${unit}</span></li>`)}</ol></div>`;

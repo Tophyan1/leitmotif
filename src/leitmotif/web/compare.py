@@ -131,6 +131,7 @@ def _movers(
             Mover(
                 name=cards.text(r.name if song else r.Index),
                 artist=cards.text(r.artist) if song else None,
+                credits=cards.credits_of(library, r.Index, r.artist) if song else [],
                 uri=r.Index if song else None,
                 picture=library.cover_address(r.Index) if song else library.picture_address(r.Index),
                 one=round(r.one, 2),

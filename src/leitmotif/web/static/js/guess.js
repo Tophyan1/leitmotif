@@ -2,7 +2,7 @@
 import { useTone } from "./colour.js";
 import { html, keep, kept, Link, longMonth, useEffect, useRef, useState } from "./lib.js";
 import { PlainHead } from "./shared.js";
-import { Picture } from "./songs.js";
+import { byText, Picture } from "./songs.js";
 
 const ROUNDS = 10, CHOICES = 4;
 function shuffled(list) {
@@ -44,7 +44,7 @@ function Game({ page }) {
   return html`<section class="guess">
     <p class="note">Round ${shown + 1} of ${rounds.length}, ${right} right so far</p>
     <h2 tabindex="-1" ref=${title}>In which year did you play these most?</h2>
-    <ol class="trio large">${question.songs.map((song) => html`<li key=${song.uri}><${Picture} big src=${song.cover} /><b>${song.name}</b><span>${song.artist}</span></li>`)}</ol>
+    <ol class="trio large">${question.songs.map((song) => html`<li key=${song.uri}><${Picture} big src=${song.cover} /><b>${song.name}</b><span>${byText(song)}</span></li>`)}</ol>
     <div class="answers" role="group" aria-label="Years">${round.years.map((year) => { const mark = answer && (year === question.year ? "right" : year === answer ? "wrong" : ""); return html`
       <button type="button" key=${year} class=${mark || null} disabled=${Boolean(answer)} onClick=${() => change({ ...game, answers: [...answers, year] })}>${mark === "right" ? "✓ " : mark === "wrong" ? "✗ " : ""}${year}</button>`; })}</div>
     <p class="told" role="status">${answer && html`<b>${answer === question.year ? "Right!" : `No, it was ${question.year}.`}</b> You played all three a lot in <${Link} to="/" period=${question.period}>${longMonth(`${question.period}-01`)}<//>.`}</p>

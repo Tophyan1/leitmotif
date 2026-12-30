@@ -1,7 +1,7 @@
 // Which eras sound alike: a triangle of squares, era against era, and the songs that two of them share.
 import { AsTable } from "./charts.js";
 import { count, html, number, percent, useState } from "./lib.js";
-import { ArtistLink, Picture, SongLink } from "./songs.js";
+import { By, Picture, SongLink } from "./songs.js";
 
 const STEPS = [0.08, 0.2, 0.35, 0.55]; // most eras have little in common, so equal steps would hide the differences
 const shade = (like) => 20 * (STEPS.filter((step) => like >= step).length + 1);
@@ -24,7 +24,7 @@ export function Alike({ eras, pairs }) {
       <div role="status"><h3>${earlier} and ${later}</h3>
         <p class="note under">${percent(open.like)} alike, with ${count(open.shared, "song")} in common. ${most === open ? `No era before ${later} is more like it.` : `Of the eras before it, ${eras[most.earlier].label} is most like ${later} (${percent(most.like)}).`}</p>
         <ol class="list">${open.songs.map((song) => html`<li key=${song.uri}><${Picture} src=${song.cover} />
-          <span class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${ArtistLink} name=${song.artist} /></span></span>
+          <span class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${By} song=${song} /></span></span>
           <span>${number(song.plays_earlier)} and ${count(song.plays_later, "play")}</span></li>`)}</ol></div>
     </div></section>`;
 }

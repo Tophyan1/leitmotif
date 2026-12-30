@@ -6,14 +6,14 @@ import { count, html } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { Places } from "./places.js";
 import { compared, Defining, Facts, facts, Listening } from "./shared.js";
-import { Artists, Picture, SongWall } from "./songs.js";
+import { Artists, byText, Picture, SongWall } from "./songs.js";
 import { Soundtrack } from "./soundtrack.js";
 import { ThisWeek } from "./week.js";
 import { ThroughTheYear } from "./year.js";
 
 function lead({ numbers, comparison, songs, period }) {
   const top = songs[0];
-  return html`${count(numbers.hours, "hour")} of music${compared(comparison)}. The song you played most${period.kind === "all" ? "" : " then"}: ${top.name} by ${top.artist}, ${top.plays === 1 ? "once" : count(top.plays, "time")}.`;
+  return html`${count(numbers.hours, "hour")} of music${compared(comparison)}. The song you played most${period.kind === "all" ? "" : " then"}: ${top.name} by ${byText(top)}, ${top.plays === 1 ? "once" : count(top.plays, "time")}.`;
 }
 
 /** An era and a day have their own top and page; any other period has these. */
