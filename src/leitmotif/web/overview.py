@@ -11,7 +11,7 @@ from leitmotif.localtime import country_zones
 from leitmotif.overview import listening, overview, top_artists, top_songs
 from leitmotif.patterns import plays_by_hour
 from leitmotif.periods import DAY, Period
-from leitmotif.web.eras import era_story
+from leitmotif.web.eras import DEFINING_SONGS, defining_songs, era_story
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import (
     Artist,
@@ -22,10 +22,12 @@ from leitmotif.web.models import (
     EraSet,
     History,
     MissingDetails,
+    MonthTop,
     Numbers,
     Overview,
     PeriodInfo,
     Song,
+    YearStory,
 )
 from leitmotif.web.periods import period_info
 
@@ -73,7 +75,36 @@ def overview_of(library: Library, text: str) -> Overview:
     found = library.once(
         ("overview", about.model_dump_json(), period, compared), lambda: _overview(library, about, period, compared)
     )
-    return found.model_copy(update={"era": era_story(library, calendar, period)}) if found.numbers else found
+    if found.numbers is None:
+        return found
+    return found.model_copy(update={"era": era_story(library, calendar, period), "year": year_story(library, period)})
+
+
+def year_story(library: Library, period: Period) -> YearStory | None:
+    """How this year went; None for any other period."""
+    if period.kind != "year":
+        return None
+    return library.once(
+        ("year", period.start),
+        lambda: YearStory(
+            months=_month_tops(library, period), defining=defining_songs(library, period)[:DEFINING_SONGS]
+        ),
+    )
+
+
+def _month_tops(library: Library, year: Period) -> list[MonthTop]:
+    plays = library.plays(year)
+    songs: list[Any] = list(top_songs(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
+    artists: list[Any] = list(top_artists(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
+    song_of = {row.Index: _song(library, row) for row in songs}
+    artist_of = {row.Index: _artist(library, row) for row in artists}
+    first = max(year.start, library.first.replace(day=1))
+    return [
+        MonthTop(
+            period=f"{month:%Y-%m}", start=f"{month:%Y-%m-%d}", song=song_of.get(month), artist=artist_of.get(month)
+        )
+        for month in pd.date_range(first, min(year.end - DAY, library.last), freq="MS")
+    ]
 
 
 def _overview(library: Library, about: PeriodInfo, period: Period, compared: Period | None) -> Overview:
@@ -95,21 +126,23 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         unit=unit,
         bars=bars(listening(plays, FREQ[unit]), unit, start, end),
         week=week_hours(plays),
-        songs=[
-            Song(
-                name=_text(s.name),
-                artist=_text(s.artist),
-                uri=s.spotify_track_uri,
-                plays=s.plays,
-                cover=library.cover_address(s.spotify_track_uri),
-            )
-            for s in songs
-        ],
-        artists=[
-            Artist(name=_text(a.artist), hours=round(a.hours, 1), picture=library.picture_address(a.artist))
-            for a in artists
-        ],
+        songs=[_song(library, row) for row in songs],
+        artists=[_artist(library, row) for row in artists],
     )
+
+
+def _song(library: Library, row: Any) -> Song:
+    return Song(
+        name=_text(row.name),
+        artist=_text(row.artist),
+        uri=row.spotify_track_uri,
+        plays=row.plays,
+        cover=library.cover_address(row.spotify_track_uri),
+    )
+
+
+def _artist(library: Library, row: Any) -> Artist:
+    return Artist(name=_text(row.artist), hours=round(row.hours, 1), picture=library.picture_address(row.artist))
 
 
 def numbers_of(plays: pd.DataFrame) -> Numbers:

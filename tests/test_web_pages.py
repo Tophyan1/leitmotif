@@ -214,6 +214,28 @@ def test_an_era_has_its_own_page(page, address):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
+def test_the_story_of_a_year(page, address):
+    page.goto(f"{address}/?period=2023")
+    story = page.locator("section", has=page.get_by_role("heading", name="Through the year"))
+    expect(story.locator(".year-months > li")).to_have_count(12)
+    expect(story.locator(".year-months > li").nth(1)).to_contain_text("No music")
+    bands = story.locator(".year-eras li")
+    expect(bands).to_have_count(2)
+    first, second = (bands.nth(n).bounding_box() for n in range(2))
+    assert (
+        first["x"] + first["width"] <= second["x"] and second["width"] > first["width"]
+    )  # January to May, then to December
+    headings = page.locator("main h2").all_text_contents()
+    assert headings[:4] == ["Through the year", "Most played songs", "Songs that define it", "Most time with"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    story.get_by_role("link", name="Winter songs").click()
+    expect(page.locator("h1")).to_have_text("Winter songs")
+    page.go_back()
+    story.get_by_role("link", name="April").click()
+    expect(page.locator("h1")).to_have_text("April 2023")
+    expect(page.get_by_role("heading", name="Through the year")).to_have_count(0)
+
+
 def test_between_eras(page, address):
     page.goto(address)
     gap = page.get_by_role("button", name="Between eras: 1 Feb 2024")
