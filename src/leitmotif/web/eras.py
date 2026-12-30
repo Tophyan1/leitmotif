@@ -4,6 +4,7 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.era_likeness import in_common, likeness
 from leitmotif.era_ranking import era_ranking
 from leitmotif.eras import Era
 from leitmotif.export import counted
@@ -11,7 +12,7 @@ from leitmotif.overview import overview, top_artists
 from leitmotif.periods import DAY, Calendar, Period
 from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library
-from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
+from leitmotif.web.models import EraCard, EraCards, EraPair, Eras, EraStory, SharedSong, Song
 from leitmotif.web.periods import period_info
 from leitmotif.web.playlists import playlist_of
 from leitmotif.web.shared import days_covered, different_covers
@@ -22,6 +23,7 @@ MOSAIC = 9  # covers beside an era's title
 CARD_COVERS = 4
 RANKED = 40  # enough for that many different covers, as songs can share one
 OBSESSIONS = 8
+SHARED = 6  # songs shown of what two eras have in common
 
 
 def eras_page(library: Library, text: str) -> Eras:
@@ -30,10 +32,40 @@ def eras_page(library: Library, text: str) -> Eras:
     return Eras(
         period=period_info(calendar, calendar.period(text)),
         sets=[
-            EraCards(label=ERA_LABELS[name], eras=[_card(library, era) for era in calendar.eras(name)])
+            EraCards(label=ERA_LABELS[name], eras=[_card(library, era) for era in eras], pairs=_pairs(library, eras))
             for name in calendar.era_sets
+            for eras in [calendar.eras(name)]
         ],
     )
+
+
+def _pairs(library: Library, eras: list[Period]) -> list[EraPair]:
+    """Every era with each one before it."""
+
+    def calculate() -> list[EraPair]:
+        counts = [counted(library.plays(era))["spotify_track_uri"].astype("object").value_counts() for era in eras]
+        like = likeness(counts)
+        return [
+            EraPair(
+                earlier=a, later=b, like=round(float(like[a, b]), 4), shared=len(both), songs=_shared(library, both)
+            )
+            for b in range(len(eras))
+            for a in range(b)
+            for both in [in_common(counts[a], counts[b])]
+        ]
+
+    return library.once(("alike", *((era.start, era.end) for era in eras)), calculate)
+
+
+def _shared(library: Library, both: pd.DataFrame) -> list[SharedSong]:
+    rows: list[Any] = list(both.head(SHARED).itertuples())
+    names = library.song_names
+    return [
+        cards.song(
+            SharedSong, library, r.Index, *names[r.Index], r.one + r.other, plays_earlier=r.one, plays_later=r.other
+        )
+        for r in rows
+    ]
 
 
 def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory | None:

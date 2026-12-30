@@ -11,7 +11,7 @@ import pandas as pd
 
 from leitmotif.discovery import regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
-from leitmotif.export import ARTIST, tracks_only
+from leitmotif.export import ARTIST, TITLE, tracks_only
 from leitmotif.genres import artist_genres
 from leitmotif.localtime import country_zones, local_times, play_starts
 from leitmotif.lookup import song_table
@@ -162,19 +162,35 @@ class Library:
         return self.once("session plays", lambda: session_plays(self.merged))
 
     @property
+    def local_times(self) -> pd.DataFrame | None:
+        """Country and local time of each music play (`localtime.local_times`); None if the export has no countries."""
+
+        def calculate() -> pd.DataFrame | None:
+            known = self.music["conn_country"].isin(country_zones().keys()).any()
+            return local_times(self.music) if known else None
+
+        return self.once("local times", calculate)
+
+    @property
     def local(self) -> pd.Series | None:
         """When each music play started by the clock on the wall; None if the export has no countries."""
-
-        def calculate() -> pd.Series | None:
-            known = self.music["conn_country"].isin(country_zones().keys()).any()
-            return local_times(self.music)["local"] if known else None
-
-        return self.once("local", calculate)
+        times = self.local_times
+        return None if times is None else times["local"]
 
     @property
     def skipped(self) -> pd.Series:
         """Whether each music play was skipped."""
         return self.once("skipped", lambda: early_skips(self.music))
+
+    @property
+    def song_names(self) -> dict[str, tuple[Any, Any]]:
+        """The title and artist of every song, by its URI."""
+
+        def calculate() -> dict[str, tuple[Any, Any]]:
+            songs = self.merged.drop_duplicates("spotify_track_uri")
+            return dict(zip(songs["spotify_track_uri"], zip(songs[TITLE], songs[ARTIST], strict=True), strict=True))
+
+        return self.once("song names", calculate)
 
     def songs(self, period: Period) -> pd.DataFrame:
         """Every song played in `period` (`lookup.song_table`), most played first."""

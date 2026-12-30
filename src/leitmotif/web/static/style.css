@@ -448,6 +448,25 @@ h3 { margin: 0 0 16px; font: 900 19px/1.2 var(--display); }
 .told { margin-top: 14px; font-size: 17px; }
 .told a { text-decoration: none; }
 .told a:hover { text-decoration: underline; }
+/* Which eras sound alike */
+.alike { display: grid; grid-template-columns: minmax(0, 660px) minmax(240px, 1fr); gap: 24px 56px; }
+.matrix { display: grid; grid-template-columns: 170px repeat(var(--eras), minmax(0, 1fr)); gap: 2px; align-items: center; font-size: 13px; }
+.matrix .hour { height: auto; aspect-ratio: 1; }
+.matrix [aria-pressed="true"] { outline: 3px solid var(--ink); }
+.era-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.era-name em { font-style: normal; }
+.self { font-size: 12px; text-align: center; color: var(--muted); }
+/* Where you were */
+.stays { margin-top: 24px; }
+.stays .calendar { margin-bottom: 10px; }
+.stays .calendar > b { padding-top: 18px; }
+.at-home { position: relative; height: 38px; }
+.at-home::before { content: ""; position: absolute; inset: 24px 0 4px; background: var(--soft); border-radius: 3px; }
+.stay { position: absolute; top: 0; height: 34px; text-align: left; font-size: 13px; }
+.stay span { display: block; height: 24px; padding: 2px 6px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stay i { display: block; height: 10px; min-width: 6px; background: var(--one); border-radius: 3px; }
+.stay:hover i, .stay[aria-pressed="true"] i { background: var(--ink); }
+.told + .wall { margin-top: 16px; }
 /* A cover per month */
 .soundtrack { max-width: 1100px; }
 .soundtrack > div { display: grid; grid-template-columns: 52px repeat(12, minmax(0, 1fr)); gap: 6px; align-items: center; margin-bottom: 6px; }
@@ -507,7 +526,7 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
 @media (max-width: 899px) {
   .music :is(.first, .last, .artist, .over-time) { display: none; }
   .music small { display: block; }
-  .two, .topic { grid-template-columns: minmax(0, 1fr); }
+  .two, .topic, .alike { grid-template-columns: minmax(0, 1fr); }
   .head { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 32px; }
   .longest { columns: 1; }
   .records { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
@@ -565,6 +584,8 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .soundtrack > div { grid-template-columns: 34px repeat(12, minmax(0, 1fr)); gap: 3px; margin-bottom: 3px; }
   .soundtrack b { font-size: 13px; }
   .week-years { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .matrix { grid-template-columns: 24px repeat(var(--eras), minmax(0, 1fr)); }
+  .era-name em { display: none; }
   .comeback { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; }
   .way em { display: none; }
   .away { display: inline; }

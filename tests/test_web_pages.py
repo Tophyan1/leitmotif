@@ -579,6 +579,32 @@ def other_site(tmp_path):
             thread.join()
 
 
+def test_where_you_were_is_hidden_until_asked_for(page, other_site):
+    away = [r | {"conn_country": "BE"} for r in plays("there", 6, 12)]
+    address = other_site(plays("a", 1, 28) + plays("a", 3, 28) + away)
+    asked = []
+    page.on("request", lambda request: asked.append(request.url))
+    page.goto(address)
+    button = page.get_by_role("button", name="Show countries")
+    expect(button).to_be_visible()
+    assert "Belgium" not in page.content() and not any("places" in url and "/api/" in url for url in asked)
+    button.click()
+    page.locator(".stay").click()
+    expect(page.locator(".told")).to_contain_text("Belgium, 1 Jun to 12 Jun 2024: 12 days")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("button", name="Hide countries").click()
+    expect(page.locator(".stay")).to_have_count(0)
+
+
+def test_pressing_two_eras(page, address):
+    page.goto(f"{address}/eras")
+    square = page.locator(".matrix button").first
+    square.click()
+    expect(square).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".alike h3")).to_have_text(square.get_attribute("aria-label"))
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
 def test_comebacks_and_this_week(page, other_site):
     records = [r for year in (2022, 2023, 2024) for r in plays("always", 2, 28, "A", year)]
     returned = plays("back", 1, 12, "B", 2022) + plays("back", 6, 6, "B", 2023) + plays("more", 1, 12, "C", 2022)

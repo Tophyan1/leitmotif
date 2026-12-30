@@ -4,6 +4,7 @@ import { DayHead, DayOverview, isDay } from "./day.js";
 import { EraHead, EraOverview } from "./eras.js";
 import { count, html } from "./lib.js";
 import { Picker, span } from "./periods.js";
+import { Places } from "./places.js";
 import { compared, Defining, Facts, facts, Listening } from "./shared.js";
 import { Artists, Picture, SongWall } from "./songs.js";
 import { Soundtrack } from "./soundtrack.js";
@@ -37,6 +38,7 @@ function PeriodHead({ page, choices, go }) {
 }
 
 function PeriodOverview({ page, choices, go }) {
+  const { period } = page;
   if (!page.numbers) return html`<p class="message">Choose another period above.</p>`;
   return html`
     ${page.year && html`<${ThroughTheYear} page=${page} choices=${choices} go=${go} />`}
@@ -46,5 +48,6 @@ function PeriodOverview({ page, choices, go }) {
     ${page.year && html`<${Defining} songs=${page.year.defining} />`}
     <section><h2>Most time with</h2><${Artists} artists=${page.artists} /></section>
     <${Listening} page=${page} go=${go} withoutMonths=${Boolean(page.year)} />
-    ${page.calendar && html`<${EveryDay} calendar=${page.calendar} />`}`;
+    ${page.calendar && html`<${EveryDay} calendar=${page.calendar} />`}
+    ${page.week && (page.year || page.calendar) && html`<${Places} key=${`places ${period.id}`} year=${page.year ? period.id : null} />`}`;
 }

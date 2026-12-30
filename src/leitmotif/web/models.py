@@ -155,9 +155,44 @@ class EraCard(BaseModel):
     covers: list[str]
 
 
+class SharedSong(Song):
+    """`plays` is of both eras together."""
+
+    plays_earlier: int
+    plays_later: int
+
+
+class EraPair(BaseModel):
+    """Two eras by their place in the set, and what they have in common."""
+
+    earlier: int
+    later: int
+    like: float  # from 0 to 1
+    shared: int  # songs played in both
+    songs: list[SharedSong]  # those played most in both
+
+
 class EraCards(BaseModel):
     label: str
     eras: list[EraCard]
+    pairs: list[EraPair]
+
+
+class Stay(BaseModel):
+    """Days outside your usual country, and what you played then."""
+
+    countries: list[str]  # two-letter codes, most played in first
+    first: str
+    last: str
+    period: str
+    minutes: int  # of music
+    songs: list[Song]
+
+
+class Places(BaseModel):
+    first: str  # of the history
+    last: str
+    stays: list[Stay]
 
 
 class Eras(BaseModel):

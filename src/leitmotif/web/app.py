@@ -29,6 +29,7 @@ from leitmotif.web.models import (
     History,
     Made,
     Overview,
+    Places,
     PlaylistPage,
     Playlists,
     Records,
@@ -39,6 +40,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
+from leitmotif.web.places import places_of
 from leitmotif.web.playlists import NotSaved, check_of, make, playlist_page, playlists_page, update
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
@@ -113,6 +115,10 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/eras")
     def eras(period: str = "all") -> Eras:
         return eras_page(library, period)
+
+    @app.get("/api/places")
+    def places() -> Places:
+        return places_of(library)
 
     @app.get("/api/songs")
     def songs(period: str = "all", id: str = "") -> Songs:
