@@ -28,7 +28,7 @@ from leitmotif.web.models import (
     YearStory,
 )
 from leitmotif.web.periods import period_info
-from leitmotif.web.shared import FREQ, Unit, bars, days_covered, numbers_of, week_hours
+from leitmotif.web.shared import FREQ, bars, days_covered, numbers_of, shown_days, week_hours
 
 MIN_COMPARED_PLAYS = 50
 
@@ -106,9 +106,7 @@ def _month_tops(library: Library, year: Period) -> list[MonthTop]:
 
 def _overview(library: Library, about: PeriodInfo, period: Period, compared: Period | None) -> Overview:
     plays = library.plays(period)
-    start = max(period.start, library.regular) if period.kind == "all" else period.start
-    end = min(period.end - DAY, library.last)
-    unit = _unit((end - start).days + 1)
+    unit, start, end = shown_days(library, period)
     if counted(plays).empty:
         return Overview(
             period=about, numbers=None, comparison=None, unit=unit, bars=[], week=None, songs=[], artists=[]
@@ -146,11 +144,6 @@ def _comparison(library: Library, period: Period, numbers: Numbers, compared: Pe
     if per_day:
         change *= days_covered(library, compared) / days_covered(library, period)
     return Comparison(label=compared.label, change=change - 1, per_day=per_day, shortened=compared.shortened)
-
-
-def _unit(days: int) -> Unit:
-    """What a bar of the listening chart is, so that there are neither too few nor too many."""
-    return "day" if days <= 62 else "month" if days <= 1200 else "year"
 
 
 def _iso(day: dt.date) -> str:

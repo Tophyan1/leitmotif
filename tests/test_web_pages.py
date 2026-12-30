@@ -290,6 +290,7 @@ def test_the_timeline(page, address):
     page.go_back()
     page.get_by_role("button", name="Best 90 days").click()
     expect(page.get_by_text("their best 90 days")).to_be_visible()
+    expect(page.get_by_text("Weighted plays in 90 days")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
@@ -297,6 +298,11 @@ def test_lists(page, address):
     page.goto(f"{address}/songs")
     rows = page.locator(".music tbody tr")
     expect(rows).to_have_count(14)
+    shapes = page.locator(".music .shape")
+    expect(shapes).to_have_count(14)
+    assert re.fullmatch(r"Most in \w+ \d{4}: \d+ plays?", shapes.first.get_attribute("data-tip"))
+    amounts = [bar.evaluate("e => parseFloat(e.style.width)") for bar in page.locator(".music .amount").all()]
+    assert amounts[0] == 100 and amounts == sorted(amounts, reverse=True)
     page.get_by_label("Sort by").select_option("name")
     expect(rows.nth(1)).to_contain_text("Song binge")
     page.get_by_label("Filter").fill("sóng S1")
@@ -340,6 +346,25 @@ def test_the_milestones_of_a_song(page, address):
     page.goto(f"{address}/artist?id=Binge")
     expect(page.locator("h1")).to_have_text("Binge")
     expect(page.get_by_role("heading", name="Milestones")).to_have_count(0)
+
+
+def test_the_total_of_a_song_passes_its_milestones(page, address):
+    page.goto(f"{address}/song?id=x&period=2024")
+    expect(page.get_by_role("heading", name="Plays per month")).to_be_visible()  # first
+    expect(page.locator(".total")).to_have_count(0)
+    page.get_by_role("button", name="Total so far").click()
+    expect(page.locator(".total .end")).to_have_text("100 plays")
+    dots = page.locator(".reached")
+    expect(dots).to_have_count(3)
+    heights = [dot.bounding_box()["y"] for dot in dots.all()]
+    assert heights == sorted(heights, reverse=True) and len(set(heights)) == 3
+    assert page.locator(".within").count() == 9  # January to September
+    page.get_by_role("button", name="Per month").click()
+    expect(page.locator(".months-chart .bar").first).to_be_attached()
+    page.goto(f"{address}/artist?id=Binge")
+    page.get_by_role("button", name="Total so far").click()
+    expect(page.locator(".total .end")).to_have_text("15 plays")
+    expect(dots).to_have_count(0)
 
 
 def test_a_song_and_its_artist(page, address):
@@ -530,6 +555,11 @@ def test_comparing(page, address):
     expect(page.locator(".versions tbody tr")).to_have_count(11)
     expect(page.get_by_role("heading", name="More in 2024")).to_have_count(2)
     assert page.locator(".list .picture").first.bounding_box()["width"] == 44
+    expect(page.locator(".gap-key").first).to_have_text(re.compile(r"2024\s+2023"))
+    for title, now_is_right in (("More in 2024", True), ("More in 2023", False)):
+        for row in page.locator(f"div:has(> h3:text-is('{title}')) .gap").all():
+            then, now = (row.locator(dot).bounding_box()["x"] for dot in ("u.then", "u:not(.then)"))
+            assert (now > then) == now_is_right
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     page.get_by_label("Compare with", exact=True).select_option("era:detected:2023-01-01")
     expect(page.get_by_text("the average per 30 days")).to_be_visible()

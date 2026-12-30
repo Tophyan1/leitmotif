@@ -1,6 +1,6 @@
 // The lists of all songs and artists, as a table or as pictures.
 import { useTone } from "./colour.js";
-import { count, day, html, keep, kept, Link, number, plain, useEffect, useMemo, useRef, useState } from "./lib.js";
+import { count, day, html, keep, kept, Link, month, number, plain, shortMonth, useEffect, useMemo, useRef, useState } from "./lib.js";
 import { Picker } from "./periods.js";
 import { ArtistLink, Artists, Picture, SongLink, SongWall } from "./songs.js";
 
@@ -8,6 +8,22 @@ const STEP = 100; // rows that are added at a time
 const text = (key) => (a, b) => a[key].localeCompare(b[key], "en", { sensitivity: "base" });
 const value = (key) => (a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0);
 const hoursOf = (h) => (h < 10 ? h.toFixed(1) : number(h));
+
+/** A row's plays over the period, on a scale of its own: the line shows when, the bar in the next column how much. */
+function Shape({ row, page: { unit, times } }) {
+  const plays = row.over_time, most = Math.max(...plays), at = plays.indexOf(most);
+  if (!(most > 0)) return null; // only played before regular listening began
+  const label = unit === "year" ? times[at].slice(0, 4) : (unit === "month" ? month : day)(times[at]);
+  const x = (i) => 2 + (i / (plays.length - 1)) * 96, y = (n) => 28 - (n / most) * 24;
+  const tip = `Most ${unit === "day" ? "on" : "in"} ${label}: ${count(most, "play")}`;
+  return html`<svg class="shape" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label=${tip} data-tip=${tip}>
+    <rect width="100" height="30" /><path d=${plays.map((n, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(n).toFixed(1)}`).join("")} /></svg>`;
+}
+function shapeColumn({ unit, times }) {
+  const [first, last] = [times[0], times.at(-1)], oneYear = first.slice(0, 4) === last.slice(0, 4);
+  const label = unit === "year" ? `${first.slice(0, 4)} to ${last.slice(0, 4)}` : unit === "month" && oneYear ? `${shortMonth(first)} to ${shortMonth(last)}` : "Over time";
+  return { key: "over-time", label, cell: (row, page) => html`<${Shape} row=${row} page=${page} />` };
+}
 
 // `down`: starts with the highest
 const NAME = { key: "name", label: "Name", compare: text("name") };
@@ -48,6 +64,11 @@ function List({ page, kind }) {
   const change = (more) => setList((old) => ({ ...old, length: STEP, ...more }));
   useEffect(() => keep(list), [list, page]);
 
+  const columns = useMemo(() => {
+    const at = kind.columns.findIndex((column) => column.key === "plays");
+    return page.times.length < 2 ? kind.columns : [...kind.columns.slice(0, at), shapeColumn(page), ...kind.columns.slice(at)];
+  }, [page]);
+  const most = useMemo(() => Math.max(...page.rows.map((row) => row[kind.sort])), [page]);
   const searchable = useMemo(() => page.rows.map((row, i) => ({ row, rank: i + 1, words: plain(kind.words(row)) })), [page]);
   const shown = useMemo(() => {
     const wanted = plain(list.filter).split(/\s+/).filter(Boolean);
@@ -78,13 +99,13 @@ function List({ page, kind }) {
     </div>
     ${view === "grid" ? kind.grid(rows.map(({ row }) => row)) : html`<table class="music">
       <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th>
-        ${kind.columns.map((column) => html`<th scope="col" class=${column.key} aria-sort=${column.key !== list.sort ? null : list.down ? "descending" : "ascending"}>
+        ${columns.map((column) => !column.compare ? html`<th scope="col" class=${column.key}>${column.label}</th>` : html`<th scope="col" class=${column.key} aria-sort=${column.key !== list.sort ? null : list.down ? "descending" : "ascending"}>
           <button type="button" onClick=${() => sortBy(column)}>${column.label}</button></th>`)}</tr></thead>
       <tbody>${rows.map(({ row, rank }) => html`<tr key=${kind.id(row)}>
         <td class="rank">${rank}</td>
-        ${kind.columns.map((column) => column.key === "name"
+        ${columns.map((column) => column.key === "name"
           ? html`<th scope="row" class="name"><span class=${`of-${kind.unit}`}><${Picture} src=${kind.picture(row)} /><span>${kind.link(row)}${row.artist && html`<small>${row.artist}</small>`}</span></span></th>`
-          : html`<td class=${column.key}>${column.cell(row)}</td>`)}</tr>`)}</tbody>
+          : html`<td class=${column.key}>${column.cell(row, page)}${column.key === kind.sort && html`<i class="amount" style=${{ width: `${(row[column.key] / most) * 100}%` }}></i>`}</td>`)}</tr>`)}</tbody>
     </table>`}
     ${shown.length === 0 && html`<p>Nothing matches.</p>`}
     ${rows.length < shown.length && html`<p ref=${more} class="note">Loading more …</p>`}

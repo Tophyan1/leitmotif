@@ -9,6 +9,7 @@ A play counts from 30 seconds; only the skips look at shorter ones too.
 import unicodedata
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from leitmotif.eras import Era, music_eras_only
@@ -119,6 +120,19 @@ def artist_table(plays: pd.DataFrame) -> pd.DataFrame:
     table: pd.DataFrame = by_artist.agg(songs=("spotify_track_uri", "nunique"), **_TOTALS)
     table = table.assign(hours=table["hours"] / MS_PER_HOUR)
     return table.sort_values(["hours", "plays"], ascending=False, kind="stable").reset_index()
+
+
+def plays_over_time(plays: pd.DataFrame, column: str, starts: pd.DatetimeIndex) -> dict[str, list[int]]:
+    """For each song or artist (the values of `column`) its plays from each of `starts` to the next one, or to the end.
+    Those before the first don't count."""
+    listened = counted(plays)
+    began = listened["ts"].dt.tz_localize(None).dt.as_unit("ns")  # some have fractions of a second
+    place = starts.as_unit("ns").searchsorted(began, side="right") - 1
+    known = listened[column].notna().to_numpy() & (place >= 0)
+    codes, items = pd.factorize(listened[column].astype("object")[known])
+    table = np.zeros((len(items), len(starts)), dtype=int)
+    np.add.at(table, (codes, place[known]), 1)
+    return dict(zip(items, table.tolist(), strict=True))
 
 
 def find(profiles: pd.DataFrame, text: str) -> pd.DataFrame:

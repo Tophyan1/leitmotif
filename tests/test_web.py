@@ -274,8 +274,14 @@ def test_lists_have_everything_of_the_period(client):
     songs = get(client, "songs", period="2024")
     assert [(row["name"], row["artist"], row["plays"]) for row in songs["rows"]] == [("Song b", "B", 84)]
     assert (songs["rows"][0]["first"], songs["rows"][0]["last"]) == ("2024-01-01", "2024-02-28")
-    assert len(get(client, "songs")["rows"]) == 3
+    assert songs["unit"] == "day" and len(songs["times"]) == len(songs["rows"][0]["over_time"]) == 59
+    assert sum(songs["rows"][0]["over_time"]) == 84
+    everything = get(client, "songs")
+    assert len(everything["rows"]) == 3 and everything["unit"] == "month" and everything["times"][0] == "2023-01-01"
+    shapes = {row["name"]: row["over_time"] for row in everything["rows"]}
+    assert shapes["Song a"] == [28, 28, 28] + [0] * 11 and sum(shapes["Song stray"]) == 0  # before regular listening
     artists = get(client, "artists")["rows"]
+    assert artists[0]["over_time"] == [28, 28, 28] + [0] * 11
     assert [(row["name"], row["songs"], row["plays"]) for row in artists][:2] == [("A", 1, 84), ("B", 1, 84)]
     assert get(client, "songs", period="2022")["rows"] == get(client, "artists", period="2022")["rows"] == []
 

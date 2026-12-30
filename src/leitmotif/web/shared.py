@@ -1,7 +1,7 @@
 """What more than one page shows, besides songs and artists (`cards`) and shares (`trends`)."""
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Any
 
 import pandas as pd
 
@@ -12,10 +12,9 @@ from leitmotif.patterns import plays_by_hour
 from leitmotif.periods import DAY, Period
 from leitmotif.songs import song_titles
 from leitmotif.web.library import Library
-from leitmotif.web.models import Bar, Numbers, Song
+from leitmotif.web.models import Bar, Numbers, Song, Unit
 from leitmotif.web.trends import rounded
 
-Unit = Literal["day", "month", "year"]
 FREQ: dict[Unit, str] = {"day": "D", "month": "MS", "year": "YS"}
 
 
@@ -49,14 +48,28 @@ def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
     return week
 
 
+def shown_days(library: Library, period: Period) -> tuple[Unit, dt.date, dt.date]:
+    """The first and last day of a chart over `period`, and what a bar (or point) of it is, so that there are neither
+    too few nor too many."""
+    start = max(period.start, library.regular) if period.kind == "all" else period.start
+    end = min(period.end - DAY, library.last)
+    days = (end - start).days + 1
+    return "day" if days <= 62 else "month" if days <= 1200 else "year", start, end
+
+
+def unit_starts(unit: Unit, start: dt.date, end: dt.date) -> pd.DatetimeIndex:
+    """The start of every day, month or year from the one with `start` to the one with `end`."""
+    first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
+    return pd.date_range(first, max(end, first), freq=FREQ[unit])
+
+
 def bars(
     table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date, history_first: dt.date | None = None
 ) -> list[Bar]:
     """A bar for every day, month or year from `start` to `end`, also those without listening. Those that `end`, `start`
     or the history's first day cuts short say so."""
-    first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
     since = max(start, history_first or start)
-    table = table.reindex(pd.date_range(first, max(end, first), freq=FREQ[unit]), fill_value=0)
+    table = table.reindex(unit_starts(unit, start, end), fill_value=0)
     length = {"day": 0, "month": 7, "year": 4}[unit]
     step = {"day": pd.DateOffset(days=1), "month": pd.DateOffset(months=1), "year": pd.DateOffset(years=1)}[unit]
     rows: list[Any] = list(table.itertuples())

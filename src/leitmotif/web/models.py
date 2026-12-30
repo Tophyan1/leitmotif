@@ -7,6 +7,8 @@ from pydantic import BaseModel
 from leitmotif.periods import PeriodKind
 from leitmotif.records import RecordKind
 
+Unit = Literal["day", "month", "year"]
+
 
 class PeriodInfo(BaseModel):
     id: str
@@ -232,6 +234,7 @@ class SongRow(Song):
     hours: float
     first: str  # play in the period, as `last`
     last: str
+    over_time: list[int] = []  # only in lists: the plays from each of their `times`
 
 
 class ArtistRow(Artist):
@@ -239,17 +242,22 @@ class ArtistRow(Artist):
     songs: int
     first: str
     last: str
+    over_time: list[int] = []
 
 
 class Songs(BaseModel):
     period: PeriodInfo
     artist: str | None  # if the list is only of their songs
     rows: list[SongRow]  # most played first
+    unit: Unit
+    times: list[str]  # the start of each day, month or year (`unit`) in the period
 
 
 class Artists(BaseModel):
     period: PeriodInfo
     rows: list[ArtistRow]  # most time first
+    unit: Unit
+    times: list[str]
 
 
 class Found(BaseModel):
@@ -532,7 +540,7 @@ class Overview(BaseModel):
     period: PeriodInfo
     numbers: Numbers | None
     comparison: Comparison | None
-    unit: Literal["day", "month", "year"]
+    unit: Unit
     bars: list[Bar]
     week: list[list[int]] | None  # plays per weekday, from Monday, and hour in local time
     songs: list[Song]
