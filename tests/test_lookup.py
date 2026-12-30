@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.lookup import artist_profiles, find, milestones, plain, song_profiles
+from leitmotif.lookup import artist_profiles, find, milestones, plain, plays_over_time, song_profiles
 from leitmotif.stats import plays as counted_plays
 from leitmotif.stats import top_artists
 
@@ -123,3 +123,13 @@ def test_milestones(tmp_path):
     assert [n for n, _, _ in milestones(pd.concat([history] * 3))] == [10, 50, 100, 200, 300]
     assert [n for n, _, _ in milestones(history.head(5 + 10))] == [10]
     assert milestones(history.head(5 + 9)) == milestones(history.head(0)) == []
+
+
+def test_plays_over_time(tmp_path):
+    records = plays("a", 1, 3, "A") + plays("b", 2, 2, "B") + plays("a", 3, 4, "A") + plays("a", 12, 5, "A", year=2020)
+    history = history_from(tmp_path, [*records, play("2024-02-20T10:00:00Z", "a", ms=29_999, artist="A")])
+    history["ts"] = history["ts"].dt.as_unit("us") + pd.Timedelta(microseconds=123_457)  # as in offline plays
+    months = pd.date_range("2024-01-01", "2024-03-01", freq="MS")
+    found = plays_over_time(history, "spotify_track_uri", months)
+    assert found == {"spotify:track:a": [3, 0, 4], "spotify:track:b": [0, 2, 0]}  # without 2020 and the short play
+    assert plays_over_time(history.iloc[:0], "spotify_track_uri", months) == {}

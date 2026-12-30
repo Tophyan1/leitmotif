@@ -85,10 +85,10 @@ function Chart({ page, choices, found, kind, go }) {
   const { lowest } = KINDS[kind];
   const highest = Math.max(...found.map((one) => one.burst), lowest * 1.5);
   // Room for half a cover above the highest and below the lowest one
-  const y = (burst) => height - BOTTOM - size / 2 - ((burst - lowest) / (highest - lowest)) * (height - TOP - BOTTOM - size);
+  // Every step up multiplies: most obsessions are small, and would be squeezed together at the bottom
+  const y = (burst) => height - BOTTOM - size / 2 - (Math.log(burst / lowest) / Math.log(highest / lowest)) * (height - TOP - BOTTOM - size);
   const x = (ms) => LEFT + ((ms - from) / (to - from)) * (width - LEFT - RIGHT);
-  const step = [1, 2, 5, 10, 20, 50, 100].find((n) => (highest - lowest) / n <= 5) ?? 200;
-  const lines = Array.from({ length: 8 }, (_, i) => (Math.ceil(lowest / step) + i) * step).filter((n) => n <= highest);
+  const lines = [lowest, 10, 20, 50, 100, 200, 500, 1000].filter((n) => n >= lowest && n <= highest);
 
   const show = (one) => (event) => { opener.current = event.currentTarget; setOpen(one); };
   const close = () => { setOpen(null); opener.current?.focus(); };
@@ -98,6 +98,7 @@ function Chart({ page, choices, found, kind, go }) {
   const tip = (one) => `${one.name}, ${one.artist}: ${count(one.plays, "play")} in ${KINDS[kind].days} from ${day(one.first)}`;
 
   return html`<div>
+    <p class="scale-name">Weighted plays in ${KINDS[kind].days}</p>
     <div class="timeline" ref=${element} style=${{ height: `${height}px` }}>
       ${width > 0 && html`
         ${eras.map((era, i) => era.right - era.left > 1 && html`<button type="button" class=${`band ${i % 2 ? "odd" : ""}`} key=${era.id} tabindex="-1" aria-hidden="true"

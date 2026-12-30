@@ -24,12 +24,15 @@ function Figures({ page }) {
   </table>`;
 }
 
-/** What there was more of in one period: the amount there, and in the other. */
-function More({ title, items, unit, here, there }) {
+/** What there was more of in one period: the amount there, and in the other. The gap between the dots is the change. */
+function More({ title, items, unit, here, there, most }) {
+  const at = (n) => `${(n / most) * 100}%`;
   return html`<div><h3>${title}</h3>${!items.length && html`<p class="note">Nothing.</p>`}<ol class="list">${items.map((item) => html`<li key=${item.uri ?? item.name}>
     <span class=${item.uri ? "thumb" : "thumb round"}><${Picture} src=${item.picture} /></span>
     <span class="what">${item.uri ? html`<${SongLink} uri=${item.uri}><b>${item.name}</b><//><span><${ArtistLink} name=${item.artist} /></span>` : html`<${ArtistLink} name=${item.name}><b>${item.name}</b><//>`}</span>
-    <span><b>${amount(item[here])}</b> vs ${amount(item[there])} ${unit}</span></li>`)}</ol></div>`;
+    <span class="gap" aria-hidden="true"><i style=${{ left: at(Math.min(item.one, item.other)), width: at(Math.abs(item.one - item.other)) }}></i>
+      <u class="then" style=${{ left: at(item.other) }}></u><u style=${{ left: at(item.one) }}></u></span>
+    <span class="amounts"><b>${amount(item[here])}</b> vs ${amount(item[there])} ${unit}</span></li>`)}</ol></div>`;
 }
 
 function lead({ period, other, sides, figures, per_month }) {
@@ -43,9 +46,12 @@ export function ComparePage({ page, choices, go }) {
   const { period, other, sides, artists, songs, per_month } = page;
   useTone(page.cover);
   const titles = sides && sides.map((side) => `More in ${side.label}`);
-  const pair = (movers, unit) => html`<div class="two">
-    <${More} title=${titles[0]} items=${movers.more} unit=${unit} here="one" there="other" />
-    <${More} title=${titles[1]} items=${movers.less} unit=${unit} here="other" there="one" /></div>`;
+  const pair = (movers, unit) => {
+    const most = Math.max(...[...movers.more, ...movers.less].flatMap((item) => [item.one, item.other])) || 1; // one scale for both lists
+    return html`<p class="gap-key"><u></u> ${sides[0].label} <u class="then"></u> ${sides[1].label}</p><div class="two">
+      <${More} title=${titles[0]} items=${movers.more} unit=${unit} here="one" there="other" most=${most} />
+      <${More} title=${titles[1]} items=${movers.less} unit=${unit} here="other" there="one" most=${most} /></div>`;
+  };
   return {
     head: html`<div class="head plain"><div>
       <${Picker} choices=${choices} period=${period} go=${go} />

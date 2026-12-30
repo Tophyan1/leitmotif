@@ -6,7 +6,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.export import ARTIST, counted
-from leitmotif.lookup import artist_profiles, artist_table, find, milestones, song_profiles
+from leitmotif.lookup import artist_profiles, artist_table, find, milestones, plays_over_time, song_profiles
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.web import cards
@@ -24,9 +24,10 @@ from leitmotif.web.models import (
     SongPage,
     SongRow,
     Songs,
+    Unit,
 )
 from leitmotif.web.periods import period_info
-from leitmotif.web.shared import bars
+from leitmotif.web.shared import bars, shown_days, unit_starts
 
 Kind = Literal["song", "artist"]
 TOP_SONGS = 10
@@ -40,20 +41,28 @@ def songs_page(library: Library, text: str, artist: str | None = None) -> Songs:
     if artist is not None:
         artist = library.artist_of(artist)
         _row(_table(library, calendar.period("all"), "artist"), "name", artist)
-    rows = library.once(("songs", period.start, period.end), lambda: _songs(library, _table(library, period, "song")))
+    rows = library.once(("songs", period.start, period.end), lambda: _listed_songs(library, period))
     shown = rows if artist is None else [row for row in rows if row.artist == artist]
-    return Songs(period=period_info(calendar, period), artist=artist, rows=shown)
+    unit, times = _times(library, period)
+    return Songs(
+        period=period_info(calendar, period),
+        artist=artist,
+        rows=shown,
+        unit=unit,
+        times=[f"{t:%Y-%m-%d}" for t in times],
+    )
 
 
 def artists_page(library: Library, text: str) -> Artists:
     """Every artist played in the period with this ID."""
     calendar = library.calendar()
     period = calendar.period(text)
+    unit, times = _times(library, period)
     return Artists(
         period=period_info(calendar, period),
-        rows=library.once(
-            ("artists", period.start, period.end), lambda: _artists(library, _table(library, period, "artist"))
-        ),
+        rows=library.once(("artists", period.start, period.end), lambda: _listed_artists(library, period)),
+        unit=unit,
+        times=[f"{t:%Y-%m-%d}" for t in times],
     )
 
 
@@ -180,6 +189,23 @@ def _row(table: pd.DataFrame, column: str, item: str) -> tuple[int, pd.DataFrame
     if not len(at):
         raise NotFound("That isn't in your history, or you never played it for 30 seconds")
     return int(at[0]) + 1, table.iloc[[at[0]]]
+
+
+def _times(library: Library, period: Period) -> tuple[Unit, pd.DatetimeIndex]:
+    unit, start, end = shown_days(library, period)
+    return unit, unit_starts(unit, start, end)
+
+
+def _listed_songs(library: Library, period: Period) -> list[SongRow]:
+    rows = _songs(library, _table(library, period, "song"))
+    over_time = plays_over_time(library.begun(period), "spotify_track_uri", _times(library, period)[1])
+    return [row.model_copy(update={"over_time": over_time.get(row.uri, [])}) for row in rows]
+
+
+def _listed_artists(library: Library, period: Period) -> list[ArtistRow]:
+    rows = _artists(library, _table(library, period, "artist"))
+    over_time = plays_over_time(library.begun(period), ARTIST, _times(library, period)[1])
+    return [row.model_copy(update={"over_time": over_time.get(row.name, [])}) for row in rows]
 
 
 def _songs(library: Library, table: pd.DataFrame) -> list[SongRow]:

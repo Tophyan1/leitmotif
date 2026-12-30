@@ -141,6 +141,14 @@ main > section { padding: 44px var(--gutter) 8px; }
 .list li > span:not(.what, .picture) { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .what { flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
 .what b { font-weight: 600; }
+.list .gap { position: relative; flex: 0 0 160px; height: 14px; border-radius: 7px; background: linear-gradient(var(--soft), var(--soft)) center / 100% 2px no-repeat; }
+.list .amounts { flex: 0 0 112px; text-align: right; }
+.gap i { position: absolute; top: 5px; height: 4px; background: color-mix(in oklab, var(--accent) 45%, var(--page)); }
+.gap u, .gap-key u { width: 14px; height: 14px; background: var(--accent); border: 3px solid var(--accent); border-radius: 50%; }
+.gap u { position: absolute; top: 0; margin-left: -7px; }
+.gap .then, .gap-key .then { background: var(--page); }
+.gap-key { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.gap-key .then { margin-left: 16px; }
 .what span { font-size: 14px; color: var(--muted); }
 .list a { text-decoration: none; }
 .list a:hover { text-decoration: underline; }
@@ -176,6 +184,7 @@ main > section { padding: 44px var(--gutter) 8px; }
 .year-months p { font-size: 14px; color: var(--muted); overflow-wrap: break-word; }
 .year-months .longest-with { margin-top: 6px; }
 
+.scale-name { margin-bottom: 8px; font-size: 13px; color: var(--muted); }
 .timeline { position: relative; }
 .timeline > * { position: absolute; }
 .band { top: 0; padding: 4px 6px; text-align: left; font-size: 13px; color: var(--muted); background: color-mix(in oklab, var(--soft) 45%, transparent); }
@@ -211,6 +220,11 @@ main > section { padding: 44px var(--gutter) 8px; }
 .music [aria-sort] button { font-weight: 600; }
 .music [aria-sort="descending"] button::after { content: " ↓"; }
 .music [aria-sort="ascending"] button::after { content: " ↑"; }
+.music .over-time { width: 128px; }
+.shape { display: block; width: 100%; height: 30px; }
+.shape rect { fill: transparent; }
+.shape path, .total path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.amount { display: block; height: 4px; margin: 2px 0 0 auto; background: var(--accent); border-radius: 2px; }
 .music .rank { width: 56px; color: var(--muted); }
 .music .artist { width: 24%; text-align: left; overflow-wrap: break-word; }
 .music :is(.plays, .hours, .songs) { width: 90px; }
@@ -229,11 +243,17 @@ main > section { padding: 44px var(--gutter) 8px; }
 .on-page .picker button:hover:enabled, .on-page .picker select:hover { background: var(--soft); }
 .on-page .picker input { color-scheme: inherit; }
 .inside { margin-bottom: 16px; }
+.on-page { margin-top: 12px; }
 .over-eras { position: relative; padding-top: 28px; }
 .over-eras .band { position: absolute; bottom: 0; overflow: hidden; }
 .over-eras .columns { position: relative; gap: 1px; pointer-events: none; }
 .over-eras .column { pointer-events: auto; }
 .outside .bar { background: color-mix(in oklab, var(--accent) 35%, var(--soft)); }
+.within { background: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: 1px 0 color-mix(in srgb, var(--ink) 10%, transparent); } /* also over the gap */
+.total { position: absolute; inset: auto 0 0; height: 200px; pointer-events: none; }
+.total svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.reached { position: absolute; width: 14px; height: 14px; margin: -7px; background: var(--accent); border: 2px solid var(--page); border-radius: 50%; pointer-events: auto; }
+.reached b { position: absolute; top: 10px; left: 14px; font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; }
 .best { position: absolute; top: 100%; height: 5px; margin-top: 2px; background: var(--ink); border-radius: 3px; }
 .year-ticks { position: relative; height: 22px; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .year-ticks span { position: absolute; }
@@ -377,7 +397,7 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .pages :is(a:hover, [aria-current]) { background: var(--soft); }
 }
 @media (max-width: 899px) {
-  .music :is(.first, .last, .artist) { display: none; }
+  .music :is(.first, .last, .artist, .over-time) { display: none; }
   .music small { display: block; }
   .two, .topic { grid-template-columns: minmax(0, 1fr); }
   .head { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 32px; }
@@ -401,6 +421,9 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .search:not(.wide) .glass { display: grid; }
   .search.wide { flex: 1; }
   .site:has(.wide) nav { display: none; }
+  .list .gap { flex-basis: 70px; }
+  .list .amounts { flex-basis: 88px; }
+  .reached b { display: none; }
   .music .rank { width: 40px; }
   .music :is(.plays, .hours, .songs) { width: 58px; padding-right: 0; }
   .music .songs { display: none; }
