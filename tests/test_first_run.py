@@ -1,3 +1,5 @@
+import json
+
 import pytest
 import requests
 import spotipy
@@ -7,7 +9,7 @@ from urllib3 import HTTPResponse
 from leitmotif import first_run
 from leitmotif.client import NoSpotifyApp, RateLimited, _ShortRetry, spotify_client, spotify_credentials
 from leitmotif.eras import load_eras
-from leitmotif.first_run import check_setup, keep_eras, song_weights
+from leitmotif.first_run import check_setup, keep_eras, song_genres, song_weights
 
 from .conftest import era
 
@@ -46,6 +48,31 @@ def test_song_weights_go_on_when_the_limit_is_reached(history, monkeypatch, tmp_
     assert sp.asked[0] == "spotify:track:a"  # the most played one
     assert "1 of 3 songs" in capsys.readouterr().out
     assert weights.iloc[0] == pytest.approx(0.5 * weights.iloc[3])  # half of "a"; "b" is unknown, so it counts in full
+
+
+def test_genres_are_looked_up_and_kept(history, tmp_path, capsys):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    credits = {"a": "Artist A", "b": "Artist B", "elsewhere": "Not played"}
+    tracks = {f"spotify:track:{t}": {"artists": [{"uri": name, "name": name}]} for t, name in credits.items()}
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+
+    class Artists:
+        def artists(self, uris):
+            assert uris == ["Artist A", "Artist B"]
+            return {"artists": [{"name": uri, "genres": [f"genre of {uri}"]} for uri in uris]}
+
+    class Limited:
+        def artists(self, uris):
+            raise RateLimited(3600)
+
+    assert song_genres(history, Limited()) == {}
+    assert "without some of the genres" in capsys.readouterr().out
+    found = {"Artist A": ["genre of Artist A"], "Artist B": ["genre of Artist B"]}
+    assert song_genres(history, Artists()) == found
+    capsys.readouterr()
+    assert song_genres(history, Limited()) == found  # kept, so nothing is asked
+    assert capsys.readouterr().out == ""
 
 
 def test_check_setup_says_what_is_missing(export_dir, tmp_path, monkeypatch, capsys):

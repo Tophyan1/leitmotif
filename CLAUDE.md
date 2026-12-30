@@ -64,6 +64,8 @@ The owner is the main user; friends may later clone it and run it with their own
   of 100 always stay, ADR 0009; each song as the version played most in that era). Never writes to Spotify.
 - `era_likeness.py`: `likeness(counts)` (era × era, 0 to 1, from plays per song) and `in_common`.
 - `places.py`: `stays(local_times)`: stays outside the usual country; plays that say you are at home don't end one, as a foreign SIM card gives those.
+- `era_names.py`: `name_eras(history, eras, genres, weights)`: names detected eras after what stood out and the season ("Queen Autumn"), and
+  describes them, by fixed rules; only fills in names that are still months (`is_automatic`) and missing descriptions.
 - `obsessions.py`: `obsessions(history, weights, start, end, min_burst=7)`: each song's best 7 days (when, weighted
   plays, share of that week's listening); `biggest_per_period(found, "M" | "Y", n)`.
   `days=90, versions=True, min_burst=30` finds songs played steadily for months.
@@ -106,7 +108,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
-- `first_run.py`: `check_setup`, `song_weights` (goes on with what's cached if Spotify can't be asked), `keep_eras` (never
+- `first_run.py`: `check_setup`, `song_weights` and `song_genres` (go on with what's cached if Spotify can't be asked), `keep_eras` (never
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.

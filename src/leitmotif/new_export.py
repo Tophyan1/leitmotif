@@ -25,8 +25,10 @@ import pandas as pd
 
 from leitmotif.client import NoSpotifyApp, RateLimited, spotify_client
 from leitmotif.detection.runs import run_detection
+from leitmotif.era_names import is_automatic, name_eras
 from leitmotif.eras import DETECTED_ERAS_FILE, Era, closest_era, load_eras, music_eras_only
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, load_history, tracks_only
+from leitmotif.genres import known_genres
 from leitmotif.paths import HISTORY_DIR
 from leitmotif.scoring import listening_weights
 
@@ -126,7 +128,10 @@ def era_changes(before: list[Era], after: list[Era]) -> list[str]:
             lines.append(
                 (era.start, f"moved: {era.name}: {era.start} to {era.end} is now {match.start} to {match.end}")
             )
-    lines += [(era.start, f"new:   {era.start} to {era.end}") for era in after if era not in matched]
+    for era in after:
+        if era not in matched:
+            idea = "" if is_automatic(era.name) else f', for example "{era.name}"'
+            lines.append((era.start, f"new:   {era.start} to {era.end}{idea}"))
     return [text for _, text in sorted(lines)]
 
 
@@ -254,9 +259,11 @@ def _print_eras(known: list[Era], found: list[Era]) -> None:
 
 
 def _detect(history: pd.DataFrame) -> tuple[list[Era], list[Era]]:
-    run = run_detection(history, listening_weights(spotify_client(), history))
+    weights = listening_weights(spotify_client(), history)
+    run = run_detection(history, weights)
     print(f"\nDetection saved as run {run.id}")
-    return load_eras(DETECTED_ERAS_FILE) if DETECTED_ERAS_FILE.exists() else [], run.eras
+    known = load_eras(DETECTED_ERAS_FILE) if DETECTED_ERAS_FILE.exists() else []
+    return known, name_eras(history, run.eras, known_genres(history), weights)
 
 
 def main() -> None:
