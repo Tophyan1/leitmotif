@@ -448,6 +448,17 @@ def test_comparing_periods_of_different_length(client):
     assert by_era["figures"][0]["change"] == pytest.approx(change, abs=0.001)
 
 
+def test_new_songs_and_shares_in_periods_of_different_length(tmp_path):
+    items = plays("a", 1, 28, year=2022)  # known, and starts the first year of listening
+    items += plays("a", 3, 12, year=2023) + [r for new in ("k", "l", "m") for r in plays(new, 3, 4, year=2023)]
+    items += plays("a", 3, 24, year=2024) + [r for new in ("n", "o") for r in plays(new, 3, 4, year=2024)]
+    page = get(site(history_from(tmp_path, items)), "compare", period="2024-03-01..2024-03-24", id="2023-03")
+    figures = {figure["name"]: figure for figure in page["figures"]}
+    songs, share = figures["Songs discovered"], figures["Plays of songs new to you"]
+    assert songs["one"] == 2.5 and songs["other"] == pytest.approx(3 / 31 * 30, abs=0.001)  # 2 in 24 days, 3 in 31
+    assert (share["one"], share["other"], share["change"]) == (0.25, 0.5, -0.25)
+
+
 @pytest.mark.parametrize("period, other", [("all", ""), ("2023", ""), ("2023", "2023"), ("2022", "2023")])
 def test_nothing_to_compare_with(client, period, other):
     page = get(client, "compare", period=period, id=other)
@@ -473,7 +484,9 @@ def test_other_websites_cannot_read_it(client):
 
 def test_the_page_only_uses_its_own_files(client):
     page = client.get("/")
-    assert page.status_code == 200 and "default-src 'none'" in page.headers["content-security-policy"]
+    rules = [rule.split() for rule in page.headers["content-security-policy"].split(";")]
+    assert page.status_code == 200 and ["default-src", "'none'"] in rules
+    assert [rule for rule in rules if rule[0].startswith("script-src")] == [["script-src", "'self'"]]
     assert "http" not in page.text.replace("http-equiv", "")
     for file, kind in {"style.css": "css", "js/app.js": "javascript", "vendor/htm-preact.js": "javascript"}.items():
         assert client.get(f"/static/{file}").headers["content-type"].startswith(f"text/{kind}")

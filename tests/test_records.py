@@ -64,6 +64,7 @@ def test_a_break_is_cut_at_the_period(tmp_path):
 
 def test_new_songs_count_after_a_year(tmp_path):
     items = [*plays("old", 1, 25, year=2023), at("02-01T10:00", "n1"), at("02-01T11:00", "n2"), at("02-02T10:00", "n3")]
+    items.append(at("02-01T12:00", "old"))  # isn't new any more
     best = found(tmp_path, items)
     assert (best["new_songs"].value, best["new_songs"].first) == (2, dt.date(2024, 2, 1))
     assert "new_songs" not in found(tmp_path, items, "2023-01-01", "2024-01-01")
