@@ -596,6 +596,21 @@ def test_where_you_were_is_hidden_until_asked_for(page, other_site):
     expect(page.locator(".stay")).to_have_count(0)
 
 
+def test_the_year_after_an_obsession(page, other_site):
+    names = [f"s{n}" for n in range(10)]
+    address = other_site([r for name in names for r in plays(name, 1, 25, "A", 2023)] + plays("end", 6, 3))
+    page.goto(f"{address}/timeline")
+    burnt = page.locator(".fate", has=page.get_by_role("heading", name="Burnt out: 10 songs"))
+    expect(burnt.locator(".fades li")).to_have_count(8)
+    burnt.get_by_role("button", name="Show all 10").click()
+    expect(burnt.locator(".fades li")).to_have_count(10)
+    burnt.locator(".fade i").nth(1).hover()
+    expect(page.locator("#tip")).to_contain_text("Month 1 after: 18 plays")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    page.get_by_role("button", name="Best 90 days").click()
+    expect(page.locator(".fate")).to_have_count(0)
+
+
 def test_pressing_two_eras(page, address):
     page.goto(f"{address}/eras")
     square = page.locator(".matrix button").first

@@ -1,5 +1,6 @@
 // Obsessions over time: when each song had its best days, and how intense they were.
 import { useTone } from "./colour.js";
+import { Fading } from "./fading.js";
 import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
 import { DAY, Picker, time } from "./periods.js";
 import { PlainHead } from "./shared.js";
@@ -156,6 +157,7 @@ export function TimelinePage({ page, choices, go }) {
         : "Songs you kept playing: their best 90 days, with remixes and edits counted together."} Higher is more intense:
         a play you picked yourself counts more, a skipped or shuffled one less.</p>
       ${found.length ? html`<${Chart} page=${page} choices=${choices} found=${found} kind=${kind} go=${go} />` : html`<p>No obsession began in this period.</p>`}
-    </section>`,
+    </section>
+    ${kind === "week" && page.fading && html`<${Fading} key=${page.period.id} fading=${page.fading} />`}`,
   };
 }

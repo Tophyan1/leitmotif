@@ -257,6 +257,23 @@ class PlaylistPage(BaseModel):
     version: str  # changes with the songs
 
 
+class FadingSong(Song):
+    """An obsession with its plays in the best week, and in each 30 days of the year after."""
+
+    months: list[int]
+    fate: Literal["burnt", "faded", "stayed"]
+
+
+class Fading(BaseModel):
+    """What became of the obsessions that began in the period, those played most in months 7 to 12 first."""
+
+    faded_from: int  # plays in months 7 to 12
+    stayed_from: int
+    middle: list[float]  # the best week and each month after: the median of all obsessions, as a share of the best week
+    recent: int  # obsessions without a full year after them yet
+    songs: list[FadingSong]
+
+
 class Timeline(BaseModel):
     """`first` and `last` are the days the chart runs from and to."""
 
@@ -265,6 +282,7 @@ class Timeline(BaseModel):
     last: str
     week: list[Obsession]  # each song's best 7 days
     quarter: list[Obsession]  # its best 90 days, versions counted together
+    fading: Fading | None  # null if no obsession of a week in the period has a full year after it
 
 
 class SongRow(Song):
