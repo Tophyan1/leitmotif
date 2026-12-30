@@ -610,6 +610,30 @@ def test_a_site_from_a_notebook(history, monkeypatch):
         requests.get(second, timeout=10)
 
 
+def test_a_closed_site_stops_calculating(history, monkeypatch):
+    started, calculated = Event(), []
+
+    def slow(library, period):
+        [(_, closing, _)] = run._running
+        started.set()
+        assert closing.wait(10)
+        calculated.append("timeline")
+
+    monkeypatch.setattr(run.webbrowser, "open", lambda address: None)
+    monkeypatch.setattr(run, "spotify_client", no_app)
+    monkeypatch.setattr(run, "in_use", lambda port: True)
+    monkeypatch.setattr(run, "timeline_of", slow)
+    monkeypatch.setattr(run, "eras_page", lambda library, period: calculated.append("eras"))
+    try:
+        run.open_site(history)
+        [(_, _, threads)] = run._running
+        assert started.wait(10)
+    finally:
+        run.close_site()
+    assert calculated == ["timeline"]  # finished, but nothing after it
+    assert not any(thread.is_alive() for thread in threads)
+
+
 def test_the_busiest_day_in_minutes(tmp_path):
     hours = [play(f"2024-01-10T{hour}:00:00Z", "a", ms=3_600_000) for hour in (12, 14, 16)]
     numbers = overview(site(history_from(tmp_path, plays("a", 1, 5) + hours)), "all")["numbers"]
