@@ -2,6 +2,7 @@ import pytest
 import requests
 from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
+from urllib3.exceptions import ProtocolError, ReadTimeoutError
 
 from leitmotif import client
 from leitmotif.client import DEFAULT_REDIRECT_URI, NoLogin, _ShortRetry, spotify_client
@@ -70,6 +71,14 @@ def test_only_requests_that_cannot_add_twice_are_repeated():
     retry = spotify_client()._session.get_adapter("https://api.spotify.com").max_retries
     assert [retry.is_retry(method, 502) for method in ("GET", "PUT", "POST")] == [True, True, False]
     assert retry.is_retry("POST", 429)
+
+
+@pytest.mark.parametrize("lost", [ReadTimeoutError(None, "/", "no answer"), ProtocolError("connection closed")])
+def test_a_request_whose_answer_was_lost_is_not_repeated(lost):
+    """Spotify may have added the songs already."""
+    retry = spotify_client()._session.get_adapter("https://api.spotify.com").max_retries
+    with pytest.raises(type(lost)):
+        retry.increment("POST", "/", error=lost)
 
 
 def test_the_tests_cannot_reach_the_real_spotify():

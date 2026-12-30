@@ -7,7 +7,7 @@ const change = (more) => { state = { ...state, ...more }; watching.forEach((show
 const post = (what, query) => ask(`/api/${what}?${new URLSearchParams(query)}`, { method: "POST" });
 const keepResult = (id, result) => change({ results: { ...state.results, [id]: result } });
 
-/** One thing at a time: does nothing while something else is going on. `title` heads the message if it fails. */
+/** One thing at a time: does nothing while something else is going on. `title` heads the message if it fails, unless the error has its own. */
 async function run(doing, title, work) {
   if (state.doing) return;
   change({ doing, problem: null });
@@ -15,7 +15,7 @@ async function run(doing, title, work) {
   try {
     await work();
   } catch (error) {
-    problem = { title, text: error.message };
+    problem = { title: error.title ?? title, text: error.message };
   }
   change({ doing: null, problem });
 }
@@ -39,7 +39,16 @@ const update = (id, check) => run("Updating …", "The update didn't work.", asy
 });
 
 /** Makes a new playlist on Spotify, and gives its ID to `then`. */
-const make = (id, version, then) => run("Making …", "The playlist wasn't made.", async () => then((await post("make", { id, version })).id));
+const make = (id, version, then) => run("Making …", "The playlist wasn't made.", async () => {
+  let made;
+  try {
+    made = await post("make", { id, version });
+  } catch (error) {
+    if (error.status === 502) error.title = "Making the playlist stopped partway."; // it can be on Spotify
+    throw error;
+  }
+  then(made.id);
+});
 
 /** `of(playlist)`: its last check; `problem`: why the last work stopped; `doing`: what is going on. */
 export function useChecks() {

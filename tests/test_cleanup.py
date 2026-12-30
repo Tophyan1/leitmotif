@@ -5,6 +5,7 @@ from leitmotif.export import read_history_files
 from leitmotif.playlists import cleanup
 
 from .conftest import play, write_export
+from .fakes import check_page
 
 
 def track(uri, name="Song", artist="Artist", **fields):
@@ -21,9 +22,11 @@ class FakeSpotify:
         return {"id": "me"}
 
     def current_user_playlists(self, limit=50):
+        check_page(limit)
         return {"items": [{"name": "Mine", "id": "p1", "owner": {"id": "me"}}], "next": None}
 
-    def playlist_items(self, playlist_id, market=None, **_):
+    def playlist_items(self, playlist_id, fields=None, limit=50, market=None, **_):
+        check_page(limit, fields)
         assert market == "from_token"  # without a market Spotify doesn't say what is playable
         return self._page(0)
 

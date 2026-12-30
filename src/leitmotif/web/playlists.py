@@ -18,7 +18,7 @@ from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.periods import DAY, Period
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
 from leitmotif.playlists.reading import own_playlists, playlist_items
-from leitmotif.playlists.refresh import create_registered_playlist, playlist_tracks_for
+from leitmotif.playlists.refresh import NotRegistered, create_registered_playlist, playlist_tracks_for
 from leitmotif.playlists.registry import (
     RegisteredPlaylist,
     current_entry,
@@ -221,6 +221,8 @@ def make(library: Library, playlist: str, version: str) -> Made:
                 require_private=False,
                 tracks=wanted,
             )
+        except NotRegistered:
+            raise  # its message is complete
         except StoppedPartway as problem:
             # Its message says whether there is something to delete; the reason is at its end
             raise StoppedPartway(

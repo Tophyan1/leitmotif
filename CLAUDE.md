@@ -141,7 +141,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `refresh.py`: `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered playlists and returns
   their diffs;
   `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal",
-  "obsessions") and registers it (dry run by default).
+  "obsessions") and registers it (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
 - `selection.py`: `best_songs`: the end of every ranking (limit per artist, then length).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs

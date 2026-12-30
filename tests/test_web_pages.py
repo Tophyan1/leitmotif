@@ -509,7 +509,7 @@ def test_the_playlists(page, address):
 
 def test_checking_the_playlists(page, address, monkeypatch):
     account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})  # and o1 was deleted
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlists")
     button = page.get_by_role("button", name="Check all against Spotify")
     button.click()
@@ -525,7 +525,7 @@ def test_checking_the_playlists(page, address, monkeypatch):
 
 def test_updating_and_making_a_playlist(page, address, monkeypatch):
     account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")], "o1": []})
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", lambda scope, saved_login: account)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlist?id=w1")
     page.get_by_role("button", name="Check").click()
     page.get_by_role("button", name="Update").click()
@@ -550,6 +550,24 @@ def test_updating_and_making_a_playlist(page, address, monkeypatch):
     expect(page.locator(".public")).to_contain_text("Make private")
     expect(page.get_by_role("status")).to_contain_text("up to date")
     assert list(account.names) == ["new0"]
+
+
+def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, address, monkeypatch):
+    def in_use(*args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", FakeAccount({}).client)
+    monkeypatch.setattr("leitmotif.playlists.refresh.save_registry", in_use)
+    page = browser.new_page()
+    page.goto(f"{address}/playlists")
+    page.locator("section", has_text="Not made yet").get_by_role("link").first.click()
+    page.get_by_role("button", name="Make playlist").click()
+    page.get_by_role("button", name="Yes, make it").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("Making the playlist stopped partway.")
+    expect(alert).to_contain_text("https://open.spotify.com/playlist/new0")
+    expect(alert).not_to_contain_text("wasn't made")
+    page.close()
 
 
 def test_titles_are_only_text(page, address):
