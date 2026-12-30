@@ -676,6 +676,36 @@ class ThisWeek(BaseModel):
     years: list[WeekOfYear]
 
 
+class FilmWeek(BaseModel):
+    start: str  # a Monday
+    minutes: int  # of music
+    songs: list[int]  # places in the film's `songs`: the most played in the four weeks up to its end
+
+
+class Film(BaseModel):
+    """Every week of the period; no weeks if the history has none of it."""
+
+    period: PeriodInfo
+    first: str
+    last: str
+    songs: list[Song]  # with their plays in the whole history
+    weeks: list[FilmWeek]
+
+
+class Question(BaseModel):
+    """Songs with different covers that you played a lot in one month, and far more in its year than in any other."""
+
+    year: int
+    period: str  # the ID of the month
+    songs: list[Song]
+
+
+class Guess(BaseModel):
+    period: PeriodInfo
+    years: list[int]  # to choose from
+    questions: list[Question]
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 

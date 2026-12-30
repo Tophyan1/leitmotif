@@ -485,6 +485,44 @@ h3 { margin: 0 0 16px; font: 900 19px/1.2 var(--display); }
 .fade i { position: absolute; inset-block: 0; }
 .fade i:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .fade-ends { display: flex; justify-content: space-between; margin: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
+/* The history as a film */
+.film { padding: 28px var(--gutter) 40px; }
+header:has(.film), header:has(.film) > * { transition: background 0.9s; }
+/* The picture is as large as leaves room for the controls below it */
+.stage { display: grid; grid-template-columns: minmax(0, clamp(280px, 100vh - 400px, 620px)) minmax(220px, 1fr); gap: 40px 56px; align-items: end; }
+.screen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.screen div { animation: arrive 0.6s; }
+.screen div:nth-child(-n + 2) { grid-area: span 2 / span 2; }
+.screen span.picture { background: #ffffff1a; }
+@keyframes arrive { from { opacity: 0; } }
+.film h1 { font-size: clamp(32px, 4vw, 60px); }
+.film-era { min-height: 27px; font-size: 18px; }
+.film-top { min-height: 3em; }
+.film-meter { height: 10px; margin: 16px 0 8px; background: #ffffff26; border-radius: 0 4px 4px 0; }
+.film-meter i { display: block; height: 100%; background: #fff; border-radius: 0 4px 4px 0; transition: width 0.4s; }
+.film-controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin: 28px 0 16px; }
+.film-controls .button { min-width: 110px; }
+.film-controls .switch { margin: 0; }
+.film input { display: block; width: 100%; height: 24px; margin: 0; accent-color: #fff; }
+.film-years { position: relative; height: 20px; margin: 4px 8px 0; font-size: 13px; }
+.film-years span { position: absolute; left: calc(var(--at) * 100%); transform: translateX(-50%); white-space: nowrap; }
+.film-years.ends span:first-child { transform: none; }
+.film-years.ends span:last-child { transform: translateX(-100%); }
+/* Guess the year */
+.trio.large { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 18px; }
+.trio.large b { display: block; margin-top: 8px; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
+.trio.large span:not(.picture) { font-size: 14px; color: var(--muted); }
+.answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.answers button { min-width: 116px; min-height: 52px; padding: 6px 20px; border: 2px solid var(--muted); border-radius: 10px; font: 900 20px/1 var(--display); }
+.answers button:not(:disabled):hover { background: var(--soft); }
+.answers button:disabled { opacity: 0.55; cursor: default; }
+.answers .right:disabled { opacity: 1; border-color: var(--ink); background: var(--ink); color: var(--page); }
+.answers .wrong:disabled { opacity: 1; border-style: dashed; }
+.guess h2:focus { outline: none; }
+.guess .told { min-height: 1.5em; }
+.guessed { max-width: 640px; margin-top: 20px; }
+.guessed li { display: grid; grid-template-columns: 128px 1fr auto; gap: 16px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--soft); }
+.guessed .trio { display: grid; grid-template-columns: repeat(3, 40px); gap: 4px; }
 /* A cover per month */
 .soundtrack { max-width: 1100px; }
 .soundtrack > div { display: grid; grid-template-columns: 52px repeat(12, minmax(0, 1fr)); gap: 6px; align-items: center; margin-bottom: 6px; }
@@ -531,7 +569,7 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
 /* The strip stays in view where there is room for it */
 @media (min-width: 900px) and (min-height: 800px) {
   header { display: contents; } /* or the strip would leave with it */
-  .site, .strip, .head { background: var(--tone); color: #fff; }
+  .site, .strip, .head, .film { background: var(--tone); color: #fff; }
   .strip { position: sticky; top: 0; z-index: 2; padding-bottom: 10px; }
 }
 @media (max-width: 1159px) { /* the links don't fit beside the search */
@@ -602,6 +640,11 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .soundtrack > div { grid-template-columns: 34px repeat(12, minmax(0, 1fr)); gap: 3px; margin-bottom: 3px; }
   .soundtrack b { font-size: 13px; }
   .week-years { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .trio.large { gap: 10px; }
+  .answers button { flex: 1 1 40%; }
+  .guessed li { grid-template-columns: 1fr auto; gap: 6px 16px; }
+  .guessed .trio { grid-column: 1 / -1; }
   .matrix { grid-template-columns: 24px repeat(var(--eras), minmax(0, 1fr)); }
   .era-name em { display: none; }
   .comeback { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; }
@@ -631,4 +674,4 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
   .week { grid-template-columns: 32px repeat(24, minmax(0, 1fr)); gap: 1px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .film-controls { display: none; } }

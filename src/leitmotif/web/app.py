@@ -16,6 +16,8 @@ from leitmotif.periods import PeriodError
 from leitmotif.playlists.writing import StoppedPartway
 from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
+from leitmotif.web.film import film_of
+from leitmotif.web.guess import guess_page
 from leitmotif.web.habits import habits_of
 from leitmotif.web.library import Library, NotFound
 from leitmotif.web.models import (
@@ -24,7 +26,9 @@ from leitmotif.web.models import (
     Check,
     Compare,
     Eras,
+    Film,
     Found,
+    Guess,
     Habits,
     History,
     Made,
@@ -61,6 +65,8 @@ PAGES = [
     "/records",
     "/playlists",
     "/playlist",
+    "/film",
+    "/guess",
 ]
 HEADERS = {
     # Nothing from the internet, and no code or styles inside the page, so a song title can't become code
@@ -115,6 +121,14 @@ def create_app(library: Library) -> FastAPI:
     @app.get("/api/eras")
     def eras(period: str = "all") -> Eras:
         return eras_page(library, period)
+
+    @app.get("/api/film")
+    def film(period: str = "all") -> Film:
+        return film_of(library, period)
+
+    @app.get("/api/guess")
+    def guess(period: str = "all") -> Guess:
+        return guess_page(library, period)
 
     @app.get("/api/places")
     def places() -> Places:

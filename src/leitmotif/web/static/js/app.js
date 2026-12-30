@@ -1,5 +1,7 @@
 import { ComparePage } from "./compare.js";
 import { ErasPage } from "./eras.js";
+import { FilmPage } from "./film.js";
+import { GuessPage } from "./guess.js";
 import { ArtistPage, SongPage } from "./item.js";
 import { HabitsPage } from "./habits.js";
 import { go, html, Link, render, restoreScroll, startTips, useAddress, useEffect, useLayoutEffect, useRef, useServer, useState } from "./lib.js";
@@ -26,12 +28,14 @@ const PAGES = {
   "/compare": { name: "Compare", data: "/api/compare", view: ComparePage },
   "/records": { name: "Records", data: "/api/records", view: RecordsPage },
   "/playlists": { name: "Playlists", data: "/api/playlists", view: PlaylistsPage },
+  "/film": { under: "/", data: "/api/film", view: FilmPage, title: () => "Play it back" },
+  "/guess": { under: "/", data: "/api/guess", view: GuessPage, title: () => "Guess the year" },
   "/playlist": { under: "/playlists", data: "/api/playlist", view: PlaylistPage, title: (page) => page.playlist.name },
   "/song": { under: "/songs", data: "/api/song", view: SongPage, title: (page) => page.song.name },
   "/artist": { under: "/artists", data: "/api/artist", view: ArtistPage, title: (page) => page.artist.name },
 };
 
-const TIMELESS = ["/eras", "/playlists", "/playlist"]; // these pages are the same for every period
+const TIMELESS = ["/eras", "/playlists", "/playlist", "/guess"]; // these pages are the same for every period
 
 /** The links to the pages; behind a button where they don't fit beside each other. */
 function Menu({ path, period }) {
