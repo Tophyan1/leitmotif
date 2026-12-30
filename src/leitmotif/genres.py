@@ -7,8 +7,8 @@ genre is known, so that periods with more unknown artists compare fairly. Only p
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, counted
+from leitmotif.grouping import period_starts
 from leitmotif.metadata import Artist
-from leitmotif.patterns import period_starts
 
 Genres = dict[str, list[str]]  # artist name → genres
 

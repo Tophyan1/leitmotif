@@ -25,8 +25,8 @@ from leitmotif.web.models import (
     SongRow,
     Songs,
 )
-from leitmotif.web.overview import bars
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import bars
 
 Kind = Literal["song", "artist"]
 TOP_SONGS = 10

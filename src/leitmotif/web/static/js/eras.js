@@ -1,17 +1,13 @@
 // The list of all eras, and an era's own page.
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
-import { compared, Facts, facts, Listening } from "./overview.js";
 import { Picker, span } from "./periods.js";
-import { ArtistLink, Artists, Picture, SongLink, SongList, SongWall } from "./songs.js";
-
-export const Mosaic = ({ covers, size, big }) =>
-  html`<span class="mosaic" style=${{ "--across": size }}>${Array.from({ length: size * size }, (_, i) => html`<${Picture} big=${big} src=${covers[i]} />`)}</span>`;
+import { compared, Defining, Facts, facts, Listening, Mosaic } from "./shared.js";
+import { ArtistLink, Artists, Picture, SongLink, SongList } from "./songs.js";
 
 export function EraHead({ page, choices, go }) {
   const { period, era } = page;
   useTone(...era.covers);
-  const size = era.covers.length >= 9 ? 3 : era.covers.length >= 4 ? 2 : 1;
   return html`<div class="head era-head">
     <div>
       <${Picker} choices=${choices} period=${period} go=${go} />
@@ -20,15 +16,9 @@ export function EraHead({ page, choices, go }) {
       <p class="span">${span(period)}</p>
       <p class="story">${era.story}</p>
     </div>
-    ${era.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${era.covers} size=${size} /></div>`}
+    ${era.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${era.covers} /></div>`}
   </div>`;
 }
-
-/** The songs that make an era or a year special, and what else belongs with them. */
-export const Defining = ({ songs, children }) => html`<section><h2>Songs that define it</h2>
-  <p class="note">Played a lot then, and more than at other times.</p>
-  <${SongWall} songs=${songs} />${children}
-</section>`;
 
 export function EraOverview({ page, go }) {
   const { period, numbers, comparison, era, songs, artists } = page;
@@ -73,7 +63,7 @@ export function ErasPage({ page, go }) {
     body: set?.eras.length
       ? html`<section><ol class="cards">${set.eras.map((era, i) => html`<li key=${era.id}>
           <${Link} to="/" period=${era.id} aria-current=${era.id === page.period.id ? "true" : null}>
-            <${Mosaic} covers=${era.covers} size=${era.covers.length >= 4 ? 2 : 1} />
+            <${Mosaic} covers=${era.covers} />
             <b>${i + 1} ${era.label}</b>
             <span>${span(era)}</span><span>${hours(era.hours)}</span>
           <//></li>`)}</ol></section>`

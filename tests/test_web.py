@@ -25,7 +25,7 @@ from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.models import Song
-from leitmotif.web.playlists import different_covers
+from leitmotif.web.shared import different_covers
 
 from .conftest import era, history_from, play, plays
 from .fakes import FakeAccount

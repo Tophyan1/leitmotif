@@ -30,7 +30,6 @@ from leitmotif.playlists.registry import (
 from leitmotif.playlists.releases import playable_releases
 from leitmotif.playlists.seasonal import SEASONS
 from leitmotif.playlists.writing import PLAYLIST_SCOPE, StoppedPartway, replace_tracks
-from leitmotif.songs import song_titles
 from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library, NotFound
 from leitmotif.web.models import (
@@ -45,6 +44,7 @@ from leitmotif.web.models import (
     Song,
 )
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import different_covers
 
 ABOUT = {
     "rediscover": "Songs that once defined an era and have mostly faded since.",
@@ -382,13 +382,3 @@ def _card(library: Library, built: _Built, covers: int, checks: dict[str, Playli
         check=_check(library, check, built.uris) if check else None,
         **dates,
     )
-
-
-def different_covers(songs: list[Song], count: int) -> list[str]:
-    """Different covers, and one per song: its edits and remixes often have the same picture on another release."""
-    titles = song_titles(pd.Series([song.name for song in songs], dtype="object"))
-    covers: dict[tuple[str, str], str] = {}
-    for title, song in zip(titles, songs, strict=True):
-        if song.cover:
-            covers.setdefault((title, song.artist), song.cover)
-    return list(dict.fromkeys(covers.values()))[:count]

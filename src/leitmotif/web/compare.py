@@ -10,11 +10,10 @@ from leitmotif.export import counted
 from leitmotif.periods import DAY, Period
 from leitmotif.variety import variety_of
 from leitmotif.web import cards
-from leitmotif.web.habits import skipped_shares
 from leitmotif.web.library import Library
 from leitmotif.web.models import Compare, Figure, FigureUnit, Mover, Movers, Side
-from leitmotif.web.overview import days_covered, numbers_of
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import days_covered, numbers_of, skipped_shares
 
 MOVERS = 8
 MONTH = 30  # days: periods of different length are compared by their average for so many

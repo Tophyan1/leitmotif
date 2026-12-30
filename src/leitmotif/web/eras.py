@@ -13,7 +13,8 @@ from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
 from leitmotif.web.periods import period_info
-from leitmotif.web.playlists import different_covers, playlist_of
+from leitmotif.web.playlists import playlist_of
+from leitmotif.web.shared import different_covers
 from leitmotif.web.timeline import obsessions_in
 
 DEFINING_SONGS = 10

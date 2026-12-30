@@ -77,6 +77,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `localtime.py`: `play_starts(history)`: when plays started, by the device's clock (`offline_timestamp`) if
   known (or the column `begun`, which `web`'s `by_start` has, as its `ts` is the start already). `local_times` adds country, zone and local wall time (from
   `conn_country`; the nearest play's when unknown); `zones_used` reports them.
+- `grouping.py`: `period_starts`, `to_periods` (the month, quarter or year of each play), `every_period` (fills the gaps between) and `By` (streams or time).
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
 - `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
@@ -115,14 +116,14 @@ The owner is the main user; friends may later clone it and run it with their own
 - `models.py`: what pages receive (pydantic); `overview.py` (also a year's months and defining songs), `eras.py` (cards, an era's story and defining songs) and `timeline.py`
   (obsessions), `music.py` (lists, song and artist pages, search; from `lookup.py`) and `habits.py`
   (from `patterns.py`, `skips.py`, `sessions.py`) and `taste.py` (from `genres.py`, `variety.py`, `discovery.py`) build it;
-  `trends.py` has the shares per quarter that the last two use.
+  `trends.py` has the shares per quarter that the last two use, `shared.py` what else several pages show (numbers, bars, hours of the week, covers).
   `playlists.py` (the registered playlists and the songs each should have now, as `refresh_playlists` builds them; and those it could make, with IDs from `new:`). Only its
   `check_of`, `update` (only what the last check showed, else it asks for a new check) and `make` ask Spotify.
   `compare.py` (periods of different length: averages per 30 days) and `records.py` use the modules of the same subject. `by_start` is the history with `ts` as the start, for statistics that go by `ts`. No statistics in `web/`: they go in the modules above.
 - `app.py`: routes, `PAGES`, security headers (strict CSP: no inline scripts or styles), the host check, and the origin check for anything but GET.
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js`,
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (facts, listening over time, a mosaic of covers), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

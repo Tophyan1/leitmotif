@@ -6,12 +6,12 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.export import counted
+from leitmotif.grouping import period_starts
 from leitmotif.patterns import (
     DEVICE_ORDER,
     START_ORDER,
     device_shares,
     devices,
-    period_starts,
     plays_by_hour,
     skip_shares,
     start_shares,
@@ -22,9 +22,9 @@ from leitmotif.sessions import session_lengths
 from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Habits, Part, Session, Sessions, SessionYear, Trend, YearHours
-from leitmotif.web.overview import week_hours
 from leitmotif.web.periods import period_info
-from leitmotif.web.trends import quarters, rounded, shares_of
+from leitmotif.web.shared import skipped_shares, week_hours
+from leitmotif.web.trends import quarters, shares_of
 
 SKIPS = ["All plays", "Shuffle on", "Shuffle off"]
 LONGEST = 10
@@ -68,15 +68,6 @@ def _years(library: Library, plays: pd.DataFrame) -> list[YearHours]:
     table = plays_by_hour(plays, "year")
     rows: list[Any] = list(table[table.index >= library.regular.year].iterrows())
     return [YearHours(year=year, plays=hours.tolist()) for year, hours in rows]
-
-
-def skipped_shares(library: Library, plays: pd.DataFrame) -> list[float | None] | None:
-    """The shares skipped of all these plays, with shuffle on, and with shuffle off; None without plays."""
-    if plays.empty:
-        return None
-    skipped = library.skipped.reindex(plays.index)
-    shuffle = plays["shuffle"].fillna(False).astype(bool)
-    return rounded(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
 
 
 def _skip_parts(library: Library) -> list[Part]:

@@ -12,7 +12,7 @@ import pandas as pd
 
 from leitmotif.discovery import warmed_up
 from leitmotif.export import ARTIST
-from leitmotif.patterns import to_periods
+from leitmotif.grouping import to_periods
 
 RecordKind = Literal[
     "day", "week", "month", "session",

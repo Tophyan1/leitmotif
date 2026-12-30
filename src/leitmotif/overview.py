@@ -9,8 +9,8 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, tracks_only
+from leitmotif.grouping import to_periods
 from leitmotif.localtime import play_starts
-from leitmotif.patterns import to_periods
 from leitmotif.songs import merge_releases
 
 MIN_PLAYS = 50  # periods with fewer are left out, as with favourite artists

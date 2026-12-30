@@ -10,9 +10,9 @@ from dataclasses import dataclass
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted
+from leitmotif.grouping import every_period, period_starts
 from leitmotif.localtime import play_starts
 from leitmotif.metadata import cached_recordings
-from leitmotif.patterns import every_period, period_starts
 from leitmotif.songs import merge_releases
 
 NEW_DAYS = 90  # a song is new to you this long after its first play
