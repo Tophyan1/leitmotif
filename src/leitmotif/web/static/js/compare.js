@@ -2,6 +2,7 @@
 import { useTone } from "./colour.js";
 import { day, duration, html, number, percent } from "./lib.js";
 import { Picker, span } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
 const amount = (n) => (n < 10 ? String(Math.round(n * 10) / 10) : number(n));
@@ -53,12 +54,10 @@ export function ComparePage({ page, choices, go }) {
       <${More} title=${titles[1]} items=${movers.less} unit=${unit} here="other" there="one" most=${most} /></div>`;
   };
   return {
-    head: html`<div class="head plain"><div>
-      <${Picker} choices=${choices} period=${period} go=${go} />
-      <h1 class="long">Compare</h1>
+    head: html`<${PlainHead} title="Compare" beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
       <div class="versus">${period.label} with<${Picker} name="Compare with" choices=${choices} period=${other} go=${(id) => go(period.id, "/compare", id)} /></div>
       <p class="lead">${lead(page)}</p>
-    </div></div>`,
+    <//>`,
     body: sides ? html`
       <section><h2>In figures</h2>
         ${per_month && html`<p class="note">These periods differ in length, so hours, plays, days and discoveries are the average per 30 days.</p>`}

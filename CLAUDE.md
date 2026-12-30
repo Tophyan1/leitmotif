@@ -90,7 +90,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `overview.py`: `overview` (hours, plays, songs, artists, days, busiest day, longest streak), `top_songs` (by plays) and
   `top_artists` (by time); per year, or everything with `freq=None`; plays of ≥ 30 s, songs merged, days in UTC.
 - `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, 100 plays, streaks, breaks,
-  comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`.
+  comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`, or else the `next` best.
 - `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
 - `periods.py`: `Period` (id, label, dates, `era_set`, `shortened`; read these, not its ID or label; `era_id` makes an era's ID) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
   `2025-03`, `era:detected:<start>`, `<first>..<last>`. A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
@@ -125,7 +125,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `run.py`: `update` (fetch missing details), `prepare`, and `open_site(history)`, which runs the site from a notebook.
 - `static/`: Preact + htm from `vendor/` (as published, no build step); `js/lib.js` (`useServer`, `useAddress`, `go`, `Link`, formats), `charts.js` (`Plot`,
   `steps`: every chart's scale, and the mark for the chosen period),
-  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (facts, listening over time, a mosaic of covers), `year.js` (a year's eras and months, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
+  `periods.js` (strip and menu), `songs.js` (covers and lists), `shared.js` (`PlainHead`: the top of a page without a cover, facts, listening over time, a mosaic of covers), `year.js` (a year's months and eras on one axis, on the Overview page), `checks.js` (checking, updating and making playlists, which goes on while you change pages), one file per page (`app.js` lists them; a page returns its `head` and `body`). Colour comes from the top cover (`colour.js`, `--tone`).
 
 `playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
 

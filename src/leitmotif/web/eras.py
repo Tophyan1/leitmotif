@@ -14,7 +14,7 @@ from leitmotif.web.library import ERA_LABELS, Library
 from leitmotif.web.models import EraCard, EraCards, Eras, EraStory, Song
 from leitmotif.web.periods import period_info
 from leitmotif.web.playlists import playlist_of
-from leitmotif.web.shared import different_covers
+from leitmotif.web.shared import days_covered, different_covers
 from leitmotif.web.timeline import obsessions_in
 
 DEFINING_SONGS = 10
@@ -57,12 +57,14 @@ def era_story(library: Library, calendar: Calendar, period: Period) -> EraStory 
 def _card(library: Library, era: Period) -> EraCard:
     plays = library.plays(era)
     numbers = library.once(("era hours", era.start, era.end), lambda: overview(plays, None, 1, merged=plays))
+    hours = 0.0 if numbers.empty else float(numbers["hours"].iloc[0])
     return EraCard(
         id=era.id,
         label=era.label,
         first=era.start.isoformat(),
         last=min(era.end - DAY, max(library.last, era.start)).isoformat(),
-        hours=0 if numbers.empty else round(float(numbers["hours"].iloc[0]), 1),
+        hours=round(hours, 1),
+        per_week=round(hours / max(days_covered(library, era), 1) * 7, 1),
         covers=different_covers(defining_songs(library, era), CARD_COVERS),
     )
 

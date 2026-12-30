@@ -1,6 +1,8 @@
-// How a year went: the eras it ran through, and the top song and artist of each month.
+// How a year went, on one axis: the hours, the top song and artist of each month, and the eras it ran through.
+import { AsTable, Plot, steps } from "./charts.js";
 import { count, day, hours, html, Link, shortMonth } from "./lib.js";
 import { DAY, overlaps, placeAmong, time } from "./periods.js";
+import { cut } from "./shared.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
 const earlier = (a, b) => (a < b ? a : b);
@@ -20,21 +22,33 @@ function Eras({ period, choices }) {
       return html`<li key=${era.id} style=${{ left: `${left}%`, width: `calc(${width}% - 2px)` }}>
         <${Link} to="/" period=${era.id} class=${i % 2 ? "odd" : ""} aria-label=${era.label} data-tip=${`${era.label}, ${day(era.first)} – ${day(era.last)}`}><span>${era.label}</span><//></li>`;
     })}</ul>`)}
-    <div class="band-months" aria-hidden="true">${months.map((m) => html`<span>${shortMonth(m.start)}</span>`)}</div>
   </div>`;
 }
 
 const longMonth = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", month: "long" });
 
-const Month = ({ start, period, song, artist }) => html`<li>
-  <h3><${Link} to="/" period=${period}>${longMonth(start)}<//></h3>
+const tip = ({ start, bar, artist }) => `${[longMonth(start), cut(bar)].filter(Boolean).join(", ")}: ${hours(bar.hours)}${artist ? `, most time with ${artist.name} (${hours(artist.hours)})` : ""}`;
+
+const Month = ({ start, period, song, artist, bar }) => html`<li>
+  <h3><${Link} to="/" period=${period} aria-label=${longMonth(start)} data-tip=${tip({ start, bar, artist })}>${shortMonth(start)}<//>${cut(bar) && html`<small>${cut(bar)}</small>`}</h3>
   ${song ? html`<${SongLink} uri=${song.uri}><${Picture} src=${song.cover} /><b>${song.name}</b><//>
-    <p><${ArtistLink} name=${song.artist} />, ${count(song.plays, "play")}</p>` : html`<${Picture} /><p>No music</p>`}
-  ${artist && html`<p class="longest-with">Most time with <${ArtistLink} name=${artist.name} />, ${hours(artist.hours)}</p>`}
+    <p><${ArtistLink} name=${song.artist} /></p><p>${count(song.plays, "play")}</p>` : html`<${Picture} /><p>No music</p>`}
 </li>`;
 
-export const ThroughTheYear = ({ page: { period, year }, choices }) => html`<section><h2>Through the year</h2>
-  <${Eras} period=${period} choices=${choices} />
-  <p class="note each">Each month's most played song, and the artist you spent most time with.</p>
-  <ol class="year-months">${year.months.map((month) => html`<${Month} key=${month.period} ...${month} />`)}</ol>
-</section>`;
+export function ThroughTheYear({ page: { period, year }, choices, go }) {
+  const all = Array.from({ length: 12 }, (_, i) => { // also those before and after the history
+    const start = `${period.id}-${String(i + 1).padStart(2, "0")}-01`;
+    return year.months.find((month) => month.start === start) ?? { start };
+  });
+  const lines = steps(Math.max(...year.months.map((month) => month.bar.hours))), most = lines.at(-1);
+  return html`<section><h2>Through the year</h2>
+    <p class="note">Hours of music per month, each month's most played song, and your eras.</p>
+    <${Plot} lines=${lines} label=${(n) => n.toLocaleString("en")} below=${html`
+      <ol class=${year.months.some((month) => cut(month.bar)) ? "year-months cuts" : "year-months"}>${all.map((month) => (month.bar ? html`<${Month} key=${month.start} ...${month} />` : html`<li key=${month.start}></li>`))}</ol>
+      <${Eras} period=${period} choices=${choices} />`}>
+      <div class="columns" aria-hidden="true">${all.map((month) => (month.bar ? html`<button type="button" tabindex="-1" key=${month.start} class="column" data-tip=${tip(month)} onClick=${() => go(month.period)}>
+        <span class=${cut(month.bar) ? "bar cut" : "bar"} style=${{ height: `${(month.bar.hours / most) * 100}%` }}></span></button>` : html`<span key=${month.start} class="column"></span>`))}</div><//>
+    <${AsTable} head=${["", "Hours", "Most played song", "Plays", "Most time with", "Hours"]} rows=${year.months.map(({ start, bar, song, artist }) => [
+      [longMonth(start), cut(bar)].filter(Boolean).join(", "), bar.hours.toFixed(1), song ? `${song.name} by ${song.artist}` : "–", song ? song.plays : "–", artist ? artist.name : "–", artist ? artist.hours.toFixed(1) : "–"])} />
+  </section>`;
+}

@@ -95,12 +95,16 @@ def _month_tops(library: Library, year: Period) -> list[MonthTop]:
     artists: list[Any] = list(top_artists(plays, "MS", 1, min_plays=1, merged=plays).itertuples())
     song_of = {row.Index: _song(library, row) for row in songs}
     artist_of = {row.Index: _artist(library, row) for row in artists}
-    first = max(year.start, library.first.replace(day=1))
+    start, end = max(year.start, library.first.replace(day=1)), min(year.end - DAY, library.last)
     return [
         MonthTop(
-            period=f"{month:%Y-%m}", start=f"{month:%Y-%m-%d}", song=song_of.get(month), artist=artist_of.get(month)
+            period=str(bar.period),
+            start=bar.start,
+            song=song_of.get(pd.Timestamp(bar.start)),
+            artist=artist_of.get(pd.Timestamp(bar.start)),
+            bar=bar,
         )
-        for month in pd.date_range(first, min(year.end - DAY, library.last), freq="MS")
+        for bar in bars(listening(plays, "MS"), "month", start, end, library.first)
     ]
 
 

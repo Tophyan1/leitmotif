@@ -48,6 +48,7 @@ def _card(library: Library, record: Record) -> RecordCard:
         artist=record.artist,
         picture=library.picture_address(record.artist) if record.artist else None,
         equalled=record.equalled,
+        next=_card(library, record.next) if record.next else None,
     )
 
 

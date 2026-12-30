@@ -2,6 +2,7 @@
 import { useTone } from "./colour.js";
 import { count, day, duration, html, Link, long, month } from "./lib.js";
 import { Picker, span } from "./periods.js";
+import { PlainHead } from "./shared.js";
 import { ArtistLink, Picture, SongLink } from "./songs.js";
 
 const mostly = ({ song }) => html`Most played: <${SongLink} uri=${song.uri}>${song.name}<//> by <${ArtistLink} name=${song.artist} />`;
@@ -43,23 +44,49 @@ const WHEN = {
 };
 const when = (record) => (WHEN[record.kind] ? WHEN[record.kind](record) : record.whole_month ? month(record.first) : span(record));
 
-const Card = ({ record, title, value, who }) => html`<li>
-  <${Link} to="/" period=${record.period} aria-hidden="true" tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>` : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>
-  <b>${value(record.value, record)}</b><p>${typeof title === "function" ? title(record.value) : title}</p>
-  <p>${who && html`${who(record)}<br />`}<${Link} to="/" period=${record.period}>${when(record)}<//>${record.equalled > 0 && `, and ${record.equalled === 1 ? "once" : `${record.equalled} times`} since`}</p></li>`;
+const NEXT = { session: "Next longest", streak: "Next longest", break: "Next longest", comeback: "Next longest", quickest_100: "Next quickest" };
+const KINDS = Object.assign({}, ...GROUPS.map(([, kinds]) => kinds));
+const titleOf = (record) => { const { title } = KINDS[record.kind]; return typeof title === "function" ? title(record.value) : title; };
+const again = ({ equalled }) => equalled > 0 && `, and ${equalled === 1 ? "once" : `${equalled} times`} since`;
+
+/** How far ahead the record is. */
+function Next({ kind, next }) {
+  if (!next) return null;
+  const { value, who } = KINDS[kind];
+  return html`<p>${NEXT[kind] ?? "Next best"}: ${kind === "comeback" ? long(next.value) : value(next.value, next)}, ${(who === about || who === artist) && html`${who(next)}, `}
+    <${Link} to="/" period=${next.period}>${WHEN[kind] ? day(next.last) : when(next)}<//></p>`;
+}
+
+const Card = ({ record }) => {
+  const { value, who } = KINDS[record.kind];
+  return html`<li>
+    <${Link} to="/" period=${record.period} aria-hidden="true" tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>` : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>
+    <b>${value(record.value, record)}</b><p>${titleOf(record)}</p>
+    <p>${who && html`${who(record)}<br />`}<${Link} to="/" period=${record.period}>${when(record)}<//>${again(record)}</p><${Next} ...${record} /></li>`;
+};
+
+/** A day with several records, said once. */
+const ofDay = (record) => !WHEN[record.kind] && !["week", "month", "streak", "break"].includes(record.kind) && record.first === record.last;
+const WORDS = ["", "", "two", "three", "four", "five", "six", "seven", "eight"];
+const Day = ({ records }) => html`<li>
+  <${Link} to="/" period=${records[0].period} aria-hidden="true" tabindex="-1"><${Picture} src=${records.find((record) => record.song)?.song.cover ?? records[0].picture} /><//>
+  <div><h3><${Link} to="/" period=${records[0].period}>${day(records[0].first)}<//> holds ${WORDS[records.length]} records</h3>
+    <ul>${records.map((record) => { const { value, who } = KINDS[record.kind]; return html`<li key=${record.kind}><b>${value(record.value, record)}</b>
+      <p>${titleOf(record)}${again(record)}</p>${who && html`<p>${who(record)}</p>`}<${Next} ...${record} /></li>`; })}</ul></div></li>`;
 
 export function RecordsPage({ page, choices, go }) {
   const { period, records } = page;
   useTone(page.cover);
+  const days = Object.values(Object.groupBy(records.filter(ofDay), (record) => record.first)).filter((found) => found.length > 1);
+  const said = new Set(days.flat());
   return {
-    head: html`<div class="head plain"><div>
-      <${Picker} choices=${choices} period=${period} go=${go} />
-      <h1 class="long">Records</h1>
+    head: html`<${PlainHead} title="Records" beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
       <p class="lead">${records.length ? `Your personal bests ${period.kind === "all" ? "of all time" : period.kind === "custom" ? "in these days" : `in ${period.label}`}. Each leads to its day.` : "No music in this period."}</p>
-    </div></div>`,
-    body: html`${GROUPS.map(([title, kinds]) => {
-      const found = records.filter((record) => kinds[record.kind]);
-      return found.length > 0 && html`<section key=${title}><h2>${title}</h2><ol class="records">${found.map((record) => html`<${Card} key=${record.kind} record=${record} ...${kinds[record.kind]} />`)}</ol></section>`;
+    <//>`,
+    body: html`${days.length > 0 && html`<section><h2>${days.length === 1 ? "A day with several records" : "Days with several records"}</h2><ol class="record-days">${days.map((found) => html`<${Day} key=${found[0].first} records=${found} />`)}</ol></section>`}
+    ${GROUPS.map(([title, kinds]) => {
+      const found = records.filter((record) => kinds[record.kind] && !said.has(record));
+      return found.length > 0 && html`<section key=${title}><h2>${title}</h2><ol class="records">${found.map((record) => html`<${Card} key=${record.kind} record=${record} />`)}</ol></section>`;
     })}`,
   };
 }
