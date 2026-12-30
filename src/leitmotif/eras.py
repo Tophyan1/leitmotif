@@ -104,16 +104,17 @@ def closest_era(era: Era, others: list[Era]) -> Era | None:
 
 def periods_between(history: pd.DataFrame, eras: list[Era]) -> list[Era]:
     """The periods of at least two weeks before, between and after `eras`: kind "quiet" with under 20 plays a week,
-    otherwise "transition". Those with hardly any plays at all are left out."""
+    otherwise "transition". Those with hardly any plays at all are left out. A play
+    belongs to the period it started in."""
     music = tracks_only(history)
     if music.empty:
         return []
-    first, last = music["ts"].min().floor("D"), music["ts"].max().floor("D") + pd.Timedelta(days=1)
+    first, last = music["started"].min().floor("D"), music["started"].max().floor("D") + pd.Timedelta(days=1)
     found, cursor = [], first
     edges = [*sorted((_utc(era.start), _utc(era.end)) for era in eras), (last, last)]
     for start, end in edges:
         days = (start - cursor).days
-        plays = int(((music["ts"] >= cursor) & (music["ts"] < start)).sum())
+        plays = int(((music["started"] >= cursor) & (music["started"] < start)).sum())
         if days >= MIN_GAP_DAYS and plays >= MIN_GAP_PLAYS:
             kind: EraKind = "transition" if plays / days * 7 >= MIN_WEEKLY_PLAYS else "quiet"
             found.append(Era(kind.capitalize(), cursor.date(), start.date(), kind))

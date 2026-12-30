@@ -5,8 +5,6 @@ from importlib import resources
 
 import pandas as pd
 
-from leitmotif.export import offline_starts
-
 UNKNOWN_COUNTRY = "ZZ"
 # Where the time zone database doesn't list the zone most people live in first.
 MAIN_ZONES = {
@@ -34,24 +32,13 @@ def country_zones() -> dict[str, tuple[str, bool]]:
     return {c: (MAIN_ZONES.get(c, zones[0]), len({clocks(z) for z in zones}) > 1) for c, zones in listed.items()}
 
 
-def play_starts(history: pd.DataFrame) -> pd.Series:
-    """When each play started (UTC): by the device's clock if known, otherwise its end minus the time played.
-
-    Where `ts` was replaced by the start, the history has it as `begun` too (`web.library`), so it isn't moved twice.
-    """
-    if "begun" in history:
-        return history["begun"].rename("started")
-    estimate = history["ts"] - pd.to_timedelta(history["ms_played"], unit="ms")
-    return offline_starts(history, history["logged_at"]).fillna(estimate).rename("started")
-
-
 def local_times(history: pd.DataFrame) -> pd.DataFrame:
     """Per play: `started` (UTC), `country`, `zone` and `local`, the wall-clock time it started.
 
     The zone follows from `conn_country`, daylight saving included. Countries with several zones use their most
     common one (see `zones_used`). A play without a known country uses that of the nearest play in time.
     """
-    times = pd.DataFrame({"started": play_starts(history), "country": history["conn_country"].astype("object")})
+    times = pd.DataFrame({"started": history["started"], "country": history["conn_country"].astype("object")})
     known = times["country"].isin(country_zones().keys())
     if not known.any() and len(times):
         raise ValueError("No play has a known country (conn_country)")

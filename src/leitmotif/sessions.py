@@ -9,7 +9,6 @@ import pandas as pd
 
 from leitmotif.export import ARTIST, FULL_LISTEN_MS, tracks_only
 from leitmotif.grouping import every_period, to_periods
-from leitmotif.localtime import play_starts
 
 GAP_MINUTES = 30
 MS_PER_MINUTE = 60_000
@@ -22,7 +21,7 @@ def session_plays(history: pd.DataFrame, gap_minutes: float = GAP_MINUTES) -> pd
     are left out.
     """
     music = tracks_only(history)
-    music = music.assign(start=play_starts(music)).sort_values("start", kind="stable")
+    music = music.assign(start=music["started"]).sort_values("start", kind="stable")
     music["end"] = music["start"] + pd.to_timedelta(music["ms_played"], unit="ms")
     silence = music["start"] - music["end"].cummax().shift()
     music["session"] = (silence > pd.Timedelta(minutes=gap_minutes)).cumsum()

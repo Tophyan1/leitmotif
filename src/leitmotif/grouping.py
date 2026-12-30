@@ -4,14 +4,12 @@ from typing import Literal
 
 import pandas as pd
 
-from leitmotif.localtime import play_starts
-
 By = Literal["streams", "time"]
 
 
 def period_starts(music: pd.DataFrame, freq: str) -> pd.Series:
     """The start of each play's period (`freq` as in pandas: "MS" months, "QS" quarters, "YS" years)."""
-    return to_periods(play_starts(music), freq)
+    return to_periods(music["started"], freq)
 
 
 def to_periods(started: pd.Series, freq: str) -> pd.Series:

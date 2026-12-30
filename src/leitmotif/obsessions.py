@@ -5,7 +5,7 @@ A song's obsession is its best 7 days: the week with the most weighted plays (se
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, TITLE, Date, filter_by_date
+from leitmotif.export import ARTIST, TITLE, Date, Moment, filter_by_date, moments
 from leitmotif.scoring import best_windows, weights_for
 from leitmotif.songs import merge_releases
 
@@ -22,6 +22,7 @@ def obsessions(
     limit: int | None = None,
     days: int = OBSESSION_DAYS,
     versions: bool = False,
+    by: Moment = "ended",
 ) -> pd.DataFrame:
     """Each song's best `days` days between `start` (included) and `end` (excluded), biggest first.
 
@@ -29,24 +30,25 @@ def obsessions(
     day (UTC; at most the last day with a play), and `share` its part of all weighted listening in those days.
     `weights` are per-play weights aligned with `history` (default: 1 per play). A longer window, e.g. `days=90`,
     finds songs played steadily rather than binged; raise `min_burst` with it. `versions` counts remixes and edits
-    as the same song.
+    as the same song. `by` says whether a play counts for the day it ended or started.
     """
     music = merge_releases(history, versions)
     weight = weights_for(music, weights)
-    music = filter_by_date(music.assign(weight=weight), start, end)
+    music = filter_by_date(music.assign(weight=weight), start, end, by=by)
+    when = moments(music, by)
 
-    best = best_windows(music, days)
+    best = best_windows(music, days, by)
     best = best[best["burst"] >= min_burst]
     songs = music.groupby("spotify_track_uri").agg(name=(TITLE, "first"), artist=(ARTIST, "first"))
     found = songs.join(best, how="inner")
-    found["end"] = (found["start"] + pd.Timedelta(days=days - 1)).clip(upper=music["ts"].max().floor("D"))
+    found["end"] = (found["start"] + pd.Timedelta(days=days - 1)).clip(upper=when.max().floor("D"))
 
     plays = music[music["spotify_track_uri"].isin(found.index)]
-    since = plays["ts"] - pd.DatetimeIndex(found["start"].reindex(plays["spotify_track_uri"]))
+    since = when[plays.index] - pd.DatetimeIndex(found["start"].reindex(plays["spotify_track_uri"]))
     inside = plays[(since >= pd.Timedelta(0)) & (since < pd.Timedelta(days=days))]
     found["streams"] = inside.groupby("spotify_track_uri").size()
 
-    daily = music.groupby(music["ts"].dt.floor("D"))["weight"].sum()
+    daily = music.groupby(when.dt.floor("D"))["weight"].sum()
     total = daily.asfreq("D", fill_value=0.0).cumsum()
     until = total.reindex(found["end"], method="ffill").to_numpy()
     before = total.reindex(found["start"] - pd.Timedelta(days=1)).fillna(0.0).to_numpy()

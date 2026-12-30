@@ -1,9 +1,12 @@
 import pandas as pd
 import pytest
 
+from leitmotif.era_ranking import era_ranking
 from leitmotif.export import counted, filter_by_date, history_files, load_history, read_history_files, tracks_only
+from leitmotif.obsessions import obsessions
+from leitmotif.scoring import best_windows
 
-from .conftest import history_from, play, write_export
+from .conftest import era, history_from, play, write_export
 
 
 def test_history_files_audio_only_unless_video_asked(export_dir):
@@ -112,3 +115,17 @@ def test_a_play_counts_from_30_seconds(tmp_path):
     lengths = [29_999, 30_000, 200_000]
     records = [play(f"2024-01-0{day}T10:00:00Z", "a", ms=ms) for day, ms in enumerate(lengths, 1)]
     assert counted(history_from(tmp_path, records))["ms_played"].tolist() == [30_000, 200_000]
+
+
+def test_a_play_over_midnight_ends_and_starts_on_different_days(tmp_path):
+    history = history_from(tmp_path, [play("2024-02-01T00:01:00Z", "a", ms=120_000)])
+    january = ("2024-01-01", "2024-02-01")
+    assert filter_by_date(history, *january).empty
+    assert len(filter_by_date(history, *january, by="started")) == 1
+    assert best_windows(history.assign(weight=1.0), by="started")["start"].dt.day.tolist() == [31]
+    songs = [era_ranking(history, era("January", *january), ranking=r, by="started") for r in ("score", "streams")]
+    assert [len(found) for found in songs] == [1, 1]
+    found = obsessions(history, start="2024-01-01", end="2024-02-01", min_burst=1, by="started")
+    assert found["end"].dt.day.tolist() == [31]
+    with pytest.raises(ValueError, match="by must be"):
+        filter_by_date(history, *january, by="start")

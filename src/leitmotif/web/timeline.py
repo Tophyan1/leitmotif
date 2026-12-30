@@ -81,11 +81,16 @@ def _all(library: Library, kind: Kind) -> list[Obsession]:
     def calculate() -> list[Obsession]:
         versions = kind == "quarter"
         found = obsessions(
-            library.by_start, library.weights, min_burst=MIN_BURST[kind], days=DAYS[kind], versions=versions
+            library.music,
+            library.weights,
+            min_burst=MIN_BURST[kind],
+            days=DAYS[kind],
+            versions=versions,
+            by="started",
         )
-        merged = merge_releases(library.by_start, versions)
+        merged = merge_releases(library.music, versions)
         heard = counted(merged)
-        days = dict(list(heard["ts"].dt.floor("D").groupby(heard["spotify_track_uri"].astype("object"))))
+        days = dict(list(heard["started"].dt.floor("D").groupby(heard["spotify_track_uri"].astype("object"))))
         rows: list[Any] = list(found.itertuples())
         return [
             cards.song(

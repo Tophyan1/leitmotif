@@ -38,7 +38,7 @@ MIN_COMPARED_PLAYS = 50
 def history_choices(library: Library) -> History:
     """The months and eras to choose from."""
     calendar = library.calendar()
-    regular = library.by_start[library.by_start["ts"] >= pd.Timestamp(library.regular, tz="UTC")]
+    regular = library.music[library.started >= pd.Timestamp(library.regular)]
     return History(
         first=library.first.isoformat(),
         last=library.last.isoformat(),

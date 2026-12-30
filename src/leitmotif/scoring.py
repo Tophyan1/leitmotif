@@ -15,7 +15,17 @@ import numpy as np
 import pandas as pd
 import spotipy
 
-from leitmotif.export import ARTIST, FULL_LISTEN_MS, TITLE, Date, filter_by_date, played_uris, tracks_only
+from leitmotif.export import (
+    ARTIST,
+    FULL_LISTEN_MS,
+    TITLE,
+    Date,
+    Moment,
+    filter_by_date,
+    moments,
+    played_uris,
+    tracks_only,
+)
 from leitmotif.metadata import get_tracks, tracks_frame
 
 # How deliberately a play was started. Plays on shuffle get SHUFFLE_FACTOR on top.
@@ -93,6 +103,7 @@ def era_scores(
     max_lift: float = 10.0,
     volume: Literal["burst", "total"] = "burst",
     burst_days: int = 7,
+    by: Moment = "ended",
 ) -> pd.DataFrame:
     """Every track played from `start` (included) to `end` (excluded), ranked by the combined score, with the parts
     of the score.
@@ -101,14 +112,14 @@ def era_scores(
     Lift is smoothed as (observed + pseudocount) / (expected + pseudocount), where expected is the
     track's overall share of weighted listening times the era's total, then clipped to [1, max_lift].
     Volume is log(1 + `burst`), the most weighted plays in any `burst_days` consecutive calendar days (UTC) of the
-    era, or with `volume="total"` log(1 + all weighted plays in the era).
+    era, or with `volume="total"` log(1 + all weighted plays in the era). `by` is the time of a play that counts.
     """
     if volume not in ("burst", "total"):
         raise ValueError(f"volume must be 'burst' or 'total', not {volume!r}")
     music = tracks_only(history)
     weight = weights_for(music, weights)
     music = music.assign(weight=weight)
-    in_era = filter_by_date(music, start, end)
+    in_era = filter_by_date(music, start, end, by=by)
 
     keys = ["spotify_track_uri"]
     overall = music.groupby(keys, observed=True)["weight"].sum()
@@ -120,7 +131,7 @@ def era_scores(
     )
     expected = overall.reindex(era_tracks.index) / overall.sum() * in_era["weight"].sum()
     lift = ((era_tracks["weighted"] + pseudocount) / (expected + pseudocount)).clip(1.0, max_lift)
-    burst = best_window(in_era, burst_days).reindex(era_tracks.index).fillna(0.0)
+    burst = best_window(in_era, burst_days, by).reindex(era_tracks.index).fillna(0.0)
     return (
         era_tracks.assign(
             burst=burst,
@@ -135,15 +146,16 @@ def era_scores(
     )
 
 
-def best_window(plays: pd.DataFrame, days: int = 7) -> pd.Series:
+def best_window(plays: pd.DataFrame, days: int = 7, by: Moment = "ended") -> pd.Series:
     """Per track: the most `weight` in any `days` consecutive calendar days (UTC), from columns
-    spotify_track_uri, ts and weight. See `best_windows` for when that was."""
-    return best_windows(plays, days)["burst"]
+    spotify_track_uri, `by` (see `export.moments`) and weight. See `best_windows` for when that was."""
+    return best_windows(plays, days, by)["burst"]
 
 
-def best_windows(plays: pd.DataFrame, days: int = 7) -> pd.DataFrame:
+def best_windows(plays: pd.DataFrame, days: int = 7, by: Moment = "ended") -> pd.DataFrame:
     """Per track: `burst`, the most `weight` in any `days` consecutive calendar days (UTC), and `start`, the first
-    day of that window (the earliest one if several are equal), from columns spotify_track_uri, ts and weight.
+    day of that window (the earliest one if several are equal), from columns spotify_track_uri, weight
+    and `ts`, or `started` if `by` says so.
 
     A best window always starts on the day of a play, so for each play the window [its day, its day + `days`) is
     summed with a cumulative sum over the plays sorted by track and time.
@@ -156,7 +168,7 @@ def best_windows(plays: pd.DataFrame, days: int = 7) -> pd.DataFrame:
     data = pd.DataFrame(
         {
             "track": plays["spotify_track_uri"].astype("object").to_numpy(),
-            "day": plays["ts"].dt.tz_convert("UTC").dt.floor("D").dt.tz_localize(None).to_numpy(),
+            "day": moments(plays, by).dt.tz_convert("UTC").dt.floor("D").dt.tz_localize(None).to_numpy(),
             "weight": plays["weight"].to_numpy(dtype="float"),
         }
     ).sort_values(["track", "day"], ignore_index=True)

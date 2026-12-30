@@ -106,7 +106,7 @@ def defining_songs(library: Library, period: Period) -> list[Song]:
 
     def calculate() -> list[Song]:
         era = Era(period.label, period.start, period.end)
-        ranking = era_ranking(library.by_start, era, RANKED, weights=library.weights, keep_share=0)
+        ranking = era_ranking(library.music, era, RANKED, weights=library.weights, keep_share=0, by="started")
         plays = library.plays(period)
         counts = counted(plays)["spotify_track_uri"].value_counts().to_dict()
         rows: list[Any] = list(ranking.itertuples())

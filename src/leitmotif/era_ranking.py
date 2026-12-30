@@ -5,7 +5,7 @@ from typing import Literal
 import pandas as pd
 
 from leitmotif.eras import Era
-from leitmotif.export import filter_by_date
+from leitmotif.export import Moment, filter_by_date
 from leitmotif.scoring import era_scores
 from leitmotif.songs import merge_releases
 from leitmotif.stats import top_tracks
@@ -21,6 +21,7 @@ def era_ranking(
     ranking: Ranking = "score",
     weights: pd.Series | None = None,
     keep_share: float = KEEP_SHARE,
+    by: Moment = "ended",
 ) -> pd.DataFrame:
     """An era's top tracks, best first.
 
@@ -34,23 +35,23 @@ def era_ranking(
     the lowest scores.
 
     When ranking several eras by score, pass `merge_releases(history)`, so the songs aren't merged again for each.
+    `by` says whether a play belongs to the era it ended or started in.
     """
     if ranking == "streams":
-        return top_tracks(filter_by_date(history, era.start, era.end), limit=limit)
+        return top_tracks(filter_by_date(history, era.start, era.end, by=by), limit=limit)
     if ranking == "score":
         merged = merge_releases(history)
-        scores = era_scores(merged, era.start, era.end, weights)
+        scores = era_scores(merged, era.start, era.end, weights, by=by)
         if limit is not None:
             kept = scores["weighted"].nlargest(round(limit * keep_share)).index
             others = scores.index.difference(kept, sort=False)[: limit - len(kept)]
             scores = scores.loc[kept.union(others)].reset_index(drop=True)  # sorted: best score first
-        return _as_played(scores, merged, era)
+        return _as_played(scores, filter_by_date(merged, era.start, era.end, by=by))
     raise ValueError(f"ranking must be 'score' or 'streams', not {ranking!r}")
 
 
-def _as_played(songs: pd.DataFrame, merged: pd.DataFrame, era: Era) -> pd.DataFrame:
-    """`songs` (rows by song) with the URI, name and artist of the track played most in the era for each."""
-    played = filter_by_date(merged, era.start, era.end)
+def _as_played(songs: pd.DataFrame, played: pd.DataFrame) -> pd.DataFrame:
+    """`songs` (rows by song) with the URI, name and artist of the track played most for each, from the era's plays."""
     played = pd.DataFrame(
         {
             "track": played["played_uri"].astype("object"),
