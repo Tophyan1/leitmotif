@@ -10,7 +10,8 @@ import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, counted
 from leitmotif.grouping import period_starts
-from leitmotif.metadata import Artist
+from leitmotif.metadata import Artist, cached_artists, cached_tracks
+from leitmotif.pictures import artist_uris
 
 Genres = dict[str, list[str]]  # artist name → genres
 SAME_LISTENING = 0.8  # at 0.7, genres that differ are taken together too
@@ -21,6 +22,11 @@ def artist_genres(uris: dict[str, str], artists: dict[str, Artist | None]) -> Ge
     metadata cache."""
     found = {name: artist.get("genres") for name, uri in uris.items() if (artist := artists.get(uri))}
     return {name: genres for name, genres in found.items() if genres}
+
+
+def known_genres(history: pd.DataFrame) -> Genres:
+    """The genres of every artist in `history` that the metadata cache has; fetches nothing."""
+    return artist_genres(artist_uris(history, min_plays=1, tracks=cached_tracks()), cached_artists())
 
 
 def top_genres(plays: pd.DataFrame, genres: Genres) -> pd.DataFrame:

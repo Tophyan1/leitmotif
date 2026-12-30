@@ -47,6 +47,15 @@ def song_titles(titles: pd.Series) -> pd.Series:
     return short.where(short.str.strip() != "", titles.str.casefold())
 
 
+def short_title(title: str) -> str:
+    """One title as it is written, without version suffixes: "Song (feat. X) - Y Remix" becomes "Song"."""
+    title = "".join(character for character in title if character.isprintable()).strip()  # some have invisible marks
+    short = title
+    for _ in range(3):  # suffixes can be stacked
+        short = re.sub(_VERSION_SUFFIX, "", short, flags=re.IGNORECASE)
+    return short.strip() or title
+
+
 def same_songs(tracks: pd.DataFrame, versions: bool = False) -> pd.Series:
     """Per track URI, the URI of its song: the most played of the tracks that are the same song.
 
