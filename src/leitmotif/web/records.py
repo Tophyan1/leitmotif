@@ -1,14 +1,11 @@
 """What the Records page shows."""
 
-from leitmotif.discovery import song_plays
 from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.periods import DAY
 from leitmotif.records import Record, records
-from leitmotif.sessions import sessions
 from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import RecordCard, Records, Song
-from leitmotif.web.music import songs_page
 from leitmotif.web.periods import period_info
 
 
@@ -16,15 +13,15 @@ def records_of(library: Library, text: str) -> Records:
     """The records in the period with this ID; raises `PeriodError` if there is none."""
     calendar = library.calendar()
     period = calendar.period(text)
-    top = songs_page(library, text).rows
-    every = library.once("song plays", lambda: song_plays(library.music))
-    sat = library.once("sessions", lambda: sessions(library.merged))
     return Records(
         period=period_info(calendar, period),
-        cover=top[0].cover if top else None,
+        cover=library.top_cover(period),
         records=library.once(
             ("records", period.start, period.end),
-            lambda: [_card(library, r) for r in records(every, sat, period.start, period.end, library.regular)],
+            lambda: [
+                _card(library, r)
+                for r in records(library.song_plays, library.sessions, period.start, period.end, library.regular)
+            ],
         ),
     )
 

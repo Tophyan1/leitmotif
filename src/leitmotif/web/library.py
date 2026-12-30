@@ -9,10 +9,12 @@ from typing import Any
 
 import pandas as pd
 
+from leitmotif.discovery import song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, tracks_only
 from leitmotif.genres import artist_genres
 from leitmotif.localtime import play_starts
+from leitmotif.lookup import song_table
 from leitmotif.metadata import artist_uris as credited_artists
 from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
 from leitmotif.overview import listening
@@ -20,6 +22,8 @@ from leitmotif.periods import Calendar, Period
 from leitmotif.pictures import artist_uris, picture_address, saved_picture
 from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
+from leitmotif.sessions import sessions
+from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
@@ -132,11 +136,41 @@ class Library:
         return str(self._songs.get(uri, uri))
 
     def once[T](self, key: Hashable, calculate: Callable[[], T]) -> T:
-        """What `calculate` returned the first time it was asked for with this key."""
+        """What `calculate` returned the first time it was asked for with this key. For the results of one page; those
+        that several pages need have a name below."""
         if key not in self._results:
             self._results[key] = calculate()
         result: T = self._results[key]
         return result
+
+    @property
+    def song_plays(self) -> pd.DataFrame:
+        """`discovery.song_plays` of the whole history."""
+        return self.once("song plays", lambda: song_plays(self.music))
+
+    @property
+    def warmed_up(self) -> pd.Timestamp:
+        """When songs can be new to you: after 12 months of regular listening."""
+        return self.once("warmed up", lambda: warmed_up(self.song_plays))
+
+    @property
+    def sessions(self) -> pd.DataFrame:
+        """Every listening session."""
+        return self.once("sessions", lambda: sessions(self.merged))
+
+    @property
+    def skipped(self) -> pd.Series:
+        """Whether each music play was skipped."""
+        return self.once("skipped", lambda: early_skips(self.music))
+
+    def songs(self, period: Period) -> pd.DataFrame:
+        """Every song played in `period` (`lookup.song_table`), most played first."""
+        return self.once(("song table", period.start, period.end), lambda: song_table(self.begun(period)))
+
+    def top_cover(self, period: Period) -> str | None:
+        """Where the site has the cover of the song played most in `period`, which colours the page."""
+        uris = self.songs(period)["spotify_track_uri"]
+        return None if uris.empty else self.cover_address(uris.iloc[0])
 
     def cover_address(self, uri: str) -> str | None:
         """Where the site has the cover of a track's album, if Spotify has one."""

@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, release_ages, song_plays, warmed_up
+from leitmotif.discovery import AGES, ages, decades, discoveries, discovery_rate, release_ages
 from leitmotif.genres import genre_years, known_share, top_genres
 from leitmotif.periods import Period
 from leitmotif.variety import favourite_artists, variety, variety_of
@@ -25,7 +25,7 @@ from leitmotif.web.models import (
     Variety,
     VarietyYear,
 )
-from leitmotif.web.music import artists_page, songs_page
+from leitmotif.web.music import artists_page
 from leitmotif.web.periods import period_info
 from leitmotif.web.trends import quarter_days, quarters, shares_of
 
@@ -38,14 +38,13 @@ def taste_of(library: Library, text: str) -> Taste:
     """The taste in the period with this ID; raises `PeriodError` if there is none."""
     calendar = library.calendar()
     period = calendar.period(text)
-    top = songs_page(library, text).rows
-    every = library.once("song plays", lambda: song_plays(library.music))
+    every = library.song_plays
     chosen = every[period.contains(every["started"])]
     age = ages(chosen).dropna()
     by_decade: list[Any] = list(decades(chosen).drop(index="Unknown", errors="ignore").itertuples())
     return Taste(
         period=period_info(calendar, period),
-        cover=top[0].cover if top else None,
+        cover=library.top_cover(period),
         genres=_genres(library, period, {row.name: row for row in artists_page(library, text).rows}),
         variety=_variety(library, period),
         new=_new_songs(library, period, every),
@@ -120,7 +119,7 @@ def _variety_years(library: Library) -> list[VarietyYear]:
 
 
 def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSongs | None:
-    since = library.once("warmed up", lambda: warmed_up(every))
+    since = library.warmed_up
     if every.empty or since > every["started"].max():
         return None
     found = discoveries(every, period.contains(every["started"]))

@@ -5,7 +5,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from leitmotif.comparison import movers
-from leitmotif.discovery import discoveries, song_plays, warmed_up
+from leitmotif.discovery import discoveries
 from leitmotif.export import counted
 from leitmotif.periods import DAY, Period
 from leitmotif.variety import variety_of
@@ -13,7 +13,6 @@ from leitmotif.web import cards
 from leitmotif.web.habits import skipped_shares
 from leitmotif.web.library import Library
 from leitmotif.web.models import Compare, Figure, FigureUnit, Mover, Movers, Side
-from leitmotif.web.music import songs_page
 from leitmotif.web.overview import days_covered, numbers_of
 from leitmotif.web.periods import period_info
 
@@ -29,10 +28,9 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     calendar = library.calendar()
     period = calendar.period(text)
     other = calendar.period(with_text) if with_text and with_text != period.id else calendar.compared_with(period)
-    top = songs_page(library, text).rows
     page = Compare(
         period=period_info(calendar, period),
-        cover=top[0].cover if top else None,
+        cover=library.top_cover(period),
         other=None,
         sides=None,
         per_month=False,
@@ -82,10 +80,9 @@ def _figures(
         found = _figure(name, "number", getattr(one, key), getattr(two, key))
         return found if scale == (1, 1) else found.model_copy(update={"change": None, "total": True})
 
-    every = library.once("song plays", lambda: song_plays(library.music))
-    since = library.once("warmed up", lambda: warmed_up(every))
+    every = library.song_plays
     new = [discoveries(every, period.contains(every["started"])) for period in periods]
-    whole = [pd.Timestamp(period.start) >= since for period in periods]  # else some songs weren't counted
+    whole = [pd.Timestamp(period.start) >= library.warmed_up for period in periods]  # else some songs weren't counted
     found = [len(n.songs) * s if w else None for n, s, w in zip(new, scale, whole, strict=True)]
     skipped = [(skipped_shares(library, side) or [None])[0] for side in plays]
     varied = [variety_of(side) for side in plays]
