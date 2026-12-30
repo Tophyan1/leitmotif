@@ -552,6 +552,24 @@ def test_updating_and_making_a_playlist(page, address, monkeypatch):
     assert list(account.names) == ["new0"]
 
 
+def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, address, monkeypatch):
+    def in_use(*args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", FakeAccount({}).client)
+    monkeypatch.setattr("leitmotif.playlists.refresh.save_registry", in_use)
+    page = browser.new_page()
+    page.goto(f"{address}/playlists")
+    page.locator("section", has_text="Not made yet").get_by_role("link").first.click()
+    page.get_by_role("button", name="Make playlist").click()
+    page.get_by_role("button", name="Yes, make it").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("Making the playlist stopped partway.")
+    expect(alert).to_contain_text("https://open.spotify.com/playlist/new0")
+    expect(alert).not_to_contain_text("wasn't made")
+    page.close()
+
+
 def test_titles_are_only_text(page, address):
     page.goto(f"{address}/?period=2024")
     expect(page.locator(".wall b").first).to_have_text(TITLE)
