@@ -15,6 +15,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -32,6 +33,7 @@ from leitmotif.scoring import listening_weights
 Detect = Callable[[pd.DataFrame], tuple[list[Era], list[Era]]]
 HISTORY_PATTERN = "Streaming_History_*.json"
 PLAY_KEY = ["logged_at", "item", "ms_played"]
+DAMAGED_ZIP = (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, ValueError)  # what reading one can raise
 Files = dict[str, Callable[[], IO[bytes]]]  # name -> opens the file for reading
 
 
@@ -46,9 +48,14 @@ def unpack(source: Path, target: Path) -> None:
         files = {str(f.relative_to(source)): partial(_open_file, f) for f in source.rglob("*.json")}
         _copy_history(files, source, target)
     elif zipfile.is_zipfile(source):
-        with zipfile.ZipFile(source) as archive:
-            files = {i.filename: partial(archive.open, i) for i in archive.infolist() if not i.is_dir()}
-            _copy_history(files, source, target)
+        try:
+            with zipfile.ZipFile(source) as archive:
+                files = {i.filename: partial(archive.open, i) for i in archive.infolist() if not i.is_dir()}
+                _copy_history(files, source, target)
+        except DAMAGED_ZIP as error:
+            raise ExportError(f"{source} is damaged, so nothing was switched; download it again ({error!r})") from error
+    elif source.is_file():
+        raise ExportError(f"{source} isn't a zip, or only a part of one; download it again")
     else:
         raise ExportError(f"Not a zip or folder: {source}")
 
@@ -160,6 +167,8 @@ def import_export(
             new = read_plays(folder)
         except (ValueError, KeyError, FileNotFoundError) as error:
             raise ExportError(f"Can't read the new export: {error}") from error
+        if new.empty:
+            raise ExportError(f"There are no plays in {source}: its history files are empty, so nothing was switched")
         print(f"New export:     {_describe(new)}")
 
         old = read_plays(history_dir) if history_dir.exists() else None

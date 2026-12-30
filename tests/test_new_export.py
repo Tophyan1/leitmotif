@@ -25,10 +25,10 @@ def contents(folder):
     return {f.name: f.read_bytes() for f in folder.iterdir()}
 
 
-def zipped(tmp_path, records, name=AUDIO):
+def zipped(tmp_path, records, name=AUDIO, compression=zipfile.ZIP_STORED):
     folder = write_export(tmp_path / "download", {name: records})
     path = tmp_path / "my_spotify_data.zip"
-    with zipfile.ZipFile(path, "w") as archive:
+    with zipfile.ZipFile(path, "w", compression) as archive:
         archive.write(folder / name, f"Spotify Extended Streaming History/{name}")
     return path
 
@@ -42,6 +42,13 @@ def test_complete_export_is_switched_in_and_the_old_one_kept(tmp_path, current, 
     assert sorted(f.name for f in current.parent.iterdir()) == ["history", "history - until 2024-02-02"]
     output = capsys.readouterr().out
     assert "2 plays" in output and "1 tracks" in output and "2024-03" in output
+
+
+def test_the_report_has_only_the_new_hours(tmp_path, current, capsys):
+    hour = 3_600_000
+    longer = [*RECORDS, play("2024-03-05T10:00:00Z", "d", ms=hour), play("2024-03-06T10:00:00Z", "a", ms=hour)]
+    assert import_export(zipped(tmp_path, longer), current)
+    assert "New music: 2 plays, 2 hours; 1 tracks" in capsys.readouterr().out
 
 
 def test_folder_source_stays_and_kept_exports_are_never_overwritten(tmp_path, current):
@@ -140,6 +147,29 @@ def test_wrong_files_are_explained(tmp_path, current):
     write_export(double / "b", {AUDIO: RECORDS})
     with pytest.raises(ExportError, match="more than one export"):
         import_export(double, current)
+
+
+@pytest.mark.parametrize("damage", ["content", "end"])
+def test_a_damaged_zip_changes_nothing(tmp_path, current, damage):
+    before, source = contents(current), zipped(tmp_path, NEWER, compression=zipfile.ZIP_DEFLATED)
+    whole = source.read_bytes()
+    middle = len(whole) // 2
+    source.write_bytes(whole[:middle] + (b"\xff" * 20 + whole[middle + 20 :] if damage == "content" else b""))
+    with pytest.raises(ExportError, match="download it again"):
+        import_export(source, current)
+    assert contents(current) == before
+    assert [f.name for f in current.parent.iterdir()] == ["history"]
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_an_export_without_any_play_is_explained(tmp_path, first):
+    folder = tmp_path / "data" / "history"
+    if not first:
+        write_export(folder, {AUDIO: RECORDS})
+    source = write_export(tmp_path / "empty", {AUDIO: [], "Streaming_History_Video_2024.json": []})
+    with pytest.raises(ExportError, match="no plays"):
+        import_export(source, folder)
+    assert [f.name for f in folder.parent.iterdir()] == ([] if first else ["history"])
 
 
 def test_export_without_history_files_is_explained(tmp_path, current):
