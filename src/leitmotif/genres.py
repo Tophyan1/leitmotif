@@ -4,6 +4,8 @@ A play counts for every genre of its artist, so shares don't add up to 1. Shares
 genre is known, so that periods with more unknown artists compare fairly. Only plays of at least 30 seconds count.
 """
 
+from typing import Any
+
 import pandas as pd
 
 from leitmotif.export import ARTIST, MS_PER_HOUR, counted
@@ -11,6 +13,7 @@ from leitmotif.grouping import period_starts
 from leitmotif.metadata import Artist
 
 Genres = dict[str, list[str]]  # artist name → genres
+SAME_LISTENING = 0.8  # at 0.7, genres that differ are taken together too
 
 
 def artist_genres(uris: dict[str, str], artists: dict[str, Artist | None]) -> Genres:
@@ -28,6 +31,28 @@ def top_genres(plays: pd.DataFrame, genres: Genres) -> pd.DataFrame:
     known = _heard(plays)[lambda x: x["artist"].isin(genres.keys())]["ms_played"].sum()
     table = table.assign(hours=table["ms"] / MS_PER_HOUR, share=table["ms"] / known).drop(columns="ms")
     return table.sort_values("hours", ascending=False, kind="stable").reset_index()
+
+
+def distinct_genres(plays: pd.DataFrame, genres: Genres, top: int) -> pd.DataFrame:
+    """The `top_genres`, but those with nearly the same listening are in one row, under the biggest; `also` names the
+    others. Nearly the same: they share at least `SAME_LISTENING` of the time with either."""
+    table = top_genres(plays, genres)
+    heard = _heard(plays)
+    time = heard.groupby("artist")["ms_played"].sum().to_dict()
+    kept: dict[int, tuple[set[str], list[str]]] = {}  # row → its artists, and the genres it stands for
+    rows: list[Any] = list(table[["genre", "artists"]].itertuples())
+    for row in rows:
+        artists = set(row.artists)
+        for others, also in kept.values():
+            shared, either = (sum(time[name] for name in names) for names in (artists & others, artists | others))
+            if shared >= SAME_LISTENING * either:
+                also.append(row.genre)
+                break
+        else:
+            if len(kept) < top:
+                kept[row.Index] = (artists, [])
+    also_of = pd.Series({row: also for row, (_, also) in kept.items()}, dtype="object")
+    return table.loc[list(kept)].assign(also=also_of).reset_index(drop=True)
 
 
 def known_share(plays: pd.DataFrame, genres: Genres) -> float | None:

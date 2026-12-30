@@ -414,12 +414,11 @@ def test_taste(tmp_path):
     page = get(client, "taste", period="2024-01")
     genres = page["genres"]
     assert genres["known"] == 0.75  # nothing is known about C
-    assert [(g["name"], g["hours"], g["artist_count"]) for g in genres["top"]] == [
-        ("metal", 1.56, 1),
-        ("rock", 1.56, 1),
-        ("pop", 0.78, 1),
+    assert [(g["name"], g["also"], g["hours"], g["artist_count"]) for g in genres["top"]] == [
+        ("metal", ["rock"], 1.56, 1),  # the same listening
+        ("pop", [], 0.78, 1),
     ]
-    assert genres["top"][2]["artists"][0]["name"] == "B"
+    assert genres["top"][1]["artists"][0]["name"] == "B"
     assert (genres["years"]["years"], genres["years"]["names"]) == ([2022, 2024], ["metal", "rock", "pop"])
     assert genres["years"]["shares"] == [[1, 0.8], [1, 0.8], [0, 0.2]]
     assert page["variety"]["artists"] is None  # too few plays

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from leitmotif.genres import artist_genres, genre_years, known_share, top_genres
+from leitmotif.genres import artist_genres, distinct_genres, genre_years, known_share, top_genres
 
 from .conftest import history_from, play, plays
 
@@ -25,6 +25,17 @@ def test_top_genres(tmp_path):
     assert known_share(history, GENRES) == pytest.approx(0.75)
 
 
+def test_genres_with_nearly_the_same_listening_share_a_row(tmp_path):
+    history = history_from(tmp_path, plays("a", 1, 16, "A") + plays("b", 2, 4, "B") + plays("c", 3, 5, "C"))
+    genres = {"A": ["metal", "rock", "loud"], "B": ["rock"], "C": ["pop", "loud"]}
+    table = distinct_genres(history, genres, top=5)
+    # loud (21 plays) and rock (20) have 16 of 25 in common; metal has 16 of the 21 of loud, and of the 20 of rock
+    assert dict(zip(table["genre"], table["also"], strict=True)) == {"loud": [], "rock": ["metal"], "pop": []}
+    assert table["hours"].is_monotonic_decreasing
+    first = distinct_genres(history, genres, top=2)
+    assert first["genre"].tolist() == ["loud", "rock"] and first["also"].tolist() == [[], ["metal"]]
+
+
 def test_genre_years(tmp_path):
     few = plays("a", 1, 2, "A", year=2021)
     history = history_from(tmp_path, few + plays("b", 1, 10, "B", year=2022) + plays("a", 1, 10, "A", year=2023))
@@ -36,5 +47,5 @@ def test_genre_years(tmp_path):
 
 def test_without_known_genres(tmp_path):
     history = history_from(tmp_path, plays("a", 1, 3, "A"))
-    assert top_genres(history, {}).empty and genre_years(history, {}).empty
+    assert top_genres(history, {}).empty and distinct_genres(history, {}, 5).empty and genre_years(history, {}).empty
     assert known_share(history, {}) == 0 and known_share(history.iloc[:0], {}) is None

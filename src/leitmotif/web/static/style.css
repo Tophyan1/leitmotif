@@ -252,6 +252,17 @@ main > section { padding: 44px var(--gutter) 8px; }
 .figures .main dd { font-size: 34px; }
 .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; }
 .tint-one { background: var(--one); } .tint-two { background: var(--two); } .tint-three { background: var(--three); } .tint-other { background: var(--other); }
+.age-one { background: light-dark(#86b6ef, #1f558f); } .age-two { background: light-dark(#2a78d0, #4a97ea); } .age-three { background: light-dark(#0d3f7a, #b9d8fa); }
+.spreads .column { position: relative; }
+.spreads .column:hover { outline: 2px solid var(--ink); }
+.typical, .reach { background: var(--one); border-radius: 99px; }
+.reach { opacity: 0.45; }
+.spreads i { position: absolute; left: 50%; width: 14px; height: 14px; margin: 0 0 -7px -7px; }
+.spreads .reach { width: 4px; margin: 0 0 0 -2px; }
+.swatch.reach { width: 4px; margin: 0 12px 0 4px; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 40px; margin-top: 8px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--one); }
+.end { position: absolute; margin-bottom: 8px; font-size: 14px; line-height: 1.3; pointer-events: none; }
 .stacked .column { flex-direction: column; align-items: stretch; justify-content: flex-start; background: none; }
 .stacked .part + .part { border-top: 2px solid var(--page); }
 .stacked .column:hover, .pairs .column:hover { outline: 2px solid var(--ink); }
@@ -279,6 +290,7 @@ main > section { padding: 44px var(--gutter) 8px; }
 .genres button { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 2.4fr) 84px; gap: 14px; align-items: center; width: 100%; padding: 9px 0; text-align: left; }
 .genres button:hover b, .genres [aria-expanded="true"] b { text-decoration: underline; }
 .genres button b { font-weight: 600; }
+.genres small { margin-left: 8px; font-size: 14px; color: var(--muted); }
 .genres .rank { color: var(--muted); font-size: 14px; text-align: right; }
 .genres button > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .genres .faces { padding: 12px 0 16px 36px; }

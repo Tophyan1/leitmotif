@@ -4,19 +4,22 @@ import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, percent, useState } from "./lib.js";
 import { Picker } from "./periods.js";
 import { ArtistLink, Artists, Missing, Picture, SongWall } from "./songs.js";
-import { chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
+import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
 
-/** The biggest genres; pressing one shows its artists. */
+const FIRST = 6; // genres shown before you ask for all
+
+/** The biggest genres, each with those that are nearly the same listening; pressing one shows its artists. */
 function TopGenres({ genres }) {
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(null), [all, setAll] = useState(false);
   const most = genres[0].hours || 1;
-  return html`<ol class="genres">${genres.map((genre, i) => html`<li key=${genre.name}>
+  return html`<ol class="genres">${(all ? genres : genres.slice(0, FIRST)).map((genre, i) => html`<li key=${genre.name}>
     <button type="button" aria-expanded=${open === genre.name} onClick=${() => setOpen(open === genre.name ? null : genre.name)}>
-      <span class="rank">${i + 1}</span><b>${genre.name}</b>
+      <span class="rank">${i + 1}</span><span><b>${genre.name}</b>${genre.also.length > 0 && html`<small>also ${genre.also.join(", ")}</small>`}</span>
       <span class="track" aria-hidden="true"><i style=${{ width: `${(genre.hours / most) * 100}%` }}></i></span><span>${genre.hours < 10 ? genre.hours.toFixed(1) : number(genre.hours)} h</span></button>
     ${open === genre.name && html`<${Artists} artists=${genre.artists} />
       ${genre.artist_count > genre.artists.length && html`<p class="note more">The ${genre.artists.length} you listened to longest, of ${count(genre.artist_count, "artist")}.</p>`}`}
-  </li>`)}</ol>`;
+  </li>`)}</ol>
+  ${genres.length > FIRST && html`<p class="actions"><button type="button" class="button" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${genres.length}`}</button></p>`}`;
 }
 
 /** A row per genre and a column per year, stronger for a larger share. */
@@ -85,12 +88,12 @@ export function TastePage({ page, choices, go }) {
     body: html`
       <${Missing} missing=${choices.missing} />
       ${genres.top.length > 0 && html`<section><h2>Biggest genres</h2>
-        <p class="note">Spotify gives genres to artists, often several, so the hours add up to more than your listening. ${percent(genres.known)} of your listening time is with artists that have one. Press a genre for its artists.</p>
+        <p class="note">Spotify gives genres to artists, often several, so the hours add up to more than your listening. ${percent(genres.known)} of your listening time is with artists that have one. Genres that are nearly the same listening share a row, with the hours of the biggest. Press a genre for its artists.</p>
         <${TopGenres} key=${period.id} genres=${genres.top} /></section>`}
       ${genres.years.names.length > 0 && html`<section><${GenreYears} table=${genres.years} period=${period} /></section>`}
       <${Variety} page=${page} go=${go} />
       <${NewSongs} page=${page} go=${go} />
-      ${(ages.now || ages.parts.length > 0) && html`<${Shares} title="Age of the music" note=${`How old a song was when you played it.${dated !== null && dated < 0.95 ? ` Only ${percent(dated)} of plays have a known release date.` : ""}`} page=${page} trend=${ages} go=${go} />`}
+      ${(ages.now || ages.parts.length > 0) && html`<${Shares} title="Age of the music" note=${`How old a song was when you played it.${dated !== null && dated < 0.95 ? ` Only ${percent(dated)} of plays have a known release date.` : ""}`} page=${page} trend=${ages} colours=${AGES} go=${go} />`}
       ${decades.length > 0 && html`<section><${Columns} title="Decades the songs came out in" unit="Share of plays" scale=${percent} least=${0.01} items=${decades.map((d) => ({
         label: d.name, tick: d.name, value: d.share, shown: exact(d.share), tip: `${d.name}: ${exact(d.share)}, ${count(d.plays, "play")}` }))} /></section>`}`,
   };
