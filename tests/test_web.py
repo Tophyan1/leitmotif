@@ -21,6 +21,7 @@ from leitmotif.playlists.registry import (
 )
 from leitmotif.scoring import play_weights
 from leitmotif.web import __main__ as command
+from leitmotif.web import playlists as website
 from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
@@ -801,6 +802,53 @@ def test_an_update_follows_a_renamed_era(playlists, account, tmp_path):
     assert load_registry(tmp_path / "registry.toml") == expected != before  # the others stay as they were
 
 
+def unsaveable(monkeypatch, name, works=0):
+    """Saving with this function of the website's playlists fails from now on, after it worked so many times."""
+    save, calls = getattr(website, name), []
+
+    def in_use(*args):
+        calls.append(args)
+        if len(calls) > works:
+            raise PermissionError("in use")
+        save(*args)
+
+    monkeypatch.setattr(website, name, in_use)
+
+
+@pytest.mark.parametrize("function, file", [("save_registry", "registry.toml"), ("save_check", "playlist-checks.json")])
+def test_nothing_is_updated_if_it_cannot_be_saved_first(playlists, account, tmp_path, monkeypatch, function, file):
+    eras.save_eras([era("Renamed", "2024-01-01", "2024-02-11")], tmp_path / "eras.toml")  # the registry follows
+    os.utime(tmp_path / "eras.toml", ns=(1, 1))
+    found = check(playlists, "p2").json()
+    with monkeypatch.context() as patch:
+        unsaveable(patch, function)
+        answer = update(playlists, "p2", found["checked"])
+    said = answer.json()["detail"]
+    assert answer.status_code == 503 and said.startswith(f"{file} couldn't be saved, so nothing was changed on Spotify")
+    assert account.writes == [] and get(playlists, "playlist", id="p2")["playlist"]["check"] == found
+    assert update(playlists, "p2", found["checked"]).status_code == 200
+
+
+def test_an_update_that_worked_says_so_even_if_that_cannot_be_saved(playlists, account, monkeypatch):
+    found = check(playlists, "p2").json()
+    unsaveable(monkeypatch, "save_check", works=1)
+    done = update(playlists, "p2", found["checked"])
+    assert done.status_code == 200 and uris(account, "p2") == ["spotify:track:b"]
+    assert (done.json()["added"], done.json()["outdated"]) == ([], False)
+    assert get(playlists, "playlist", id="p2")["playlist"]["check"]["outdated"]  # the one from before
+
+
+def test_a_check_that_cannot_be_saved(playlists, account, monkeypatch):
+    found = check(playlists, "p2").json()
+    unsaveable(monkeypatch, "save_check")
+    answer = check(playlists, "p2")
+    assert answer.status_code == 503 and "playlist-checks.json couldn't be saved" in answer.json()["detail"]
+    account.playlists["p2"].append(SONG_B)
+    answer = update(playlists, "p2", found["checked"])
+    assert answer.status_code == 409 and "nothing was updated" in answer.json()["detail"]
+    assert account.writes == []
+
+
 NEW_ERA = "new:era:detected:2024-01-01"
 
 
@@ -855,6 +903,15 @@ def test_a_new_playlist_that_cannot_be_registered_is_named(client, account, monk
     assert answer.status_code == 502 and "https://open.spotify.com/playlist/new0" in said
     assert "isn't registered" in said and "second playlist" in said and said.endswith("in use")
     assert account.listed[-1] == "new0"  # not deleted
+
+
+def test_a_new_playlist_whose_check_cannot_be_saved_is_made(client, account, monkeypatch):
+    unsaveable(monkeypatch, "save_check")
+    answer = make(client, NEW_ERA)
+    assert answer.status_code == 200 and account.listed[-1] == answer.json()["id"]
+    page = get(client, "playlist", id=NEW_ERA)["playlist"]
+    assert page["made"] and page["check"] is None
+    assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1
 
 
 def test_only_playlists_that_are_not_made_are_offered(playlists):

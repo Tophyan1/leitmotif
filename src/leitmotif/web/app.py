@@ -39,7 +39,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
-from leitmotif.web.playlists import check_of, make, playlist_page, playlists_page, update
+from leitmotif.web.playlists import NotSaved, check_of, make, playlist_page, playlists_page, update
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -189,12 +189,14 @@ def create_app(library: Library) -> FastAPI:
 
 @contextmanager
 def _in_words() -> Iterator[None]:
-    """What went wrong with Spotify, as an answer: 503 if nothing changed there, 409 if what the page showed isn't true
-    any more, 502 if a change stopped partway."""
+    """What went wrong with Spotify or our own files, as an answer: 503 if nothing changed on Spotify, 409 if
+    what the page showed isn't true any more, 502 if a change stopped partway."""
     try:
         yield
     except PROBLEMS as problem:
         raise HTTPException(503, explain(problem)) from problem
+    except NotSaved as problem:
+        raise HTTPException(503, str(problem)) from problem
     except ValueError as problem:
         raise HTTPException(409, str(problem)) from problem
     except StoppedPartway as problem:

@@ -5,7 +5,9 @@ import datetime as dt
 import hashlib
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
+from pathlib import Path
 from threading import Lock
 from typing import Any
 
@@ -57,6 +59,10 @@ MOSAIC = 9
 OWN_KEPT_S = 60  # checking all playlists doesn't ask for the list of your playlists each time
 NEW = "new:"  # starts the ID of a playlist that isn't made yet
 _asking = Lock()  # one check or change at a time, so pressing twice can't make two playlists
+
+
+class NotSaved(RuntimeError):
+    """A file couldn't be saved, and because of that nothing was changed on Spotify; the message says so."""
 
 
 @dataclass(frozen=True)
@@ -138,7 +144,8 @@ def _version(built: _Built) -> str:
 def check_of(library: Library, playlist: str) -> Check:
     """Compare the playlist with this ID with Spotify now, and keep the result. Changes nothing on Spotify.
 
-    Raises one of `client.PROBLEMS` if Spotify can't be asked, and `ValueError` if the playlist's songs aren't known.
+    Raises one of `client.PROBLEMS` if Spotify can't be asked, `ValueError` if the playlist's songs aren't known, and
+    `NotSaved` if the result can't be kept.
     """
     built = _registered(library, playlist)
     if not built.songs:
@@ -152,7 +159,8 @@ def check_of(library: Library, playlist: str) -> Check:
                 check = replace(check, public=_is_public(sp, playlist))
         else:
             check = PlaylistCheck(checked=now(), expected=built.uris, gone=True)
-        save_check(playlist, check, library.checks_file)
+        with _saving(library.checks_file):
+            save_check(playlist, check, library.checks_file)
     return _check(library, check, built.uris)
 
 
@@ -160,6 +168,7 @@ def update(library: Library, playlist: str, checked: str) -> Check:
     """Change the playlist on Spotify into what the check at `checked` showed, and return its new state.
 
     Raises `ValueError` and changes nothing if that isn't the last check, or if the playlist or its songs changed since;
+    `NotSaved` if the registry or the check can't be saved first, which changes nothing on Spotify either;
     `StoppedPartway` if Spotify stops answering halfway; and one of `client.PROBLEMS` if it can't be asked at all.
     """
     built = _registered(library, playlist)
@@ -173,22 +182,27 @@ def update(library: Library, playlist: str, checked: str) -> Check:
         library.own_playlists = (0.0, set())  # ask again: it may just have been deleted
         there = playlist_items(sp, playlist, only_tracks=False) if _is_own(library, sp, playlist) else None
         if there is None or there["spotify_track_uri"].tolist() != last.found:
-            _forget(library, playlist, last)
+            with suppress(OSError):  # else the old check stays, and is refused here again
+                _forget(library, playlist, last)
             raise ValueError("The playlist on Spotify changed since the check, so nothing was updated. Check again")
         # An era can have been renamed since; the registry follows, as with `refresh_playlists`
         entries = load_registry(library.playlists_file)
         current = [built.entry if entry.id == playlist else entry for entry in entries]
         if current != entries:
-            save_registry(current, library.playlists_file)
+            with _saving(library.playlists_file):
+                save_registry(current, library.playlists_file)
+        # Before the change, so that whatever happens from here on, no check says what isn't true any more
+        with _saving(library.checks_file):
+            _forget(library, playlist, last)
         try:
             replace_tracks(sp, playlist, last.wanted, built.entry.name)
         except StoppedPartway as problem:
-            _forget(library, playlist, last)
             raise StoppedPartway(
                 f"Songs may be missing from the playlist now. Check it again and then update it. {_reason(problem)}"
             ) from problem
         done = PlaylistCheck(now(), last.expected, last.wanted, found=last.wanted, public=last.public)
-        save_check(playlist, done, library.checks_file)
+        with suppress(OSError):  # the update worked; only the page will ask for a new check after a reload
+            save_check(playlist, done, library.checks_file)
     return _check(library, done, built.uris)
 
 
@@ -230,8 +244,21 @@ def make(library: Library, playlist: str, version: str) -> Made:
             ) from problem
         made = str(url).rsplit("/", 1)[-1].partition("?")[0]
         done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made))
-        save_check(made, done, library.checks_file)
+        with suppress(OSError):  # the playlist is there and registered; it only counts as not checked yet
+            save_check(made, done, library.checks_file)
     return Made(id=made)
+
+
+@contextmanager
+def _saving(file: Path) -> Iterator[None]:
+    """Around saving a file before anything changes on Spotify: raises `NotSaved` if that fails."""
+    try:
+        yield
+    except OSError as error:
+        raise NotSaved(
+            f"{file.name} couldn't be saved, so nothing was changed on Spotify. Close any program that has it open and "
+            f"try again. What went wrong: {error}"
+        ) from error
 
 
 def _reason(problem: StoppedPartway) -> str:

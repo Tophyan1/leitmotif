@@ -570,6 +570,26 @@ def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, addres
     page.close()
 
 
+def test_an_update_that_cannot_be_saved_says_that_nothing_changed(browser, address, monkeypatch):
+    def in_use(*args):
+        raise PermissionError("in use")
+
+    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
+    page = browser.new_page()
+    page.goto(f"{address}/playlist?id=w1")
+    page.get_by_role("button", name="Check").click()
+    page.get_by_role("button", name="Update").click()
+    monkeypatch.setattr("leitmotif.web.playlists.save_check", in_use)
+    page.get_by_role("button", name="Yes, update").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("The update didn't work.")
+    expect(alert).to_contain_text("nothing was changed on Spotify")
+    expect(page.get_by_role("button", name="Update")).to_be_enabled()  # the check still holds
+    assert account.writes == []
+    page.close()
+
+
 def test_titles_are_only_text(page, address):
     page.goto(f"{address}/?period=2024")
     expect(page.locator(".wall b").first).to_have_text(TITLE)
