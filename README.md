@@ -62,10 +62,23 @@ opens your music history in the browser: numbers, top songs and artists, and whe
 month, an era or any dates. Eras have pages of their own, and the timeline shows the songs you couldn't stop playing.
 Every song and artist has a page, found through the lists or the search (press `/`), and Habits shows when, on what and
 how you listen. Taste is about genres, variety, songs new to you and the age of the music. Compare puts two periods
-beside each other, Records has your personal bests, and Playlists shows the playlists you made with this project. Choose a period on the strip at the top (drag over months for
-several) or in the menu. Stop it with Ctrl+C. It runs on your computer only and changes nothing. Add `--update` to first
-fetch the details of songs that are new since last time; covers and artist pictures are downloaded from Spotify when
-first shown. Faint gaps between the eras on the strip are periods that fit no era.
+beside each other, Records has your personal bests, and Playlists keeps the playlists you made with this project up to
+date (see below). Choose a period on the strip at the top (drag over months for several) or in the menu. Faint gaps
+between the eras on the strip are periods that fit no era.
+
+It runs on your computer only; stop it with Ctrl+C. Add `--update` to first fetch the details of songs that are new since
+last time. Covers and artist pictures are downloaded from Spotify when first shown.
+
+### Playlists
+
+The page lists the playlists you made with this project and the songs each should have now. Press "Check" to compare one
+with Spotify: it shows which songs an update would add, remove or replace, and "Update" then makes those changes. "Not made
+yet" has playlists it can still make for you, such as one per era or season.
+
+- Nothing on Spotify changes until you confirm it, and the website never deletes a playlist.
+- New playlists are public, as Spotify ignores the setting. You can make them private in the Spotify app.
+- Checking, updating and making need your Spotify app and the login a notebook saved. If you haven't logged in yet, run
+  `notebooks/playlist_cleanup.ipynb` once.
 
 ## A new export
 
@@ -120,6 +133,7 @@ One-off checks that aren't part of the package:
 
 - `writing`: create and update playlists, e.g. one per era
 - `registry`: which playlists this toolkit made, to update them in place
+- `checking`: what an update would change, compared with the playlist on Spotify
 - `releases`: swaps tracks unavailable in your country for another release of the same song
 - `rediscover`: songs that once defined an era and have mostly faded since
 - `evergreens`: songs that keep coming back era after era

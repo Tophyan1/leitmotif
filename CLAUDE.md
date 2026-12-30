@@ -106,7 +106,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
-`web/` (ADR 0011): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
+`web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (songs merged over the whole history; pass it on as `merged` too),
   `once(key, calculate)` keeps results, `calendar()` rereads changed era files, covers and pictures are downloaded when first shown.
