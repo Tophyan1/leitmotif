@@ -49,7 +49,7 @@ function useSet(page) {
   return [Math.min(picked ?? Math.max(chosen, 0), page.sets.length - 1), setPicked];
 }
 
-export function ErasPage({ page, go }) {
+export function ErasPage({ page }) {
   const [shown, show] = useSet(page);
   const set = page.sets[shown];
   useTone(set?.eras[0]?.covers[0]);

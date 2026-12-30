@@ -33,7 +33,7 @@ jobs:
         env:
           SKIP: gitleaks # only looks at staged changes, and nothing is staged here
       - name: Browser for the website's tests
-        run: uv run playwright install --with-deps --only-shell chromium
+        run: uv run playwright install --only-shell chromium # the runner has the libraries it needs
       - name: Tests
         if: ${{ !cancelled() }}
         run: uv run pytest --cov

@@ -19,6 +19,12 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+  - repo: https://github.com/oxc-project/mirrors-oxlint
+    rev: v1.100.0
+    hooks:
+      - id: oxlint
+        language_version: "24.19.0" # pre-commit downloads its own Node.js; the website itself needs none
+        files: ^src/leitmotif/web/static/js/
   - repo: local # from uv.lock, so the hooks and `uv run` always use the same version
     hooks:
       - id: ruff-check
