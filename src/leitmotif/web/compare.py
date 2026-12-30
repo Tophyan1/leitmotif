@@ -39,8 +39,9 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     )
     if other is None:
         return page
-    page.other = period_info(calendar, calendar.period(other.id))
-    one, two = calendar.matched(period, calendar.period(other.id))
+    other = calendar.period(other.id)  # all of it: `compared_with` may have shortened it
+    page.other = period_info(calendar, other)
+    one, two = calendar.matched(period, other)
     plays = library.plays(one), library.plays(two)
     if any(counted(side).empty for side in plays):
         return page
@@ -48,7 +49,7 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     alike = one.kind == two.kind and one.kind in ("year", "month")  # a leap day is no reason to do anything
     per_month = not alike and days[0] != days[1]
     scale = (MONTH / days[0], MONTH / days[1]) if per_month else (1.0, 1.0)
-    page.sides = [_side(library, side) for side in (one, two)]
+    page.sides = [_side(library, one, period.label), _side(library, two, other.label)]
     page.per_month = per_month
     page.figures = _figures(library, (one, two), plays, scale)
     page.artists = _movers(library, plays, "artist", scale)
@@ -56,10 +57,11 @@ def compare_of(library: Library, text: str, with_text: str | None = None) -> Com
     return page
 
 
-def _side(library: Library, period: Period) -> Side:
+def _side(library: Library, period: Period, label: str) -> Side:
+    """The days compared, with the label of the whole period."""
     last = min(period.end - DAY, library.last)
     first = max(period.start, library.regular if period.kind == "all" else library.first)
-    return Side(label=period.label.removeprefix("the same days of "), first=first.isoformat(), last=last.isoformat())
+    return Side(label=label, first=first.isoformat(), last=last.isoformat())
 
 
 def _figures(

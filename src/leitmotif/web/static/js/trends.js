@@ -6,7 +6,7 @@ import { overlaps } from "./periods.js";
 export const COLOURS = ["tint-one", "tint-two", "tint-three", "tint-other"]; // classes in style.css: always the same colour for the same name
 export const exact = (share) => (share === null ? "–" : share > 0 && share < 0.01 ? "< 1%" : share > 0.99 && share < 1 ? "> 99%" : percent(share));
 export const quarter = (part) => `${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][(Number(part.start.slice(5, 7)) - 1) / 3]} ${part.start.slice(0, 4)}`;
-export const inside = (page, part) => overlaps(page.period, ...part.period.split(".."));
+export const inside = (page, part) => overlaps(page.period, part.start, part.last);
 
 /** The years below a chart whose columns, one per item, are equally wide. */
 export const Years = ({ starts }) => html`<div class="year-ticks" aria-hidden="true">${starts.map((start, i) => (start.slice(5, 7) === "01" || !i) && html`

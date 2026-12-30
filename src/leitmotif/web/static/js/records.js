@@ -41,7 +41,7 @@ const WHEN = {
   first_100: ({ first, value }) => (value ? `${long(value)} after its first play, on ${day(first)}` : "On the day of its first play"),
   quickest_100: ({ first, last }) => `First played on ${day(first)}, 100th play on ${day(last)}`,
 };
-const when = (record) => (WHEN[record.kind] ? WHEN[record.kind](record) : record.period.length === 7 ? month(record.first) : span(record));
+const when = (record) => (WHEN[record.kind] ? WHEN[record.kind](record) : record.whole_month ? month(record.first) : span(record));
 
 const Card = ({ record, title, value, who }) => html`<li>
   <${Link} to="/" period=${record.period} aria-hidden="true" tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>` : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>

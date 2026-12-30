@@ -28,11 +28,12 @@ def records_of(library: Library, text: str) -> Records:
 
 def _card(library: Library, record: Record) -> RecordCard:
     first, last = record.first, record.last
+    whole_month = record.kind == "month" and first.day == 1 and ((last + DAY).day == 1 or last == library.last)
     if record.kind in ("comeback", "first_100"):
         shown = f"{last}..{last}"
     elif record.kind == "session":
         shown = f"{first}..{min(last, first + DAY)}"
-    elif record.kind == "month" and first.day == 1 and ((last + DAY).day == 1 or last == library.last):
+    elif whole_month:
         shown = f"{first:%Y-%m}"
     else:
         shown = f"{first}..{last}"
@@ -42,6 +43,7 @@ def _card(library: Library, record: Record) -> RecordCard:
         first=first.isoformat(),
         last=last.isoformat(),
         period=shown,
+        whole_month=whole_month,
         song=_song(library, record.uri) if record.uri else None,
         artist=record.artist,
         picture=library.picture_address(record.artist) if record.artist else None,

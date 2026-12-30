@@ -15,7 +15,7 @@ import spotipy
 from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.export import ARTIST, TITLE, counted
-from leitmotif.periods import DAY, Period
+from leitmotif.periods import DAY, Period, era_id
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
 from leitmotif.playlists.reading import own_playlists, playlist_items
 from leitmotif.playlists.refresh import NotRegistered, create_registered_playlist, playlist_tracks_for
@@ -266,7 +266,9 @@ def _possible(library: Library, entries: list[RegisteredPlaylist]) -> Iterator[_
     for era_set, file in eras.items():
         for era in music_eras_only(load_eras(file)):
             source = era_source(file, era.name)
-            entry = RegisteredPlaylist(era.name, f"{NEW}era:{era_set}:{era.start}", "era", source, era.start, era.end)
+            entry = RegisteredPlaylist(
+                era.name, f"{NEW}{era_id(era_set, era.start)}", "era", source, era.start, era.end
+            )
             yield _Possible(entry, era.description or ABOUT_ERA, find_registered(entries, "era", source))
     for season in SEASONS:
         entry = RegisteredPlaylist(season, f"{NEW}seasonal:{season}", "seasonal", season)
@@ -314,7 +316,7 @@ def _check(library: Library, check: PlaylistCheck, expected: list[str]) -> Check
 def playlist_of(library: Library, era: Period) -> PlaylistLink | None:
     """The playlist made for this era, if there is one."""
     for entry in load_registry(library.playlists_file):
-        if entry.kind == "era" and era.id.split(":")[1] == library.era_set(entry.eras_file):
+        if entry.kind == "era" and era.era_set == library.era_set(entry.eras_file):
             built = _built(library, entry)
             if built.songs and built.entry.start == era.start:
                 return PlaylistLink(id=entry.id, song_count=len(built.songs))
@@ -370,7 +372,7 @@ def _card(library: Library, built: _Built, covers: int, checks: dict[str, Playli
             "last": min(entry.end - DAY, max(library.last, entry.start)).isoformat(),
         }
         if (era_set := library.era_set(entry.eras_file)) and not built.problem:
-            dates["era"] = f"era:{era_set}:{entry.start}"
+            dates["era"] = era_id(era_set, entry.start)
     return PlaylistCard(
         id=entry.id,
         name=entry.name,

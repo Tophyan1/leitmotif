@@ -27,7 +27,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.music import artists_page
 from leitmotif.web.periods import period_info
-from leitmotif.web.trends import quarter_days, quarters, shares_of
+from leitmotif.web.trends import quarter_days, quarter_end, quarters, shares_of
 
 TOP_GENRES = 15
 TOP_ARTISTS = 8  # shown per genre
@@ -140,6 +140,7 @@ def _new_parts(library: Library) -> list[NewPart]:
     return [
         NewPart(
             start=f"{r.Index:%Y-%m-%d}",
+            last=quarter_end(r.Index),
             period=quarter_days(r.Index),
             new=None if pd.isna(r.new) else round(r.new, 4),
             discovered=0 if pd.isna(r.discovered) else r.discovered,

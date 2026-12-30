@@ -80,6 +80,7 @@ class Comparison(BaseModel):
     label: str
     change: float  # of the hours: 0.5 is 50 % more
     per_day: bool  # for eras, which differ in length
+    shortened: bool  # with only as many days as there are of this period
 
 
 class Song(BaseModel):
@@ -321,6 +322,7 @@ class Part(BaseModel):
     """What one column of a trend shows; null if there were too few plays."""
 
     start: str
+    last: str
     period: str  # the ID of the period
     values: list[float | None] | None
     counts: list[int] | None = None  # only for skips: the plays each value is about, also of a missing one
@@ -415,6 +417,7 @@ class NewPart(BaseModel):
     """A quarter. `new` is null if there were too few plays, `kept` also while it's too early to say."""
 
     start: str
+    last: str
     period: str
     new: float | None
     discovered: int
@@ -506,6 +509,7 @@ class RecordCard(BaseModel):
     first: str
     last: str
     period: str  # the ID of the days it happened
+    whole_month: bool  # those days are a month, or as much of it as there is
     song: Song | None
     artist: str | None
     picture: str | None

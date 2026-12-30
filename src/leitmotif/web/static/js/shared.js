@@ -7,7 +7,7 @@ import { Picture, SongWall } from "./songs.js";
 export function compared(comparison) {
   const change = comparison && Math.round(comparison.change * 100);
   // "in 2024", but "on the same days of 2025"
-  const before = comparison && `${comparison.label.startsWith("the same days") ? "on" : "in"} ${comparison.label}`;
+  const before = comparison && `${comparison.shortened ? "on" : "in"} ${comparison.label}`;
   const than = !comparison ? "" : change === 0 ? `, as much as ${before}`
     : `, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} ${comparison.per_day ? `a day than in the era before, ${comparison.label}` : `than ${before}`}`;
   return than && html`, <${Link} to="/compare">${than.slice(2)}<//>`;

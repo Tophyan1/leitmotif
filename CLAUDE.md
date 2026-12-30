@@ -91,7 +91,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `records.py`: `records(plays, sessions, start, end, regular)`: personal bests between two days (busiest day, repeats, 100 plays, streaks, breaks,
   comebacks, exploring), from `discovery.song_plays`; of equals the first, with `equalled`.
 - `comparison.py`: `movers`: songs or artists by how much more you played them in one period than in another.
-- `periods.py`: `Period` (id, label, dates) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
+- `periods.py`: `Period` (id, label, dates, `era_set`, `shortened`; read these, not its ID or label; `era_id` makes an era's ID) and `Calendar` (`period(id)`, `neighbours`, `compared_with`, `matched`: as many days of a year as of an unfinished one); IDs `all`, `2025`,
   `2025-03`, `era:detected:<start>`, `<first>..<last>`. A play belongs to the period it **started** in (UTC); `filter_by_date` goes by the end.
 - `variety.py`: `variety` (share of plays of the top 10 artists; artists per 1,000 plays, the exact average over random
   draws, so years compare fairly; needs ≥ 1,000 plays) and `favourite_artists`; per year by default, from plays of ≥ 30 s.

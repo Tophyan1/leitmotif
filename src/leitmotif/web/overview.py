@@ -145,7 +145,7 @@ def _comparison(library: Library, period: Period, numbers: Numbers, compared: Pe
     per_day = period.kind == "era"
     if per_day:
         change *= days_covered(library, compared) / days_covered(library, period)
-    return Comparison(label=compared.label, change=change - 1, per_day=per_day)
+    return Comparison(label=compared.label, change=change - 1, per_day=per_day, shortened=compared.shortened)
 
 
 def _unit(days: int) -> Unit:
