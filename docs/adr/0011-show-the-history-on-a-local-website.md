@@ -1,6 +1,6 @@
 # 0011. Show the history on a local website
 
-- **Status:** Accepted; changes "There is no hosted or web interface" in ADR 0001
+- **Status:** Accepted; changes "There is no hosted or web interface" in ADR 0001; ADR 0013 lets it change playlists
 - **Date:** 2026-12-29
 - **Deciders:** repo owner
 
