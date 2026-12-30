@@ -7,6 +7,7 @@ import { Picker, span } from "./periods.js";
 import { compared, Defining, Facts, facts, Listening } from "./shared.js";
 import { Artists, Picture, SongWall } from "./songs.js";
 import { Soundtrack } from "./soundtrack.js";
+import { ThisWeek } from "./week.js";
 import { ThroughTheYear } from "./year.js";
 
 function lead({ numbers, comparison, songs, period }) {
@@ -39,6 +40,7 @@ function PeriodOverview({ page, choices, go }) {
   if (!page.numbers) return html`<p class="message">Choose another period above.</p>`;
   return html`
     ${page.year && html`<${ThroughTheYear} page=${page} choices=${choices} go=${go} />`}
+    ${page.this_week && html`<${ThisWeek} week=${page.this_week} />`}
     ${page.months.length > 1 && html`<${Soundtrack} months=${page.months} />`}
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} /></section>
     ${page.year && html`<${Defining} songs=${page.year.defining} />`}

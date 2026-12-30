@@ -1,5 +1,6 @@
 """The site in a real browser: every kind of period, on a computer and a phone, without any error."""
 
+import datetime as dt
 import json
 import os
 import re
@@ -528,6 +529,73 @@ def test_following_a_layer(page, address):
     layers.locator('.layer[data-tip$="found in 2024"]').first.click()
     expect(page.get_by_role("heading", name="Songs from 2024 that you still play")).to_be_visible()
     expect(page).to_have_url(f"{address}/taste?period=2024")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_who_ruled_when(page, address):
+    page.goto(f"{address}/taste?period=2024")
+    reigns = page.locator("section", has=page.get_by_role("heading", name="Who ruled when"))
+    expect(reigns.locator(".reign-years a")).to_have_count(2)
+    binge = reigns.locator('.face[data-tip*="Binge"]')
+    binge.click()
+    expect(reigns.locator(".told")).to_have_text(re.compile(r"Binge: 1 year in the top 8, .* in 2024\."))
+    reigns.locator('.face[data-tip*="Artist 0"]').first.click()
+    expect(reigns.locator(".face.on")).to_have_count(2)
+    expect(reigns.locator(".on path")).to_have_count(1)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+@pytest.fixture
+def other_site(tmp_path):
+    """Runs the site in a thread with these records, on the 26th of February."""
+    servers = []
+
+    def start(records):
+        library = Library(history_from(tmp_path, records), {}, tmp_path / "playlists.toml")
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        config = uvicorn.Config(
+            create_app(library),
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            loop="asyncio:SelectorEventLoop",
+            timeout_graceful_shutdown=2,
+        )
+        server = uvicorn.Server(config)
+        thread = Thread(target=server.run)
+        thread.start()
+        servers.append((server, thread))
+        while not server.started and thread.is_alive():
+            time.sleep(0.05)
+        return f"http://127.0.0.1:{port}"
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 2, 26))
+        yield start
+        for server, thread in servers:
+            server.should_exit = True
+            thread.join()
+
+
+def test_comebacks_and_this_week(page, other_site):
+    records = [r for year in (2022, 2023, 2024) for r in plays("always", 2, 28, "A", year)]
+    returned = plays("back", 1, 12, "B", 2022) + plays("back", 6, 6, "B", 2023) + plays("more", 1, 12, "C", 2022)
+    returned += [r | {"reason_start": "trackdone"} for r in plays("more", 4, 9, "C", 2023)]
+    address = other_site(records + returned)
+    page.goto(address)
+    weeks = page.locator(".week-years li")
+    expect(weeks).to_have_text(
+        [re.compile("2022Song always"), re.compile("2023"), re.compile("2024"), re.compile("2025Not in")]
+    )
+    page.goto(f"{address}/taste")
+    rows = page.locator("li.comeback b")
+    expect(rows).to_have_text(["Song back", "Song more"])
+    page.get_by_role("button", name="Most played since").click()
+    expect(rows).to_have_text(["Song more", "Song back"])
+    page.get_by_role("button", name="Picked by you").click()
+    expect(rows).to_have_text(["Song back"])
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 

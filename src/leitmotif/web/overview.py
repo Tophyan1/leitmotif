@@ -30,6 +30,7 @@ from leitmotif.web.models import (
 )
 from leitmotif.web.periods import period_info
 from leitmotif.web.shared import FREQ, bars, days_covered, numbers_of, shown_days, week_hours
+from leitmotif.web.week import this_week, today
 
 MIN_COMPARED_PLAYS = 50
 
@@ -75,7 +76,14 @@ def overview_of(library: Library, text: str) -> Overview:
     )
     if found.numbers is None:
         return found
-    return found.model_copy(update={"era": era_story(library, calendar, period), "year": year_story(library, period)})
+    now = today()
+    return found.model_copy(
+        update={
+            "era": era_story(library, calendar, period),
+            "year": year_story(library, period),
+            "this_week": library.once(("week", now), lambda: this_week(library, now)) if period.kind == "all" else None,
+        }
+    )
 
 
 def year_story(library: Library, period: Period) -> YearStory | None:
