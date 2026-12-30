@@ -17,6 +17,7 @@ import spotipy
 from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.export import ARTIST, TITLE, counted
+from leitmotif.files import UnreadableFile
 from leitmotif.periods import DAY, Period, era_id
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
 from leitmotif.playlists.reading import own_playlists, playlist_items
@@ -342,8 +343,13 @@ def _check(library: Library, check: PlaylistCheck, expected: list[str]) -> Check
 
 
 def playlist_of(library: Library, era: Period) -> PlaylistLink | None:
-    """The playlist made for this era, if there is one."""
-    for entry in load_registry(library.playlists_file):
+    """The playlist made for this era, if there is one. None too if the registry can't be read: the Playlists page says
+    so, and the era's page can do without."""
+    try:
+        entries = load_registry(library.playlists_file)
+    except UnreadableFile:
+        return None
+    for entry in entries:
         if entry.kind == "era" and era.era_set == library.era_set(entry.eras_file):
             built = _built(library, entry)
             if built.songs and built.entry.start == era.start:

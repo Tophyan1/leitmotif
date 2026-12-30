@@ -143,18 +143,32 @@ def test_wrong_files_are_explained(tmp_path, current):
     damaged = write_export(tmp_path / "damaged", {AUDIO: [*RECORDS, RECORDS[0] | {"ms_played": None}]})
     with pytest.raises(ExportError, match=f"Can't read the new export: Entry 8 of {AUDIO}"):
         import_export(damaged, current)
+    for number, content in enumerate(({"a": 1}, [*RECORDS, None], 5)):
+        other = write_export(tmp_path / f"other {number}", {AUDIO: content})
+        with pytest.raises(ExportError, match=f"{AUDIO} isn't a list of plays"):
+            import_export(other, current)
+    odd = write_export(tmp_path / "odd", {AUDIO: [*RECORDS, RECORDS[0] | {"shuffle": "x"}]})
+    late = write_export(tmp_path / "late", {AUDIO: [*RECORDS, RECORDS[0] | {"ts": "+12024-01-01T10:00:00Z"}]})
+    for folder in (odd, late):
+        with pytest.raises(ExportError, match="Can't read the new export"):
+            import_export(folder, current)
     double = write_export(tmp_path / "double" / "a", {AUDIO: RECORDS}).parent
     write_export(double / "b", {AUDIO: RECORDS})
     with pytest.raises(ExportError, match="more than one export"):
         import_export(double, current)
 
 
-@pytest.mark.parametrize("damage", ["content", "end"])
+@pytest.mark.parametrize("damage", ["content", "end", "index"])
 def test_a_damaged_zip_changes_nothing(tmp_path, current, damage):
     before, source = contents(current), zipped(tmp_path, NEWER, compression=zipfile.ZIP_DEFLATED)
     whole = source.read_bytes()
     middle = len(whole) // 2
-    source.write_bytes(whole[:middle] + (b"\xff" * 20 + whole[middle + 20 :] if damage == "content" else b""))
+    damaged = {
+        "content": whole[:middle] + b"\xff" * 20 + whole[middle + 20 :],
+        "end": whole[:middle],
+        "index": whole[:-4] + b"\x01" + whole[-3:],  # so files seem to start before the beginning of the zip
+    }
+    source.write_bytes(damaged[damage])
     with pytest.raises(ExportError, match="download it again"):
         import_export(source, current)
     assert contents(current) == before

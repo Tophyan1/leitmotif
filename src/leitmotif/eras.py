@@ -10,6 +10,7 @@ import pandas as pd
 
 from leitmotif import tomlio
 from leitmotif.export import tracks_only
+from leitmotif.files import reading
 from leitmotif.paths import DATA_DIR
 
 ERAS_FILE = DATA_DIR / "eras.toml"  # your own
@@ -57,20 +58,20 @@ def as_date(value: Any) -> dt.date:
 
 def load_eras(path: Path = ERAS_FILE) -> list[Era]:
     """Eras from a TOML file of `[[era]]` tables with `name`, `start`, `end` and optional `kind` and `description`
-    (see eras.example.toml). Dates can be TOML dates (`start = 2024-01-01`) or strings.
+    (see eras.example.toml). Dates can be TOML dates (`start = 2024-01-01`) or strings. Raises `files.UnreadableFile` if
+    something is wrong with the file.
     """
-    with open(path, "rb") as f:
-        eras = tomllib.load(f)["era"]
-    return [
-        Era(
-            name=era["name"],
-            start=as_date(era["start"]),
-            end=as_date(era["end"]),
-            kind=era.get("kind", "era"),
-            description=era.get("description", ""),
-        )
-        for era in eras
-    ]
+    with reading(path), open(path, "rb") as f:
+        return [
+            Era(
+                name=str(era["name"]),
+                start=as_date(era["start"]),
+                end=as_date(era["end"]),
+                kind=era.get("kind", "era"),
+                description=str(era.get("description", "")),
+            )
+            for era in tomllib.load(f)["era"]
+        ]
 
 
 def save_eras(eras: list[Era], path: Path, header: str = "") -> None:

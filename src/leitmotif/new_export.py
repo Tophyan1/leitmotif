@@ -11,7 +11,6 @@ playlists aren't touched.
 import argparse
 import datetime as dt
 import io
-import shutil
 import sys
 import tempfile
 import zipfile
@@ -19,7 +18,7 @@ import zlib
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import IO, Any
+from typing import Any
 
 import pandas as pd
 
@@ -36,7 +35,7 @@ Detect = Callable[[pd.DataFrame], tuple[list[Era], list[Era]]]
 HISTORY_PATTERN = "Streaming_History_*.json"
 PLAY_KEY = ["logged_at", "item", "ms_played"]
 DAMAGED_ZIP = (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, ValueError)  # what reading one can raise
-Files = dict[str, Callable[[], IO[bytes]]]  # name -> opens the file for reading
+Files = dict[str, Callable[[], bytes]]  # name -> reads the file
 
 
 class ExportError(Exception):
@@ -47,12 +46,12 @@ def unpack(source: Path, target: Path) -> None:
     """Copy the history files of a zip or folder, at any depth, directly into the folder `target`."""
     files: Files
     if source.is_dir():
-        files = {str(f.relative_to(source)): partial(_open_file, f) for f in source.rglob("*.json")}
+        files = {str(f.relative_to(source)): f.read_bytes for f in source.rglob("*.json")}
         _copy_history(files, source, target)
     elif zipfile.is_zipfile(source):
         try:
             with zipfile.ZipFile(source) as archive:
-                files = {i.filename: partial(archive.open, i) for i in archive.infolist() if not i.is_dir()}
+                files = {i.filename: partial(_read_zipped, archive, i) for i in archive.infolist() if not i.is_dir()}
                 _copy_history(files, source, target)
         except DAMAGED_ZIP as error:
             raise ExportError(f"{source} is damaged, so nothing was switched; download it again ({error!r})") from error
@@ -62,8 +61,11 @@ def unpack(source: Path, target: Path) -> None:
         raise ExportError(f"Not a zip or folder: {source}")
 
 
-def _open_file(path: Path) -> IO[bytes]:
-    return path.open("rb")
+def _read_zipped(archive: zipfile.ZipFile, file: zipfile.ZipInfo) -> bytes:
+    try:
+        return archive.read(file)
+    except OSError as error:  # a damaged index can point to a place that isn't in the zip
+        raise zipfile.BadZipFile(f"{file.filename} can't be read: {error}") from error
 
 
 def _copy_history(files: Files, source: Path, target: Path) -> None:
@@ -76,8 +78,7 @@ def _copy_history(files: Files, source: Path, target: Path) -> None:
     if len({name for name, _ in history}) < len(history):
         raise ExportError(f"{source} has more than one export in it; give the folder of one")
     for name, path in history:  # only the file name is used, so nothing can land outside `target`
-        with files[path]() as src, open(target / name, "wb") as dst:
-            shutil.copyfileobj(src, dst)
+        (target / name).write_bytes(files[path]())
 
 
 def read_plays(folder: Path) -> pd.DataFrame:
@@ -170,7 +171,7 @@ def import_export(
         unpack(source, folder)
         try:
             new = read_plays(folder)
-        except (ValueError, KeyError, FileNotFoundError) as error:
+        except (ValueError, TypeError, KeyError, FileNotFoundError) as error:
             raise ExportError(f"Can't read the new export: {error}") from error
         if new.empty:
             raise ExportError(f"There are no plays in {source}: its history files are empty, so nothing was switched")

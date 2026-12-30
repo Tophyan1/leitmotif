@@ -1200,3 +1200,32 @@ def test_making_a_playlist_that_stops_partway(client, account):
 @pytest.mark.parametrize("what", ["update?id=p2&checked=x", "make?id=new:obsessions&version=x"])
 def test_only_the_site_itself_can_change_playlists(playlists, account, what):
     assert playlists.post(f"/api/{what}", headers={"Origin": "http://evil.example"}).status_code == 403
+
+
+def test_a_file_that_cannot_be_read_is_named(tmp_path, history):
+    """The site goes on once it is corrected, and the file is never overwritten."""
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    eras.save_eras([era("Winter", "2023-01-01", "2023-03-01")], eras_file)
+    library = Library(history, {"detected": eras_file}, registry)
+    client = TestClient(create_app(library), base_url="http://127.0.0.1:8750")
+    headers = {"Origin": "http://127.0.0.1:8750"}
+
+    registry.write_text("[[playlist]\n", encoding="utf-8")
+    run.prepare(library)  # goes on without it
+    asked = [client.get("/api/playlists"), client.get("/api/playlist", params={"id": "x"})]
+    asked.append(client.post("/api/check", params={"id": "x"}, headers=headers))
+    asked.append(client.post("/api/make", params={"id": "new:obsessions", "version": "x"}, headers=headers))
+    for answer in asked:
+        assert answer.status_code == 503
+        assert answer.json()["detail"].startswith("playlists.toml can't be read: ")
+    assert registry.read_text(encoding="utf-8") == "[[playlist]\n"
+    get(client, "overview", period="era:detected:2023-01-01")  # only its link to a playlist is left out
+    registry.unlink()
+    get(client, "playlists")
+
+    good = eras_file.read_text(encoding="utf-8")
+    eras_file.write_text(good.replace("start", "begin"), encoding="utf-8")
+    answer = client.get("/api/history")
+    assert (answer.status_code, "eras.toml can't be read: 'start' is missing" in answer.text) == (503, True)
+    eras_file.write_text(good, encoding="utf-8")
+    get(client, "history")

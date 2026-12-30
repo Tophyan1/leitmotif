@@ -4,6 +4,7 @@ import socket
 import time
 import webbrowser
 from collections.abc import Callable
+from contextlib import suppress
 from threading import Event, Thread
 
 import pandas as pd
@@ -11,6 +12,7 @@ import uvicorn
 
 from leitmotif.client import PROBLEMS, explain, spotify_client
 from leitmotif.export import tracks_only
+from leitmotif.files import UnreadableFile
 from leitmotif.metadata import artist_uris, get_artists, get_tracks
 from leitmotif.web.app import create_app
 from leitmotif.web.eras import eras_page
@@ -98,4 +100,5 @@ def prepare(library: Library, closing: Event | None = None) -> None:
     for step in steps:
         if closing is not None and closing.is_set():
             return
-        step()
+        with suppress(UnreadableFile):  # the pages that need the file say what is wrong with it
+            step()
