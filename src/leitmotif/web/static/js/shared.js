@@ -1,6 +1,6 @@
 // What several pages show: figures, a comparison, listening over time, defining songs and a mosaic of covers.
 import { Columns, Week } from "./charts.js";
-import { count, day, duration, hours, html, Link, month, number, shortMonth } from "./lib.js";
+import { count, day, dayMonth, duration, hours, html, Link, month, number, shortMonth } from "./lib.js";
 import { Picture, SongWall } from "./songs.js";
 
 /** ", 63% more than in 2024", which leads to the whole comparison, or nothing if there is nothing fair to compare with. */
@@ -45,9 +45,11 @@ const UNITS = {
 export function Listening({ page, go }) {
   const { period, bars, week, unit } = page;
   const { title, label, tick } = UNITS[unit];
+  const cut = ({ since, until }) => [since && `from ${dayMonth(since)}`, until && `to ${dayMonth(until)}`].filter(Boolean).join(" ");
   const items = bars.map((bar, i) => ({
+    cut: cut(bar),
     label: label(bar.start), value: bar.hours, shown: bar.hours.toFixed(1), tick: tick(bar, i, bars),
-    tip: `${label(bar.start)}: ${hours(bar.hours)}, ${count(bar.plays, "play")}`,
+    tip: `${label(bar.start)}${cut(bar) && `, ${cut(bar)}`}: ${hours(bar.hours)}, ${count(bar.plays, "play")}`,
     select: bar.period && bar.period !== period.id && bars.length > 1 ? () => go(bar.period) : null,
   }));
   return html`<section class="two">

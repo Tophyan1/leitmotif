@@ -49,11 +49,16 @@ def week_hours(plays: pd.DataFrame) -> list[list[int]] | None:
     return week
 
 
-def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[Bar]:
-    """A bar for every day, month or year from `start` to `end`, also those without listening."""
+def bars(
+    table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date, history_first: dt.date | None = None
+) -> list[Bar]:
+    """A bar for every day, month or year from `start` to `end`, also those without listening. Those that `end`, `start`
+    or the history's first day cuts short say so."""
     first = {"day": start, "month": start.replace(day=1), "year": start.replace(month=1, day=1)}[unit]
+    since = max(start, history_first or start)
     table = table.reindex(pd.date_range(first, max(end, first), freq=FREQ[unit]), fill_value=0)
     length = {"day": 0, "month": 7, "year": 4}[unit]
+    step = {"day": pd.DateOffset(days=1), "month": pd.DateOffset(months=1), "year": pd.DateOffset(years=1)}[unit]
     rows: list[Any] = list(table.itertuples())
     return [
         Bar(
@@ -61,8 +66,11 @@ def bars(table: pd.DataFrame, unit: Unit, start: dt.date, end: dt.date) -> list[
             hours=round(r.hours, 2),
             plays=r.plays,
             period=f"{r.Index:%Y-%m-%d}"[:length] or None,
+            since=since.isoformat() if day < since < after else None,
+            until=end.isoformat() if day <= end < after - DAY else None,
         )
         for r in rows
+        for day, after in [(r.Index.date(), (r.Index + step).date())]
     ]
 
 

@@ -1,5 +1,5 @@
 // The page of a song or an artist: the whole history with it, and the chosen period in it.
-import { AsTable, clock, Columns } from "./charts.js";
+import { AsTable, clock, Columns, Grid, steps } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, long, month, number, percent } from "./lib.js";
 import { DAY, monthEnd, Picker, placeAmong, span, time } from "./periods.js";
@@ -31,21 +31,21 @@ function Head({ what, name, by, picture, round, spotify, profile, more }) {
 function Months({ profile, period, choices, go }) {
   const { months } = profile;
   const place = placeAmong(months);
-  const most = Math.max(...months.map((m) => m.plays), 1);
+  const lines = steps(Math.max(...months.map((m) => m.plays)), 1), most = lines.at(-1);
   const from = time(period.first), to = time(period.last) + DAY;
   const inside = (m) => time(m.start) < to && monthEnd(m.start) > from;
   const stretch = (first, last) => { const left = place(time(first)); return { left: `${left}%`, width: `${place(time(last) + DAY) - left}%` }; };
   const tip = (m) => `${month(m.start)}: ${count(m.plays, "play")}`;
-  return html`<figure class="chart months-chart">
+  return html`<figure class="chart months-chart"><div class="plot">
     <div class="over-eras">
       ${(choices.era_sets[0]?.eras ?? []).filter((era) => time(era.last) >= time(months[0].start)).map((era, i) => html`<button type="button" tabindex="-1" aria-hidden="true" key=${era.id}
         class=${i % 2 ? "band odd" : "band"} style=${stretch(era.first, era.last)} data-tip=${era.label} onClick=${() => go(era.id)}><span>${era.label}</span></button>`)}
-      <span class="most">${most}</span>
+      <${Grid} lines=${lines} label=${number} />
       <div class="columns" aria-hidden="true">${months.map((m) => html`<button type="button" tabindex="-1" key=${m.start} class=${inside(m) ? "column" : "column outside"} data-tip=${tip(m)} onClick=${() => go(m.period, "/")}>
         <span class="bar" style=${{ height: `${(m.plays / most) * 100}%` }}></span></button>`)}</div>
       <span class="best" style=${stretch(profile.best_first, profile.best_last)} data-tip="Best 90 days"></span>
     </div>
-    <div class="year-ticks" aria-hidden="true">${months.filter((m, i) => m.start.slice(5, 7) === "01" || !i).map((m) => html`<span key=${m.start} style=${{ left: `${place(time(m.start))}%` }}>${m.start.slice(0, 4)}</span>`)}</div>
+    <div class="year-ticks" aria-hidden="true">${months.filter((m, i) => m.start.slice(5, 7) === "01" || !i).map((m) => html`<span key=${m.start} style=${{ left: `${place(time(m.start))}%` }}>${m.start.slice(0, 4)}</span>`)}</div></div>
     <p class="key"><i></i> Best 90 days: ${day(profile.best_first)} – ${day(profile.best_last)}, ${count(profile.best_plays, "play")}</p>
     <${AsTable} head=${["", "Plays"]} rows=${months.filter((m) => m.plays).map((m) => [html`<${Link} to="/" period=${m.period}>${month(m.start)}<//>`, m.plays])} />
   </figure>`;
@@ -80,7 +80,7 @@ function Body({ page, choices, go, what, children }) {
     </section>
     ${children}
     ${profile.era_sets.some((set) => set.eras.length) && html`<section class="two"><${EraShares} sets=${profile.era_sets} /></section>`}
-    ${hoursOfDay.length > 0 && html`<section class="two"><${Columns} title="Through the day" items=${hoursOfDay} unit="Plays" /></section>`}`;
+    ${hoursOfDay.length > 0 && html`<section class="two"><${Columns} title="Through the day" items=${hoursOfDay} unit="Plays" least=${1} /></section>`}`;
 }
 
 /** When a song reached 10, 50, 100 ... plays; nothing below 10. */

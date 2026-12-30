@@ -1,12 +1,13 @@
 // The chosen period in figures, beside a chart of the whole history: for Habits and Taste.
-import { AsTable } from "./charts.js";
+import { AsTable, Plot, steps } from "./charts.js";
 import { html, percent } from "./lib.js";
 import { overlaps } from "./periods.js";
 
 export const COLOURS = ["tint-one", "tint-two", "tint-three", "tint-other"]; // classes in style.css: always the same colour for the same name
 export const exact = (share) => (share === null ? "–" : share > 0 && share < 0.01 ? "< 1%" : share > 0.99 && share < 1 ? "> 99%" : percent(share));
 export const quarter = (part) => `${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][(Number(part.start.slice(5, 7)) - 1) / 3]} ${part.start.slice(0, 4)}`;
-export const inside = (page, part) => overlaps(page.period, part.start, part.last);
+/** Which parts to mark in a chart of the whole history; nothing if the whole history is chosen. */
+export const chosenIn = (page) => page.period.kind !== "all" && ((part) => overlaps(page.period, part.start, part.last));
 
 /** The years below a chart whose columns, one per item, are equally wide. */
 export const Years = ({ starts }) => html`<div class="year-ticks" aria-hidden="true">${starts.map((start, i) => (start.slice(5, 7) === "01" || !i) && html`
@@ -28,30 +29,28 @@ const Table = ({ trend, shown }) => html`<${AsTable} head=${["", ...shown.map((i
 /** One column per quarter; the parts of each add up to all of it. */
 function Stacked({ page, trend, shown, go }) {
   const tip = (part) => (part.values ? `${quarter(part)}: ${shown.filter((i) => part.values[i]).map((i) => `${trend.names[i]} ${exact(part.values[i])}`).join(", ")}` : `${quarter(part)}: hardly any music`);
-  return html`<div class="columns stacked" aria-hidden="true">${trend.parts.map((part) => html`
-      <button type="button" tabindex="-1" key=${part.start} class=${inside(page, part) ? "column" : "column outside"} data-tip=${tip(part)} onClick=${() => go(part.period)}>
+  return html`<${Plot} lines=${[0, 0.5, 1]} label=${percent} items=${trend.parts} chosen=${chosenIn(page)} below=${html`<${Years} starts=${trend.parts.map((part) => part.start)} />`}>
+      <div class="columns stacked" aria-hidden="true">${trend.parts.map((part) => html`
+      <button type="button" tabindex="-1" key=${part.start} class="column" data-tip=${tip(part)} onClick=${() => go(part.period)}>
         ${part.values && shown.map((i) => part.values[i] > 0 && html`<span class=${`part ${COLOURS[i]}`} style=${{ height: `${part.values[i] * 100}%` }}></span>`)}
-      </button>`)}</div>
-    <${Years} starts=${trend.parts.map((part) => part.start)} />
+      </button>`)}</div><//>
     <${Table} trend=${trend} shown=${shown} />`;
 }
 
 /** A line per name, with gaps where there were too few plays, over the quarters of the chosen period. */
 export function Lines({ page, trend, shown, go }) {
   const { parts } = trend, wide = parts.length;
-  const most = Math.max(0.1, Math.ceil(Math.max(...parts.flatMap((part) => (part.values ? shown.map((i) => part.values[i] ?? 0) : [0]))) * 10) / 10);
+  const lines = steps(Math.max(0.1, ...parts.flatMap((part) => (part.values ? shown.map((i) => part.values[i] ?? 0) : []))), 0.01), most = lines.at(-1);
   const value = (n, i) => parts[n]?.values?.[i] ?? null;
   const path = (i) => parts.map((_, n) => (value(n, i) === null ? "" : `${value(n - 1, i) === null ? "M" : "L"}${n + 0.5} ${100 - (value(n, i) / most) * 100}`)).join("");
   const what = (part, i) => `${trend.names[i].toLowerCase()} ${part.values[i] === null ? `too few plays (${part.counts[i]})` : exact(part.values[i])}`;
   const tip = (part) => (part.values ? `${quarter(part)}: ${shown.map((i) => what(part, i)).join(", ")}` : `${quarter(part)}: hardly any music`);
-  return html`<div class="lines" aria-hidden="true">
-      <span class="most">${percent(most)}</span>
-      <div class="columns">${parts.map((part) => html`<button type="button" tabindex="-1" key=${part.start} class=${page.period.kind !== "all" && inside(page, part) ? "column within" : "column"} data-tip=${tip(part)} onClick=${() => go(part.period)}></button>`)}</div>
-      <svg viewBox=${`0 0 ${wide} 100`} preserveAspectRatio="none">${shown.map((i, at) => html`<path key=${i} class=${COLOURS[at]} d=${path(i)} />`)}</svg>
+  return html`<${Plot} kind="lines" lines=${lines} label=${percent} items=${parts} chosen=${chosenIn(page)} below=${html`<${Years} starts=${parts.map((part) => part.start)} />`}>
+      <div class="columns" aria-hidden="true">${parts.map((part) => html`<button type="button" tabindex="-1" key=${part.start} class="column" data-tip=${tip(part)} onClick=${() => go(part.period)}></button>`)}</div>
+      <svg aria-hidden="true" viewBox=${`0 0 ${wide} 100`} preserveAspectRatio="none">${shown.map((i, at) => html`<path key=${i} class=${COLOURS[at]} d=${path(i)} />`)}</svg>
       ${shown.map((i, at) => parts.map((_, n) => value(n, i) !== null && value(n - 1, i) === null && value(n + 1, i) === null && html`
         <i class=${`point ${COLOURS[at]}`} style=${{ left: `${((n + 0.5) / wide) * 100}%`, bottom: `${(value(n, i) / most) * 100}%` }}></i>`))}
-    </div>
-    <${Years} starts=${parts.map((part) => part.start)} />
+    <//>
     <${Table} trend=${trend} shown=${shown} />`;
 }
 

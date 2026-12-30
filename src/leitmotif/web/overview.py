@@ -121,7 +121,7 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         numbers=numbers,
         comparison=_comparison(library, period, numbers, compared) if compared else None,
         unit=unit,
-        bars=bars(listening(plays, FREQ[unit]), unit, start, end),
+        bars=bars(listening(plays, FREQ[unit]), unit, start, end, library.first),
         week=week_hours(plays),
         songs=[_song(library, row) for row in songs],
         artists=[_artist(library, row) for row in artists],

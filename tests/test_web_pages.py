@@ -434,6 +434,67 @@ def test_taste(page, address):
     expect(page.locator("h1")).to_have_text("Taste")
 
 
+def test_bars_match_their_scale(page, address):
+    page.goto(address)
+    page.wait_for_selector(".column")
+    labels = page.locator(".area .grid b").all_inner_texts()
+    assert labels[0] == "0" and len(labels) >= 3
+    bars = page.locator(".columns .bar")
+    shown = page.locator("figure:has(.columns) tbody td").all_text_contents()
+    assert bars.count() == len(shown)
+    area = page.locator(".columns").first.bounding_box()["height"]
+    for i, value in enumerate(shown):
+        height = bars.nth(i).bounding_box()["height"]
+        # the table rounds to 0.1 hours
+        assert height / area * float(labels[-1]) == pytest.approx(float(value), abs=0.06 + float(labels[-1]) / area)
+
+
+@pytest.mark.parametrize("path", ["habits", "taste"])
+def test_the_chosen_period_is_marked_and_nothing_fades(page, address, path):
+    page.goto(f"{address}/{path}?period=2024")
+    marks = page.locator(".marked")
+    expect(marks.first).to_be_visible()
+    for area in page.locator(".area:has(.marked):has(button)").all():
+        mark, places = area.locator(".marked").bounding_box(), []
+        for column in area.locator(".column").all():
+            box = column.bounding_box()
+            assert column.evaluate("e => getComputedStyle(e).opacity") == "1"
+            if mark["x"] - 1 <= box["x"] and box["x"] + box["width"] <= mark["x"] + mark["width"] + 1:
+                places.append(column.get_attribute("data-tip"))
+        assert places and all("2024" in tip for tip in places)
+    page.goto(f"{address}/{path}")
+    page.wait_for_selector(".area")
+    expect(marks).to_have_count(0)  # everything is chosen
+
+
+def test_the_week_says_what_its_colours_mean(page, address):
+    page.goto(address)
+    most = max(int(cell) for cell in page.locator("figure:has(.week) tbody td").all_text_contents())
+    expect(page.locator(".shades")).to_contain_text(re.compile(rf"None\s*{most} plays"))
+    expect(page.locator(".busiest")).to_have_text(re.compile(r"Busiest: \w+day, \d\d:00–\d\d:00"))
+
+
+def test_a_chosen_button_stays_readable_under_the_pointer(page, address):
+    page.goto(f"{address}/timeline")
+    button = page.locator(".switch button").last
+    button.click()  # the pointer stays on it
+    expect(button).to_have_attribute("aria-pressed", "true")
+    assert button.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(255, 255, 255)"
+
+
+def test_an_unknown_artist_is_no_link_but_keeps_its_picture(page, address):
+    page.goto(address)
+    found = page.evaluate("""async () => {
+      const { ArtistLink } = await import("/static/js/songs.js"), { html, render } = await import("/static/js/lib.js");
+      return ["Unknown", "Known"].map((name) => {
+        const box = document.createElement("div");
+        render(html`<${ArtistLink} name=${name}><b>${name}</b><//>`, box);
+        return [box.querySelectorAll("a").length, box.querySelector("b")?.textContent];
+      });
+    }""")
+    assert found == [[0, "Unknown"], [1, "Known"]]
+
+
 def test_the_menu(page, address):
     page.goto(f"{address}/songs?period=2024")
     pages, button = page.locator("#pages"), page.get_by_role("button", name="Pages, now Songs")

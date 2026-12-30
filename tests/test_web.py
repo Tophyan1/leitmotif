@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event
 
+import pandas as pd
 import pytest
 import requests
 from fastapi.testclient import TestClient
@@ -27,7 +28,7 @@ from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.models import Song
-from leitmotif.web.shared import different_covers
+from leitmotif.web.shared import bars, different_covers
 
 from .conftest import era, history_from, play, plays
 from .fakes import FakeAccount
@@ -96,6 +97,29 @@ def test_an_unfinished_year_is_compared_with_the_same_days(client):
     assert page["comparison"]["label"] == "the same days of 2023"
     assert page["comparison"]["change"] == pytest.approx(84 / 56 - 1, abs=0.02)
     assert len(page["bars"]) == 59 and page["bars"][0]["period"] is None  # days, up to the last one with music
+
+
+def test_bars_that_are_cut_short_say_so(client):
+    found = overview(client, "all")["bars"]
+    assert [(bar["period"], bar["since"], bar["until"]) for bar in found if bar["since"] or bar["until"]] == [
+        ("2024-02", None, "2024-02-28")  # a leap year
+    ]
+
+
+@pytest.mark.parametrize(
+    "unit, start, end, history_first, cut",
+    [
+        ("month", "2023-01-15", "2023-03-10", None, [("2023-01-15", None), (None, None), (None, "2023-03-10")]),
+        ("month", "2023-01-01", "2023-02-28", None, [(None, None), (None, None)]),
+        ("year", "2023-01-01", "2024-12-31", "2023-05-04", [("2023-05-04", None), (None, None)]),
+        ("year", "2023-03-01", "2023-10-28", None, [("2023-03-01", "2023-10-28")]),
+        ("day", "2023-03-01", "2023-03-02", None, [(None, None), (None, None)]),
+    ],
+)
+def test_which_bars_are_cut_short(unit, start, end, history_first, cut):
+    days = [dt.date.fromisoformat(day) if day else None for day in (start, end, history_first)]
+    nothing = pd.DataFrame({"hours": [], "plays": []}, index=pd.DatetimeIndex([]))
+    assert [(bar.since, bar.until) for bar in bars(nothing, unit, *days)] == cut
 
 
 def test_eras_are_compared_per_day(client):

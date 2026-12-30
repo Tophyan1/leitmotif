@@ -1,20 +1,20 @@
 // When, on what and how you listen: the chosen period in figures, beside the whole history.
-import { AsTable, Hours, Week } from "./charts.js";
+import { AsTable, Hours, minutes, minuteSteps, Plot, Week } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, duration, html, Link, number } from "./lib.js";
-import { overlaps, Picker } from "./periods.js";
+import { Picker } from "./periods.js";
 import { ArtistLink, Picture } from "./songs.js";
-import { COLOURS, exact, Lines, Shares, Topic } from "./trends.js";
+import { chosenIn, COLOURS, exact, Lines, Shares, Topic } from "./trends.js";
 
 function SessionLengths({ page, go }) {
   const { years } = page.sessions;
-  const most = Math.max(...years.map((year) => year.long));
-  const chosen = (year) => overlaps(page.period, `${year.year}-01-01`, `${year.year}-12-31`);
+  const lines = minuteSteps(Math.max(...years.map((year) => year.long))), most = lines.at(-1);
+  const items = years.map((year) => ({ ...year, start: `${year.year}-01-01`, last: `${year.year}-12-31` }));
   const tip = (year) => `${year.year}: ${count(year.sessions, "session")}, typically ${duration(year.typical)}, one in ten over ${duration(year.long)}`;
-  return html`<div class="scaled"><span class="most" aria-hidden="true">${duration(most)}</span><div class="columns pairs" aria-hidden="true">${years.map((year) => html`
-      <button type="button" tabindex="-1" key=${year.year} class=${chosen(year) ? "column" : "column outside"} data-tip=${tip(year)} onClick=${() => go(String(year.year))}>
-        <span class="part tint-one" style=${{ height: `${(year.typical / most) * 100}%` }}></span><span class="part tint-two" style=${{ height: `${(year.long / most) * 100}%` }}></span></button>`)}</div></div>
-    <div class="ticks" aria-hidden="true">${years.map((year) => html`<span>${year.year}</span>`)}</div>
+  return html`<${Plot} lines=${lines} label=${minutes} items=${items} chosen=${chosenIn(page)} below=${html`<div class="ticks" aria-hidden="true">${years.map((year) => html`<span>${year.year}</span>`)}</div>`}>
+      <div class="columns pairs" aria-hidden="true">${years.map((year) => html`
+      <button type="button" tabindex="-1" key=${year.year} class="column" data-tip=${tip(year)} onClick=${() => go(String(year.year))}>
+        <span class="part tint-one" style=${{ height: `${(year.typical / most) * 100}%` }}></span><span class="part tint-two" style=${{ height: `${(year.long / most) * 100}%` }}></span></button>`)}</div><//>
     <${AsTable} head=${["", "Sessions", "Typical", "One in ten over"]} rows=${years.map((year) => [year.year, number(year.sessions), duration(year.typical), duration(year.long)])} />`;
 }
 

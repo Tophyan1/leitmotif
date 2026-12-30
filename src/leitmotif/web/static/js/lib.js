@@ -13,6 +13,7 @@ export const duration = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.
 const format = (iso, options) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...options }).replace("Sept", "Sep");
 export const day = (iso) => format(iso, { day: "numeric", month: "short", year: "numeric" });
 export const month = (iso) => format(iso, { month: "short", year: "numeric" });
+export const dayMonth = (iso) => format(iso, { day: "numeric", month: "short" });
 export const shortMonth = (iso) => format(iso, { month: "short" });
 
 /** What the server answers; an error says in words what went wrong. */
