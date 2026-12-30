@@ -24,5 +24,8 @@ __pycache__/
 # IDE
 .idea/
 
+# Claude Code: working copies of its agents (its settings are shared)
+/.claude/worktrees/
+
 # Personal notebooks
 /notebooks/personal/
