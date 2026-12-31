@@ -70,5 +70,5 @@ def test_merge_releases_keeps_tracks_without_names(tmp_path):
 
 
 def test_needs_an_era(faded_history):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="No eras"):
         rediscover_ranking(faded_history, ERAS[2:])

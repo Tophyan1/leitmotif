@@ -67,7 +67,7 @@ def test_plays_by_hour(load):
     assert table.shape == (7, 24) and table.loc["Tuesday", 0] == 1 and table.loc["Wednesday", 0] == 1
     by_year = plays_by_hour(history, rows="year")
     assert by_year.loc[2024, 0] == 2 and by_year.loc[2025, 11] == 1
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="by must be"):
         plays_by_hour(history, by="popularity")
 
 

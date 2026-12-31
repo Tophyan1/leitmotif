@@ -12,7 +12,7 @@ from leitmotif.web.models import Song, ThisWeek, WeekOfYear
 
 def today() -> dt.date:
     """By the clock of this computer."""
-    return dt.date.today()
+    return dt.datetime.now().astimezone().date()
 
 
 def this_week(library: Library, now: dt.date) -> ThisWeek | None:

@@ -64,7 +64,7 @@ def test_limits_songs_per_artist_and_length(tmp_path):
 
 @pytest.mark.parametrize("months", [(), (0, 1), (12, 13)])
 def test_rejects_bad_months(history, months):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Months must be"):
         seasonal_ranking(history, months)
 
 

@@ -17,7 +17,7 @@ def test_boundary_day_belongs_to_one_era_only(history, ranking):
 
 
 def test_unknown_ranking_raises(history):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="ranking must be"):
         era_top_tracks(history, ERAS, ranking="popularity")
 
 

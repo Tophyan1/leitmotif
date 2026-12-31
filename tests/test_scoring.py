@@ -96,7 +96,7 @@ def test_best_window_counts_calendar_days(tmp_path):
 
 def test_unknown_volume_raises(tmp_path):
     history = history_from(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="volume must be"):
         era_scores(history, None, None, volume="peak")
 
 

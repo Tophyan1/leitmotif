@@ -43,7 +43,7 @@ def test_create_playlist_adds_in_batches_of_100():
 
 
 def test_create_playlist_without_tracks_raises():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="No tracks"):
         create_playlist(FakeSpotify(), [], "empty", dry_run=False)
 
 

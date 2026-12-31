@@ -200,5 +200,5 @@ def _code_version() -> dict[str, Any]:
     return {
         "commit": git("rev-parse", "--short", "HEAD") or "unknown",
         "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
-        "created": dt.datetime.now().replace(microsecond=0),
+        "created": dt.datetime.now().astimezone().replace(microsecond=0, tzinfo=None),  # local, as in earlier runs
     }
