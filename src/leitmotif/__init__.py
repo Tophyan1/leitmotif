@@ -1,1 +1,1 @@
-"""Better Wrapped: Spotify listening statistics from an Extended Streaming History export."""
+"""The eras of your life, from your Spotify history: statistics, eras and playlists from your export."""

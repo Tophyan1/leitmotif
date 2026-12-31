@@ -1,7 +1,7 @@
 [project]
 name = "leitmotif"
 version = "0.1.0"
-description = "Better Wrapped: Spotify listening statistics from an Extended Streaming History export"
+description = "The eras of your life, from your Spotify history"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE", "src/leitmotif/web/static/vendor/LICENSE-*.txt"]

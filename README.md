@@ -1,8 +1,11 @@
 # Leitmotif
 
-A private toolkit for your own Spotify data: listening stats ("Better Wrapped") from your Extended
-Streaming History export, and playlists built from them, such as one playlist per era of your life.
-Everything runs locally, with your own export and your own Spotify app.
+The eras of your life, from your Spotify history.
+
+A toolkit for your own Spotify data: listening stats from your Extended Streaming History export, and playlists built from
+them, such as one playlist per era of your life. Everything runs locally, with your own export and your own Spotify app.
+
+Not affiliated with or endorsed by Spotify.
 
 ## Setup
 
@@ -16,7 +19,7 @@ You need:
 
 1. **Request your export now:** Spotify → Account → Privacy settings → **Extended streaming history** (not "Account data").
    It can take days to weeks, and you get an email when it's ready.
-2. **Get the code and install it.** As long as the repository is private, ask its owner to invite you on GitHub first.
+2. **Get the code and install it:**
 
    ```sh
    git clone https://github.com/Tophyan1/leitmotif.git
