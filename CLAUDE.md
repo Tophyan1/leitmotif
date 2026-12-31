@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A private, local toolkit for Spotify data (see `docs/adr/0001-build-a-private-spotify-toolkit.md`): listening stats
+A local toolkit for Spotify data (see `docs/adr/0001-build-a-private-spotify-toolkit.md` and 0016): listening stats
 from a user's Extended Streaming History export, and playlists built from those stats. More features will follow.
-The owner is the main user; friends may later clone it and run it with their own export and Spotify app. So:
+The owner is the main user, but the repo is public: anyone may clone it and run it with their own export and Spotify app. So:
 
 - Logic lives in the `leitmotif` package; notebooks stay thin and call it.
-- Nothing personal in tracked files: data, credentials and personal config (e.g. eras) are git-ignored.
+- Nothing personal in tracked files, commit messages or pull requests, which anyone can read: data, credentials and personal
+  config (e.g. eras) are git-ignored.
 - Don't assume one person's export: discover files by pattern, handle missing columns and non-music rows.
 
 ## Environment
@@ -143,7 +144,7 @@ one in another way, or planning work there, read them yourself.
 
 Describe a new module where its part is described, in `.claude/rules/` or above.
 
-Notebooks: `notebooks/getting_started.ipynb` (for a friend's first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
+Notebooks: `notebooks/getting_started.ipynb` (for a first run), `notebooks/stats.ipynb`, `notebooks/era_playlists.ipynb`, `notebooks/playlist_cleanup.ipynb`; personal ones in git-ignored
 `notebooks/personal/`.
 
 Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);

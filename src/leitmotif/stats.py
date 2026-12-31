@@ -1,4 +1,4 @@
-"""Listening statistics from the streaming history ("Better Wrapped")."""
+"""Listening statistics from the streaming history."""
 
 import pandas as pd
 
