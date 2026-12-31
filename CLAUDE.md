@@ -148,7 +148,9 @@ Notebooks: `notebooks/getting_started.ipynb` (for a first run), `notebooks/stats
 `notebooks/personal/`.
 
 Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);
-`check_export_completeness.py` compares the export in use with older Extended / Account Data exports.
+`check_export_completeness.py` compares the export in use with older Extended / Account Data exports;
+`docs_screenshots.py` takes the pictures in `docs/images/` again, from an invented history: run it when a page in them looks different.
+`docs/features.md` says what each feature is for: add new ones there.
 
 ## Data (git-ignored, personal)
 
