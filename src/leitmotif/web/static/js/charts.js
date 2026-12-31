@@ -11,7 +11,7 @@ const upTo = (most, step) => Array.from({ length: Math.max(1, Math.ceil((most / 
 export const minutes = (n) => (n && n < 60 ? `${n} min` : n ? `${n / 60} h` : "0");
 
 /** Lines behind columns, with their values on the left. */
-export const Grid = ({ lines, label }) => html`<div class="grid" aria-hidden="true">${lines.map((value) => html`
+export const Grid = ({ lines, label }) => html`<div class="gridlines" aria-hidden="true">${lines.map((value) => html`
   <span key=${value} style=${{ bottom: `${(value / lines.at(-1)) * 100}%` }}><b>${label(value)}</b></span>`)}</div>`;
 
 /** Columns or lines on a scale, `lines` (see `steps`). Of the `items`, equally wide, those with `chosen(item)` are marked. */

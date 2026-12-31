@@ -265,6 +265,17 @@ def test_dragging_over_months(page, address):
     expect(page.locator("h1")).to_have_text("April 2023")
 
 
+def open_an_artist(page):
+    """From the faces in rows, which take up their own room."""
+    inside = "e => e.getBoundingClientRect().bottom <= e.closest('section').getBoundingClientRect().bottom + 1"
+    faces = page.locator(".faces.grid")
+    assert faces.evaluate(inside) and faces.locator("li").last.evaluate(inside), "the artists cover what is below them"
+    link = faces.get_by_role("link").first
+    name = link.inner_text()
+    link.click(timeout=5000)
+    expect(page.locator("h1")).to_have_text(name)
+
+
 def test_an_era_has_its_own_page(page, address):
     page.goto(f"{address}/eras")
     page.get_by_role("link", name="Winter songs").click()
@@ -272,6 +283,7 @@ def test_an_era_has_its_own_page(page, address):
     expect(page.locator(".which")).to_have_text("Detected eras, 1 of 2")
     expect(page.get_by_role("heading", name="Songs that define it")).to_be_visible()
     assert page.url.endswith("/?period=era:detected:2023-01-01")
+    open_an_artist(page)
     open_page(page, "Eras")
     expect(page.locator("h1")).to_have_text("Eras")
     page.get_by_role("button", name="2024", exact=True).first.click()  # on the strip: opens the year
@@ -366,6 +378,7 @@ def test_lists(page, address):
     expect(page.locator(".faces.grid li")).to_have_count(11)  # the grid stays chosen
     expect(page.get_by_text("A song counts in full for each of its artists")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    open_an_artist(page)
 
 
 def test_back_returns_to_the_same_place(page, address):
@@ -744,7 +757,7 @@ def test_the_soundtrack(page, address):
 def test_bars_match_their_scale(page, address):
     page.goto(address)
     page.wait_for_selector(".column")
-    labels = page.locator(".area .grid b").all_inner_texts()
+    labels = page.locator(".area .gridlines b").all_inner_texts()
     assert labels[0] == "0" and len(labels) >= 3
     bars = page.locator(".columns .bar")
     shown = page.locator("figure:has(.columns) tbody td").all_text_contents()
@@ -1041,7 +1054,7 @@ def background(element):
 
 def scale(chart):
     """The height of the chart's area in pixels, and the value at its top. 0 is at the bottom."""
-    lines = [(line.bounding_box()["y"], line.inner_text()) for line in chart.locator(".grid span").all()]
+    lines = [(line.bounding_box()["y"], line.inner_text()) for line in chart.locator(".gridlines span").all()]
     lines.sort()
     assert lines[-1][1].startswith("0")
     return chart.locator(".area").bounding_box()["height"], float(lines[0][1].rstrip("%h ").replace(",", ""))
@@ -1134,7 +1147,7 @@ def test_session_lengths_match_their_scale(page, varied):
     page.goto(f"{varied}/habits")
     chart = topic(page, "Listening sessions")
     expect(chart).to_be_visible()
-    labels = chart.locator(".grid b").all_inner_texts()
+    labels = chart.locator(".gridlines b").all_inner_texts()
     assert labels[0] == "0"
     top = float(labels[-1].split()[0]) * (60 if labels[-1].endswith("h") else 1)
     area = chart.locator(".area").bounding_box()
