@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from leitmotif.eras import Era, load_eras, music_eras_only, periods_between, save_eras
+from leitmotif.files import UnreadableFile, reading
 from leitmotif.paths import REPO_ROOT
 
 from .conftest import era, history_from, play
@@ -89,3 +90,27 @@ def test_periods_between_skips_short_empty_and_overlapped_ones(tmp_path):
 def test_nothing_is_between_eras_without_music(tmp_path):
     podcast = [play("2024-01-01T10:00:00Z", episode="e")]
     assert periods_between(history_from(tmp_path, podcast), []) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "why"),
+    [
+        ("[[era]\n", "at line 1"),
+        ("[[era]]\nname = 'x'\nstart = 2024-01-01\n", "'end' is missing"),
+        ("[[era]]\nname = 'x'\nstart = 'soon'\nend = 2024-02-01\n", "soon"),
+        ("era = 5\n", "not iterable"),
+        ("", "'era' is missing"),
+    ],
+)
+def test_what_is_wrong_with_a_file_is_said(tmp_path, text, why):
+    path = tmp_path / "eras.toml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(UnreadableFile, match=rf"^eras\.toml can't be read: .*{why}.*Correct it in "):
+        load_eras(path)
+
+
+def test_a_file_in_use_and_a_missing_one(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_eras(tmp_path / "eras.toml")
+    with pytest.raises(UnreadableFile, match=r"can't be opened\. Close any program"), reading(tmp_path / "eras.toml"):
+        raise PermissionError

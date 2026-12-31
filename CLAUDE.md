@@ -122,7 +122,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `first_run.py`: `check_setup`, `song_weights` and `song_genres` (go on with what's cached if Spotify can't be asked), `keep_eras` (never
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
-- `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`.
+- `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`. `reading(path)` around reading
+  one that people edit (eras, registered playlists) raises `UnreadableFile`, which says what is wrong; the website shows its message.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
 
 Three parts have their modules described in `.claude/rules/`. Those files load when you read a matching file; before changing

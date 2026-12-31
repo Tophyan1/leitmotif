@@ -66,13 +66,16 @@ def read_history_files(files: Sequence[str | Path]) -> pd.DataFrame:
     is kept as `logged_at`: it is the same as `ts`, except for offline plays that were logged when the device came back
     online, up to weeks later (see `_play_ends`).
     Columns missing from older exports (e.g. audiobooks) are added as empty; unknown new columns are kept.
-    Raises `ValueError` if a play has no readable time or time played, saying where.
+    Raises `ValueError` if a play has no readable time or time played, saying where, or if a file has something else
+    than plays in it.
     """
     records = []
     places: list[tuple[str, int]] = []
     for file in files:
         with open(file, encoding="utf-8") as f:
             plays = json.load(f)
+        if not isinstance(plays, list) or not all(isinstance(one, dict) for one in plays):
+            raise ValueError(f"{Path(file).name} isn't a list of plays")
         records.extend(plays)
         places.extend((Path(file).name, number) for number in range(1, len(plays) + 1))
     df = pd.DataFrame(records)
@@ -149,8 +152,9 @@ def offline_starts(history: pd.DataFrame, logged_at: pd.Series) -> pd.Series:
 
 def _check_readable(df: pd.DataFrame, places: list[tuple[str, int]]) -> None:
     """Raise if a play has no readable `ts` or `ms_played`: leaving it out silently would change every statistic."""
+    ended = pd.to_datetime(df["ts"], utc=True, errors="coerce")
     readable = {
-        "ts": pd.to_datetime(df["ts"], utc=True, errors="coerce"),
+        "ts": ended.where(ended.dt.year.between(1, 9999)),  # as far as Python can write dates
         "ms_played": pd.to_numeric(df["ms_played"], errors="coerce"),
     }
     for column, values in readable.items():

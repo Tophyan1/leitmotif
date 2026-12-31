@@ -24,6 +24,7 @@ import spotipy
 
 from leitmotif import tomlio
 from leitmotif.eras import Era, as_date, load_eras, music_eras_only
+from leitmotif.files import reading
 from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.reading import own_playlists
 
@@ -52,22 +53,22 @@ class RegisteredPlaylist:
 
 
 def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
-    """The registered playlists, or none if the file doesn't exist yet."""
+    """The registered playlists, or none if the file doesn't exist yet. Raises `files.UnreadableFile` if something is
+    wrong with it."""
     if not path.exists():
         return []
-    with open(path, "rb") as f:
-        rows = tomllib.load(f).get("playlist", [])
-    return [
-        RegisteredPlaylist(
-            name=r["name"],
-            id=r["id"],
-            kind=r["kind"],
-            source=r.get("source", ""),
-            start=as_date(r["start"]) if "start" in r else None,
-            end=as_date(r["end"]) if "end" in r else None,
-        )
-        for r in rows
-    ]
+    with reading(path), open(path, "rb") as f:
+        return [
+            RegisteredPlaylist(
+                name=str(r["name"]),
+                id=str(r["id"]),
+                kind=str(r["kind"]),
+                source=str(r.get("source", "")),
+                start=as_date(r["start"]) if "start" in r else None,
+                end=as_date(r["end"]) if "end" in r else None,
+            )
+            for r in tomllib.load(f).get("playlist", [])
+        ]
 
 
 def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE) -> None:

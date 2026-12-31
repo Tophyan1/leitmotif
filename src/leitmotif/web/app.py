@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from leitmotif.client import PROBLEMS, explain
+from leitmotif.files import UnreadableFile
 from leitmotif.periods import PeriodError
 from leitmotif.playlists.writing import StoppedPartway
 from leitmotif.web.compare import compare_of
@@ -105,6 +106,10 @@ def create_app(library: Library) -> FastAPI:
     @app.exception_handler(NotFound)
     def not_found(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(UnreadableFile)
+    def unreadable(request: Request, error: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
 
     @app.get("/api/history")
     def history() -> History:
@@ -217,6 +222,8 @@ def _in_words() -> Iterator[None]:
         raise HTTPException(503, explain(problem)) from problem
     except NotSaved as problem:
         raise HTTPException(503, str(problem)) from problem
+    except UnreadableFile:
+        raise  # has its own answer
     except ValueError as problem:
         raise HTTPException(409, str(problem)) from problem
     except StoppedPartway as problem:
