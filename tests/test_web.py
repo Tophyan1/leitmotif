@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from leitmotif import eras
 from leitmotif.client import NoLogin, NoSpotifyApp, RateLimited
 from leitmotif.era_ranking import era_ranking
+from leitmotif.playlists import changing
 from leitmotif.playlists.kinds import KINDS, Kind
 from leitmotif.playlists.refresh import playlist_tracks_for
 from leitmotif.playlists.registry import (
@@ -25,7 +26,6 @@ from leitmotif.playlists.registry import (
 )
 from leitmotif.scoring import play_weights
 from leitmotif.web import __main__ as command
-from leitmotif.web import playlists as website
 from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
@@ -944,7 +944,7 @@ OTHER = ("spotify:track:other", "Not in the history", "Somebody")
 @pytest.fixture
 def account(monkeypatch):
     found = FakeSpotify({"p1": [SONG_A], "p2": [OTHER, SONG_A], "p4": []}, ignore_private=True)
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", found.client)
+    monkeypatch.setattr("leitmotif.playlists.changing.spotify_client", found.client)
     return found
 
 
@@ -1079,8 +1079,8 @@ def test_an_update_follows_a_renamed_era(playlists, account, tmp_path):
 
 
 def unsaveable(monkeypatch, name, works=0):
-    """Saving with this function of the website's playlists fails from now on, after it worked so many times."""
-    save, calls = getattr(website, name), []
+    """Saving with this function of `playlists.changing` fails from now on, after it worked so many times."""
+    save, calls = getattr(changing, name), []
 
     def in_use(*args):
         calls.append(args)
@@ -1088,7 +1088,7 @@ def unsaveable(monkeypatch, name, works=0):
             raise PermissionError("in use")
         save(*args)
 
-    monkeypatch.setattr(website, name, in_use)
+    monkeypatch.setattr(changing, name, in_use)
 
 
 @pytest.mark.parametrize("function, file", [("save_registry", "registry.toml"), ("save_check", "playlist-checks.json")])

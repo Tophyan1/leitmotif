@@ -23,7 +23,20 @@ SPOTIFY_ERRORS = (spotipy.SpotifyException, SpotifyOauthError, requests.RequestE
 
 
 class StoppedPartway(RuntimeError):
-    """Spotify couldn't be reached halfway through a change; the message says what to do."""
+    """Spotify couldn't be reached halfway through a change. `advice` says what happened and what to do; the message
+    ends with the `error` too, if given."""
+
+    def __init__(self, advice: str, error: Exception | None = None) -> None:
+        self.advice = advice
+        super().__init__(advice if error is None else f"{advice}: {error}")
+
+
+@dataclass(frozen=True)
+class NewPlaylist:
+    """A playlist that was just made on Spotify."""
+
+    id: str
+    url: str
 
 
 def create_playlist(
@@ -34,14 +47,14 @@ def create_playlist(
     public: bool = False,
     dry_run: bool = True,
     require_private: bool = True,
-) -> str | None:
+) -> NewPlaylist | None:
     """Create a playlist in the logged-in user's account with the tracks in the given order.
 
-    With `dry_run` (the default) nothing is created; returns the playlist URL otherwise. Spotify may create a
-    playlist public even when asked for a private one, so a private playlist is set private again after creation;
-    if it still isn't, the empty playlist is deleted again and an error is raised, or with `require_private=False` a
-    warning is printed and the playlist is filled anyway (make it private in the Spotify app). If Spotify can't be
-    reached partway, the playlist is deleted again too, so trying again doesn't leave two; `StoppedPartway` says so.
+    With `dry_run` (the default) nothing is created or returned. Spotify may create a playlist public even when asked
+    for a private one, so a private playlist is set private again after creation; if it still isn't, the empty
+    playlist is deleted again and an error is raised, or with `require_private=False` a warning is printed and the
+    playlist is filled anyway (make it private in the Spotify app). If Spotify can't be reached partway, the playlist
+    is deleted again too, so trying again doesn't leave two; `StoppedPartway` says so.
     """
     if not track_uris:
         raise ValueError(f"No tracks for playlist {name!r}")
@@ -55,38 +68,37 @@ def create_playlist(
             raise  # refused, so there is no playlist
         raise StoppedPartway(
             f"Spotify didn't confirm that it made {name!r}; if there is an empty playlist with that name in the "
-            f"Spotify app, delete it before you try again: {error}"
+            f"Spotify app, delete it before you try again",
+            error,
         ) from error
-    url = str(playlist["external_urls"]["spotify"])
+    new = NewPlaylist(str(playlist["id"]), str(playlist["external_urls"]["spotify"]))
     try:
         if not public:
-            sp.playlist_change_details(playlist["id"], public=False)
-            still_public = sp.playlist(playlist["id"], fields="public")["public"]
+            sp.playlist_change_details(new.id, public=False)
+            still_public = sp.playlist(new.id, fields="public")["public"]
             if still_public and require_private:
-                _delete_new(sp, playlist["id"], url, f"Spotify made {name!r} public")
+                _delete_new(sp, new, f"Spotify made {name!r} public")
                 raise RuntimeError(
                     f"Spotify made {name!r} public, so it was deleted again. To create it anyway and make it private "
                     "in the Spotify app, use require_private=False"
                 )
             if still_public:
-                print(f"Warning: Playlist {name!r} is still public: {url} (make it private in the Spotify app)")
+                print(f"Warning: Playlist {name!r} is still public: {new.url} (make it private in the Spotify app)")
         for i in range(0, len(track_uris), ADD_BATCH_SIZE):
-            sp.playlist_add_items(playlist["id"], track_uris[i : i + ADD_BATCH_SIZE])
+            sp.playlist_add_items(new.id, track_uris[i : i + ADD_BATCH_SIZE])
     except SPOTIFY_ERRORS as error:
-        _delete_new(sp, playlist["id"], url, f"Creating {name!r} stopped partway ({error})")
-        raise StoppedPartway(
-            f"Creating {name!r} stopped partway, so it was deleted again; try again: {error}"
-        ) from error
-    print(f"Created {name!r} with {len(track_uris)} tracks: {url}")
-    return url
+        _delete_new(sp, new, f"Creating {name!r} stopped partway ({error})")
+        raise StoppedPartway(f"Creating {name!r} stopped partway, so it was deleted again; try again", error) from error
+    print(f"Created {name!r} with {len(track_uris)} tracks: {new.url}")
+    return new
 
 
-def _delete_new(sp: spotipy.Spotify, playlist_id: str, url: str, problem: str) -> None:
+def _delete_new(sp: spotipy.Spotify, new: NewPlaylist, problem: str) -> None:
     """Delete a playlist that was just created; if that fails, the error says so, with its address."""
     try:
-        sp.current_user_unfollow_playlist(playlist_id)  # Spotify's way to delete your own playlist
+        sp.current_user_unfollow_playlist(new.id)  # Spotify's way to delete your own playlist
     except SPOTIFY_ERRORS as error:
-        raise StoppedPartway(f"{problem}, and deleting it failed; delete it in the Spotify app: {url}") from error
+        raise StoppedPartway(f"{problem}, and deleting it failed; delete it in the Spotify app: {new.url}") from error
 
 
 @dataclass(frozen=True)
@@ -142,7 +154,8 @@ def replace_tracks(sp: spotipy.Spotify, playlist_id: str, track_uris: list[str],
     except SPOTIFY_ERRORS as error:
         raise StoppedPartway(
             f"Updating {name or playlist_id} stopped partway, so songs may be missing from it; run it again to "
-            f"repair it: {error}"
+            f"repair it",
+            error,
         ) from error
 
 
@@ -166,13 +179,14 @@ def create_era_playlists(
     if ranking == "score" and weights is None:
         weights = listening_weights(sp, history)
     plays = merge_releases(history) if ranking == "score" else history
-    urls = {}
+    urls: dict[str, str | None] = {}
     for era in eras:
         streams = filter_by_date(tracks_only(history), era.start, era.end)
         description = era.description or f"Start date: {era.start} | End date: {era.end} | Streams: {len(streams)}"
         uris = era_ranking(plays, era, limit, ranking, weights)["spotify_track_uri"].tolist()
         uris = playable_releases(sp, uris, history)
-        urls[era.name] = create_playlist(
+        new = create_playlist(
             sp, uris, era.name, description, public=public, dry_run=dry_run, require_private=require_private
         )
+        urls[era.name] = new.url if new else None
     return urls

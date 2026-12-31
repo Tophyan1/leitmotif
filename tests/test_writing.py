@@ -36,8 +36,8 @@ def test_era_playlists_are_a_dry_run_unless_asked(history):
 def test_create_playlist_adds_in_batches_of_100():
     sp = FakeSpotify()
     uris = [f"spotify:track:{i}" for i in range(150)]
-    url = create_playlist(sp, uris, "x", dry_run=False)
-    assert url.endswith("/new0")
+    new = create_playlist(sp, uris, "x", dry_run=False)
+    assert (new.id, new.url) == ("new0", "https://open.spotify.com/playlist/new0")
     assert [what[2] for what in sp.writes if what[0] == "add"] == [100, 50]
     assert sp.uris("new0") == uris
 
