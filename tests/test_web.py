@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 
 from leitmotif import eras
 from leitmotif.client import NoLogin, NoSpotifyApp, RateLimited
+from leitmotif.era_ranking import era_ranking
+from leitmotif.playlists.kinds import KINDS, Kind
 from leitmotif.playlists.refresh import playlist_tracks_for
 from leitmotif.playlists.registry import (
     RegisteredPlaylist,
@@ -903,6 +905,22 @@ def test_a_playlist_follows_its_changed_era(playlists, tmp_path):
     eras.save_eras([era("Two", "2023-01-01", "2023-02-01")], file)
     os.utime(file, ns=(1, 1))
     assert [song["name"] for song in get(playlists, "playlist", id="p2")["songs"]] == ["Song a"]
+
+
+def test_a_new_kind_of_playlist_only_needs_its_line(playlists, tmp_path, monkeypatch):
+    """Offered, described, made again after its eras change, and with the songs its ranking gives."""
+
+    def first_era(entry, history, weights):
+        return era_ranking(history, eras.load_eras(entry.eras_file)[0], 1)
+
+    monkeypatch.setitem(KINDS, "opening", Kind(first_era, "From {source}.", uses_eras=True, name="Opening"))
+    offered = {one["name"]: one for one in get(playlists, "playlists")["sets"][-1]["playlists"]}["Opening"]
+    assert offered["id"] == "new:opening" and offered["about"].endswith("eras.toml.") and not offered["made"]
+    assert [song["name"] for song in get(playlists, "playlist", id="new:opening")["songs"]] == ["Song a"]
+    file = tmp_path / "eras.toml"
+    eras.save_eras([era("Two", "2024-01-01", "2024-02-11")], file)
+    os.utime(file, ns=(1, 1))
+    assert [song["name"] for song in get(playlists, "playlist", id="new:opening")["songs"]] == ["Song b"]
 
 
 def test_a_site_without_playlists(client):
