@@ -1,5 +1,6 @@
 import zipfile
 from functools import partial
+from importlib.metadata import entry_points
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from leitmotif import new_export
 from leitmotif.client import NoSpotifyApp, RateLimited
 from leitmotif.eras import save_eras
 from leitmotif.new_export import ExportError, era_changes, import_export
+from leitmotif.web import __main__ as web_command
 
 from .conftest import RECORDS, era, play, write_export
 
@@ -273,3 +275,8 @@ def test_era_changes():
         'new:   2024-10-01 to 2025-01-01, for example "Metal Autumn"',
         "new:   2025-01-01 to 2025-04-01",
     ]
+
+
+def test_the_short_commands_exist():
+    commands = {found.name: found.load() for found in entry_points(group="console_scripts") if "leitmotif" in found.name}
+    assert commands == {"leitmotif": web_command.main, "leitmotif-new-export": new_export.main}

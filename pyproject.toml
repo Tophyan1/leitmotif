@@ -20,6 +20,10 @@ dependencies = [
     "uvicorn>=0.58",
 ]
 
+[project.scripts]
+leitmotif = "leitmotif.web.__main__:main"
+leitmotif-new-export = "leitmotif.new_export:main"
+
 [dependency-groups]
 dev = [
     "httpx>=0.29",

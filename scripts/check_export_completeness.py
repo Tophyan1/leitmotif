@@ -1,6 +1,6 @@
 """Check that one Spotify export has every play that other exports have.
 
-Run before deleting older exports (to switch to a new one, use `python -m leitmotif.new_export`):
+Run before deleting older exports (to switch to a new one, use `uv run leitmotif-new-export`):
 
     uv run python scripts/check_export_completeness.py "data/Spotify Extended Streaming History" \\
         --extended "data/Spotify Extended Streaming History - Old" --account "data/Spotify Account Data"

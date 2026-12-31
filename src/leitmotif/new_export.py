@@ -1,7 +1,7 @@
 """Switch to a new Extended Streaming History export, only if it has every play of the current one.
 
-    uv run python -m leitmotif.new_export "path/to/my_spotify_data.zip"          # check, report, switch
-    uv run python -m leitmotif.new_export "path/to/my_spotify_data.zip" --check  # check only
+    uv run leitmotif-new-export "path/to/my_spotify_data.zip"          # check, report, switch
+    uv run leitmotif-new-export "path/to/my_spotify_data.zip" --check  # check only
 
 Takes Spotify's zip or an extracted folder, which stays where it is. Switching is the last step, so if anything fails
 before it (no connection, a broken file), nothing has changed. The previous export is renamed, never deleted, and
@@ -268,7 +268,7 @@ def _detect(history: pd.DataFrame) -> tuple[list[Era], list[Era]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="leitmotif-new-export", description=__doc__.split("\n\n")[0])
     parser.add_argument("export", type=Path, help="Spotify's zip, or the folder extracted from it")
     parser.add_argument("--check", action="store_true", help="only check and report, don't switch")
     args = parser.parse_args()
@@ -285,7 +285,7 @@ def main() -> None:
         print("\nNext: notebooks/getting_started.ipynb")
     elif switched:
         print("\nEra files and playlists are unchanged. To follow up: start the website")
-        print("(uv run python -m leitmotif.web --update) and preview refresh_playlists().")
+        print("(uv run leitmotif --update) and preview refresh_playlists().")
 
 
 if __name__ == "__main__":

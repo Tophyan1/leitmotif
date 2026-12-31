@@ -1,4 +1,4 @@
-"""Start the site: `uv run python -m leitmotif.web`, and stop it with Ctrl+C."""
+"""Start the site: `uv run leitmotif`, and stop it with Ctrl+C."""
 
 import argparse
 import webbrowser
@@ -14,7 +14,7 @@ from leitmotif.web.run import HOST, PORT, in_use, prepare, update
 
 
 def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="python -m leitmotif.web", description="Your music history as a website")
+    parser = argparse.ArgumentParser(prog="leitmotif", description="Your music history as a website")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true", help="don't open it in the browser")
     parser.add_argument(

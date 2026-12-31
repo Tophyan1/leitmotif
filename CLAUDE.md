@@ -25,6 +25,8 @@ The owner is the main user; friends may later clone it and run it with their own
   No test can reach spotify.com (`no_real_spotify` in `conftest.py`); use the stand-ins in `tests/fakes.py`.
   `-m "not slow"` skips the notebook runs and the browser.
 - CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
+- Commands (`[project.scripts]`): `leitmotif` and `leitmotif-new-export`. On Windows `uv` can't reinstall the package while one runs; `python -m leitmotif.web`
+  does the same without that.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.
 
 ## Architecture (`src/leitmotif/`)
@@ -116,7 +118,7 @@ The owner is the main user; friends may later clone it and run it with their own
 - `sessions.py`: `sessions(history, gap_minutes=30)`: music without a longer break (breaks of 20–45 min are the rarest);
   length = minutes listened, without pauses; under 30 s of music isn't one. `session_plays` has every play with its session. `session_lengths(found)`: median and top
   tenth per year.
-- `new_export.py`: `uv run python -m leitmotif.new_export <zip or folder> [--check]`: unpacks into a temporary folder in
+- `new_export.py`: `uv run leitmotif-new-export <zip or folder> [--check]`: unpacks into a temporary folder in
   `data/`, compares plays (logged time, item, ms played, counting repeats), reports new months and `era_changes` against
   `data/detected-eras.toml`, and switches by renaming as the last step. The old export is kept as `… - until <date>`.
 - `first_run.py`: `check_setup`, `song_weights` and `song_genres` (go on with what's cached if Spotify can't be asked), `keep_eras` (never
@@ -129,7 +131,7 @@ The owner is the main user; friends may later clone it and run it with their own
 Three parts have their modules described in `.claude/rules/`. Those files load when you read a matching file; before changing
 one in another way, or planning work there, read them yourself.
 
-- `web/` (`.claude/rules/web.md`): the local website, `uv run python -m leitmotif.web`. No statistics here: they go in the
+- `web/` (`.claude/rules/web.md`): the local website, `uv run leitmotif`. No statistics here: they go in the
   modules above. Changes playlists on Spotify only from a confirmed button.
 - `playlists/` (`.claude/rules/playlists.md`): what is in each kind of playlist, and reading and writing them. Whatever changes
   Spotify is a dry run by default. A new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.

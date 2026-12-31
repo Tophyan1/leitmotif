@@ -8,7 +8,7 @@ paths:
 
 # The website (`src/leitmotif/web/`)
 
-`web/` (ADRs 0011, 0013): `uv run python -m leitmotif.web`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
+`web/` (ADRs 0011, 0013): `uv run leitmotif`, on 127.0.0.1:8750. Changes playlists on Spotify only from a confirmed button.
 
 - `library.py`: `Library(history)`: loaded once; `plays(period)` (from `music`: songs merged over the whole history),
   `once(key, calculate)` keeps the results of one page; those of several have names (`song_plays`, `warmed_up`, `sessions`, `skipped`, `songs(period)`,
