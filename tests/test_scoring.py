@@ -5,6 +5,7 @@ from leitmotif.export import FULL_LISTEN_MS
 from leitmotif.scoring import best_window, era_scores, listening_weights, play_weights, weights_for
 
 from .conftest import play, write_export
+from .fakes import FakeSpotify
 
 
 def history_from(tmp_path, records):
@@ -13,18 +14,13 @@ def history_from(tmp_path, records):
     return load_history(write_export(tmp_path / "export", {"Streaming_History_Audio_0.json": records}))
 
 
-class NothingKnown:
-    """Spotify, not knowing any track."""
-
-    def tracks(self, uris):
-        return {"tracks": [None for _ in uris]}
-
-
 def test_listening_weights_without_music_or_known_tracks(tmp_path):
     podcasts = history_from(tmp_path / "podcasts", [play("2024-01-01T10:00:00Z", episode="e")])
-    assert listening_weights(NothingKnown(), podcasts).empty
+    assert listening_weights(FakeSpotify(), podcasts).empty
     unknown = history_from(tmp_path / "unknown", [play("2024-01-01T10:00:00Z", "a", ms=15_000)])
-    assert listening_weights(NothingKnown(), unknown).tolist() == [0.75]  # half of 30 s × picked (1.5)
+    sp = FakeSpotify()
+    sp.unknown = ["spotify:track:a"]
+    assert listening_weights(sp, unknown).tolist() == [0.75]  # half of 30 s × picked (1.5)
 
 
 def test_play_weights_completion_and_intent(tmp_path):

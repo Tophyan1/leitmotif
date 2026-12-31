@@ -1,7 +1,7 @@
 from leitmotif.playlists.releases import playable_releases
 
 from .conftest import history_from, plays
-from .fakes import FakeCatalogue
+from .fakes import FakeSpotify
 
 
 def test_unavailable_tracks_are_replaced_by_a_playable_release(tmp_path):
@@ -14,7 +14,7 @@ def test_unavailable_tracks_are_replaced_by_a_playable_release(tmp_path):
             for record in plays(track, 1, count, artist="Artist A")
         ],
     )
-    sp = FakeCatalogue()
+    sp = FakeSpotify()
     wanted = ["spotify:track:long", "spotify:track:b"]
     assert playable_releases(sp, wanted, history) == wanted
     sp.unavailable = ["spotify:track:long", "spotify:track:b"]

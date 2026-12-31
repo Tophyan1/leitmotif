@@ -3,7 +3,7 @@ from leitmotif.playlists.refresh import create_registered_playlist, refresh_play
 from leitmotif.playlists.registry import load_registry
 
 from .conftest import history_from, names, plays
-from .fakes import FakePlaylistItems, FakeSpotify
+from .fakes import FakeSpotify
 
 
 def months(track, first, per_month, year=2024):
@@ -34,10 +34,10 @@ def test_create_and_refresh_the_playlist(tmp_path):
     sp = FakeSpotify()
     args = (sp, history, "Obsessions", "obsessions")
     assert create_registered_playlist(*args, weights=weights, path=registry) is None
-    assert sp.created == [] and load_registry(registry) == []  # dry run
+    assert sp.writes == [] and load_registry(registry) == []  # dry run
 
     create_registered_playlist(*args, weights=weights, path=registry, dry_run=False)
     uris = [f"spotify:track:{track}" for track in ("big", "small", "later")]
-    assert sp.added == [uris]
+    assert sp.uris("new0") == uris
     assert [(e.kind, e.source) for e in load_registry(registry)] == [("obsessions", "")]
-    assert refresh_playlists(FakePlaylistItems(uris), history, weights=weights, path=registry)["Obsessions"].unchanged
+    assert refresh_playlists(sp, history, weights=weights, path=registry)["Obsessions"].unchanged
