@@ -219,7 +219,7 @@ def make(library: Library, playlist: str, version: str) -> Made:
         wanted = playable_releases(sp, built.uris, library.music)
         entry = one.entry
         try:
-            url = create_registered_playlist(
+            made = create_registered_playlist(
                 sp,
                 library.music,
                 entry.name,
@@ -234,15 +234,12 @@ def make(library: Library, playlist: str, version: str) -> Made:
         except NotRegistered:
             raise  # its message is complete
         except StoppedPartway as problem:
-            # Its message says whether there is something to delete; the reason is at its end
-            raise StoppedPartway(
-                f"{str(problem).removesuffix(f': {problem.__cause__}')}. {_reason(problem)}"
-            ) from problem
-        made = str(url).rsplit("/", 1)[-1].partition("?")[0]
-        done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made))
+            raise StoppedPartway(f"{problem.advice}. {_reason(problem)}") from problem
+        assert made is not None  # only a dry run makes none
+        done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made.id))
         with suppress(OSError):  # the playlist is there and registered; it only counts as not checked yet
-            save_check(made, done, library.checks_file)
-    return Made(id=made)
+            save_check(made.id, done, library.checks_file)
+    return Made(id=made.id)
 
 
 @contextmanager

@@ -202,9 +202,9 @@ def test_create_register_and_refresh(tmp_path):
     assert create_registered_playlist(sp, *args, weights=weights, path=registry) is None
     assert sp.writes == [] and load_registry(registry) == []  # dry run
 
-    create_registered_playlist(sp, *args, weights=weights, path=registry, dry_run=False)
+    made = create_registered_playlist(sp, *args, weights=weights, path=registry, dry_run=False)
     assert sp.uris("new0") == ["spotify:track:gone", "spotify:track:rare"]
-    assert load_registry(registry) == [RegisteredPlaylist("Rediscover", "new0", "rediscover", source)]
+    assert load_registry(registry) == [made] == [RegisteredPlaylist("Rediscover", "new0", "rediscover", source)]
     with pytest.raises(ValueError, match="Already registered"):
         create_registered_playlist(sp, *args, weights=weights, path=registry, dry_run=False)
 

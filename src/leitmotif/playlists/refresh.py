@@ -53,14 +53,14 @@ def create_registered_playlist(
     dry_run: bool = True,
     require_private: bool = True,
     tracks: list[str] | None = None,
-) -> str | None:
+) -> RegisteredPlaylist | None:
     """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
 
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     `tracks` are its tracks if you have them already, from `playlist_tracks_for` and `playable_releases`; without them
-    they are worked out. Returns the playlist URL. Raises `NotRegistered` if the playlist was made but the registry
-    can't be saved; the playlist stays, and trying again would make a second one.
+    they are worked out. Returns its entry in the registry. Raises `NotRegistered` if the playlist was made but
+    the registry can't be saved; the playlist stays, and trying again would make a second one.
     """
     entries = load_registry(path)
     if registered := find_registered(entries, kind, source):
@@ -70,18 +70,19 @@ def create_registered_playlist(
         if weights is None:
             weights = listening_weights(sp, history)
         tracks = playable_releases(sp, playlist_tracks_for(entry, history, weights), history)
-    url = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
-    if url is not None:
-        playlist_id = url.rsplit("/", 1)[-1].partition("?")[0]
-        try:
-            save_registry(register(entries, replace(entry, id=playlist_id)), path)
-        except Exception as error:  # whatever it is, you have to know that there is a playlist
-            raise NotRegistered(
-                f"{name!r} exists on Spotify now ({url}), but it isn't registered, as {path.name} couldn't be saved. "
-                f"Trying again would make a second playlist, so delete this one in the Spotify app first. "
-                f"What went wrong: {error}"
-            ) from error
-    return url
+    new = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
+    if new is None:
+        return None
+    made = replace(entry, id=new.id)
+    try:
+        save_registry(register(entries, made), path)
+    except Exception as error:  # whatever it is, you have to know that there is a playlist
+        raise NotRegistered(
+            f"{name!r} exists on Spotify now ({new.url}), but it isn't registered, as {path.name} couldn't be saved. "
+            f"Trying again would make a second playlist, so delete this one in the Spotify app first. "
+            f"What went wrong: {error}"
+        ) from error
+    return made
 
 
 def refresh_playlists(
