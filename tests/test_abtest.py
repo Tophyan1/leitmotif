@@ -38,11 +38,11 @@ def test_results_hidden_until_all_answered(tmp_path):
 def test_answer_validation(tmp_path):
     ab = ABTest("x", ab_dir=tmp_path)
     trial = ab.add_pair("one", {"a": [], "b": []})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Answer must be"):
         ab.answer(trial, "maybe")
     with pytest.raises(KeyError):
         ab.answer("nope", "A")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="exactly two variants"):
         ab.add_pair("three", {"a": [], "b": [], "c": []})
 
 

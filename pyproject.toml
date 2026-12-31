@@ -46,19 +46,28 @@ line-length = 120
 
 [tool.ruff.lint]
 extend-select = [
+    "ASYNC", # blocking calls in async code
     "B",    # likely bugs
+    "BLE",  # catching every exception
     "C4",   # comprehensions
+    "DTZ",  # times without a zone
     "E501", # line length: the formatter leaves long docstrings and comments alone
+    "FAST", # FastAPI
     "FURB", # simpler modern Python
     "I",    # import order
+    "NPY",  # outdated NumPy
     "PERF", # slow loops
     "PGH",  # `type: ignore` and `noqa` must say what they ignore
     "PIE",  # needless code
+    "PLE",  # errors
+    "PLW",  # warnings
+    "PT",   # pytest
     "RET",  # needless else and return
     "RUF",  # ruff's own, including `noqa`s that are no longer needed
     "SIM",  # simplifications
     "UP",   # outdated syntax
 ]
+ignore = ["PT006", "PT018"]  # style only: how parameter names are written, and `assert a and b`
 allowed-confusables = ["×", "–"]
 
 [tool.mypy]

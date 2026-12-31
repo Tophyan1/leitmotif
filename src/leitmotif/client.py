@@ -25,7 +25,7 @@ class RateLimited(RuntimeError):
 
     def __init__(self, seconds: int) -> None:
         self.seconds = seconds
-        self.until = dt.datetime.now() + dt.timedelta(seconds=seconds)
+        self.until = dt.datetime.now().astimezone() + dt.timedelta(seconds=seconds)
         super().__init__(f"Spotify's request limit is reached; try again after {self.until:%Y-%m-%d %H:%M}")
 
 

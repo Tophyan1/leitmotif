@@ -94,7 +94,7 @@ class ABTest:
         for t in trials:
             if t["id"] == trial_id:
                 t["answer"] = choice
-                t["answered_at"] = dt.datetime.now().replace(microsecond=0).isoformat()
+                t["answered_at"] = dt.datetime.now().astimezone().replace(microsecond=0).isoformat()
                 break
         else:
             raise KeyError(f"No trial {trial_id!r} in {self.experiment}")

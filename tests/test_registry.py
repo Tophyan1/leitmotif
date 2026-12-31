@@ -226,7 +226,7 @@ def test_create_register_and_refresh(tmp_path):
     create_registered_playlist(sp, *args, weights=weights, path=registry, dry_run=False)
     assert sp.added == [["spotify:track:gone", "spotify:track:rare"]]
     assert load_registry(registry) == [RegisteredPlaylist("Rediscover", "Rediscover", "rediscover", source)]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Already registered"):
         create_registered_playlist(sp, *args, weights=weights, path=registry, dry_run=False)
 
     items = FakePlaylistItems(["spotify:track:alive", "spotify:track:gone"])
@@ -296,6 +296,6 @@ def test_a_crash_while_saving_keeps_the_old_registry(tmp_path, monkeypatch):
         raise OSError("crash")
 
     monkeypatch.setattr("pathlib.Path.replace", crash)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="crash"):
         save_registry([], registry)
     assert load_registry(registry) == before

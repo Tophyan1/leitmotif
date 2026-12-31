@@ -70,7 +70,7 @@ def test_adds_up_releases_of_a_song(tmp_path):
 
 
 def test_needs_an_era(history):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="No eras"):
         evergreen_ranking(history, [e for e in ERAS if e.kind == "quiet"])
 
 

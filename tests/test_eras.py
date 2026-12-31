@@ -27,7 +27,7 @@ def test_example_eras_file_is_valid():
 
 
 def test_era_kind_is_validated():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Era kind must be"):
         era("x", "2024-01-01", "2024-02-01", kind="party")
 
 
@@ -47,7 +47,7 @@ def test_era_dates_must_be_dates():
 def test_load_eras_rejects_an_impossible_date(tmp_path):
     path = tmp_path / "eras.toml"
     path.write_text('[[era]]\nname = "x"\nstart = "2024-13-45"\nend = "2024-02-01"\n', encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="month must be"):
         load_eras(path)
 
 

@@ -12,7 +12,7 @@ def test_top_tracks_by_streams_and_by_time(history):
 
 
 def test_top_tracks_rejects_unknown_ranking(history):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="by must be"):
         stats.top_tracks(history, by="popularity")
 
 
