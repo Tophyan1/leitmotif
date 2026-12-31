@@ -134,7 +134,7 @@ one in another way, or planning work there, read them yourself.
 - `web/` (`.claude/rules/web.md`): the local website, `uv run leitmotif`. No statistics here: they go in the
   modules above. Changes playlists on Spotify only from a confirmed button.
 - `playlists/` (`.claude/rules/playlists.md`): what is in each kind of playlist, and reading and writing them. Whatever changes
-  Spotify is a dry run by default. A new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
+  Spotify is a dry run by default. A new playlist kind goes here, with a line in `kinds.KINDS`.
 - `detection/` (`.claude/rules/detection.md`): finding eras, and comparing and tuning detection settings.
 
 Describe a new module where its part is described, in `.claude/rules/` or above.

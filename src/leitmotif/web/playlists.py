@@ -20,6 +20,7 @@ from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.files import UnreadableFile
 from leitmotif.periods import DAY, Period, era_id
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
+from leitmotif.playlists.kinds import KINDS
 from leitmotif.playlists.reading import own_playlists, playlist_items
 from leitmotif.playlists.refresh import NotRegistered, create_registered_playlist, playlist_tracks_for
 from leitmotif.playlists.registry import (
@@ -31,7 +32,6 @@ from leitmotif.playlists.registry import (
     save_registry,
 )
 from leitmotif.playlists.releases import playable_releases
-from leitmotif.playlists.seasonal import SEASONS
 from leitmotif.playlists.writing import PLAYLIST_SCOPE, StoppedPartway, replace_tracks
 from leitmotif.songs import as_played
 from leitmotif.web import cards
@@ -50,12 +50,6 @@ from leitmotif.web.models import (
 from leitmotif.web.periods import period_info
 from leitmotif.web.shared import different_covers
 
-ABOUT = {
-    "rediscover": "Songs that once defined an era and have mostly faded since.",
-    "evergreens": "Songs that keep coming back, era after era.",
-    "obsessions": "Songs you kept playing for months, in time order.",
-}
-ABOUT_ERA = "Songs that define this era, and the ones you played most in it."
 CARD_COVERS = 4
 MOSAIC = 9
 OWN_KEPT_S = 60  # checking all playlists doesn't ask for the list of your playlists each time
@@ -282,26 +276,25 @@ def _is_public(sp: spotipy.Spotify, playlist: str) -> bool:
 
 def _possible(library: Library, entries: list[RegisteredPlaylist]) -> Iterator[_Possible]:
     """Every playlist the history and the eras allow, in the order the page shows them."""
-    kinds = {entry.kind: entry for entry in reversed(entries)}
+    made = {entry.kind: entry for entry in reversed(entries)}
     eras = {name: file for name, file in library.era_files.items() if file.exists()}
-    across = {"rediscover": "Rediscover", "evergreens": "Evergreens", "obsessions": "Obsessions"}
-    for kind, name in across.items():
-        source = ""
-        if kind != "obsessions":
-            if not eras:
-                continue
-            source = era_source(next(iter(eras.values())), "").removesuffix("#")
-        yield _Possible(RegisteredPlaylist(name, f"{NEW}{kind}", kind, source), ABOUT[kind], kinds.get(kind))
+    for kind, its in KINDS.items():
+        if not its.name or (its.uses_eras and not eras):
+            continue
+        source = era_source(next(iter(eras.values())), "").removesuffix("#") if its.uses_eras else ""
+        entry = RegisteredPlaylist(its.name, f"{NEW}{kind}", kind, source)
+        yield _Possible(entry, _about(entry), made.get(kind))
     for era_set, file in eras.items():
         for era in music_eras_only(load_eras(file)):
             source = era_source(file, era.name)
             entry = RegisteredPlaylist(
                 era.name, f"{NEW}{era_id(era_set, era.start)}", "era", source, era.start, era.end
             )
-            yield _Possible(entry, era.description or ABOUT_ERA, find_registered(entries, "era", source))
-    for season in SEASONS:
-        entry = RegisteredPlaylist(season, f"{NEW}seasonal:{season}", "seasonal", season)
-        yield _Possible(entry, _about(entry), find_registered(entries, "seasonal", season))
+            yield _Possible(entry, era.description or _about(entry), find_registered(entries, "era", source))
+    for kind, its in KINDS.items():
+        for source in its.sources:
+            entry = RegisteredPlaylist(source, f"{NEW}{kind}:{source}", kind, source)
+            yield _Possible(entry, _about(entry), find_registered(entries, kind, source))
 
 
 def _possible_one(library: Library, entries: list[RegisteredPlaylist], playlist: str) -> _Possible:
@@ -360,7 +353,8 @@ def playlist_of(library: Library, era: Period) -> PlaylistLink | None:
 def _built(library: Library, entry: RegisteredPlaylist) -> _Built:
     """Only kept until the eras it is made from change."""
     try:
-        changed = entry.eras_file.stat().st_mtime_ns if entry.kind in ("era", "rediscover", "evergreens") else 0
+        uses_eras = entry.kind in KINDS and KINDS[entry.kind].uses_eras
+        changed = entry.eras_file.stat().st_mtime_ns if uses_eras else 0
         return library.once(("playlist", entry, changed), lambda: _build(library, entry))
     except FileNotFoundError:
         return _Built(entry, [], f"The file with its eras, {entry.eras_file.name}, is missing.")
@@ -393,9 +387,7 @@ def _names_and_plays(library: Library) -> tuple[pd.DataFrame, dict[str, int]]:
 
 
 def _about(entry: RegisteredPlaylist) -> str:
-    if entry.kind == "seasonal":
-        return f"Songs that come back every {entry.source}."
-    return ABOUT_ERA if entry.kind == "era" else ABOUT.get(entry.kind, "")
+    return KINDS[entry.kind].describe(entry.source) if entry.kind in KINDS else ""
 
 
 def _card(library: Library, built: _Built, covers: int, checks: dict[str, PlaylistCheck]) -> PlaylistCard:

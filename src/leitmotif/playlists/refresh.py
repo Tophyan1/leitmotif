@@ -1,6 +1,6 @@
 """Building registered playlists: creating one of a kind, and rebuilding them in place from the current data.
 
-A new kind of playlist gets its builder in `playlist_tracks_for`. Which playlists there are: see `registry`.
+How each kind is built: see `kinds`. Which playlists there are: see `registry`.
 """
 
 from collections import Counter
@@ -10,23 +10,17 @@ from pathlib import Path
 import pandas as pd
 import spotipy
 
-from leitmotif.era_ranking import era_ranking
-from leitmotif.eras import load_eras
-from leitmotif.playlists.evergreens import evergreen_ranking
-from leitmotif.playlists.long_obsessions import long_obsessions
-from leitmotif.playlists.rediscover import rediscover_ranking
+from leitmotif.playlists.kinds import KINDS
 from leitmotif.playlists.registry import (
     REGISTRY_FILE,
     RegisteredPlaylist,
     current_entry,
-    current_era,
     find_registered,
     load_registry,
     register,
     save_registry,
 )
 from leitmotif.playlists.releases import playable_releases
-from leitmotif.playlists.seasonal import SEASONS, seasonal_ranking
 from leitmotif.playlists.writing import PlaylistDiff, StoppedPartway, create_playlist, update_playlist
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
@@ -41,20 +35,10 @@ def playlist_tracks_for(
 ) -> list[str]:
     """The tracks a registered playlist should have now, built the way its `kind` says. For several playlists, pass
     `songs.merge_releases(history)`, so the songs aren't merged again for each."""
-    if entry.kind == "seasonal":
-        if entry.source not in SEASONS:
-            raise KeyError(f"No season {entry.source!r} in seasonal.SEASONS (playlist {entry.name!r})")
-        return seasonal_ranking(history, SEASONS[entry.source], weights)["spotify_track_uri"].tolist()
-    if entry.kind == "obsessions":
-        return long_obsessions(history, weights)["spotify_track_uri"].tolist()
-    if entry.kind == "rediscover":
-        return rediscover_ranking(history, load_eras(entry.eras_file), weights)["spotify_track_uri"].tolist()
-    if entry.kind == "evergreens":
-        return evergreen_ranking(history, load_eras(entry.eras_file), weights)["spotify_track_uri"].tolist()
-    if entry.kind == "era":
-        era = current_era(entry)
-        return era_ranking(history, era, 100, "score", weights)["spotify_track_uri"].tolist()
-    raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
+    if entry.kind not in KINDS:
+        raise NotImplementedError(f"No builder for playlists of kind {entry.kind!r} (playlist {entry.name!r})")
+    uris: list[str] = KINDS[entry.kind].ranking(entry, history, weights)["spotify_track_uri"].tolist()
+    return uris
 
 
 def create_registered_playlist(

@@ -17,8 +17,9 @@ paths:
 
 # Playlists (`src/leitmotif/playlists/`)
 
-`playlists/`: a new playlist kind goes here, with its builder in `refresh.playlist_tracks_for`.
+`playlists/`: a new playlist kind goes here: its ranking in a module of its own, and a line in `kinds.KINDS`.
 
+- `kinds.py`: `KINDS`: per kind its ranking, description, and whether it is made from an eras file; the only list of kinds, also for the website.
 - `writing.py`: `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
@@ -34,8 +35,7 @@ paths:
   an era renamed in its file is found by the dates kept in the registry (`current_era`, `find_registered`).
 - `refresh.py`: `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered playlists and returns
   their diffs;
-  `create_registered_playlist` creates one of a kind ("era", "rediscover", "evergreens", "seasonal",
-  "obsessions") and registers it (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
+  `create_registered_playlist` creates one of a kind (see `kinds.py`) and registers it (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
 - `selection.py`: `best_songs`: the end of every ranking (limit per artist, then length).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs

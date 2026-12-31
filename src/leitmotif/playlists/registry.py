@@ -4,7 +4,7 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 
 - `name`: the playlist's name when registered (Spotify's copy may be renamed in the app; `id` is what counts);
 - `id`: the Spotify playlist id;
-- `kind`: what builds it, e.g. "era" (one era of an eras file), "rediscover", "evergreens", "obsessions";
+- `kind`: what builds it, one of `kinds.KINDS`, e.g. "era" (one era of an eras file);
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
   for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`;
   "obsessions" has none;
