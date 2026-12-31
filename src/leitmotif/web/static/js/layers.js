@@ -1,8 +1,8 @@
 // Where your listening comes from: every quarter split by the year you first played each song, like sediment.
-import { AsTable, Plot } from "./charts.js";
+import { AsTable, Plot, Years } from "./charts.js";
 import { day, html, percent, useState } from "./lib.js";
 import { SongWall } from "./songs.js";
-import { chosenIn, exact, quarter, Years } from "./trends.js";
+import { chosenIn, exact, quarter } from "./trends.js";
 
 const HEIGHT = 360, LINE = 22; // pixels: of the chart (as in style.css), and between two names
 

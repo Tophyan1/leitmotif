@@ -1,5 +1,5 @@
 // The page of a song or an artist: the whole history with it, and the chosen period in it.
-import { AsTable, clock, Columns, Grid, steps } from "./charts.js";
+import { AsTable, clock, Columns, Grid, steps, Years } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, long, month, number, percent, useState } from "./lib.js";
 import { DAY, monthEnd, Picker, placeAmong, span, time } from "./periods.js";
@@ -64,7 +64,7 @@ function Months({ profile, period, choices, go, total, milestones }) {
       ${total && html`<${Total} profile=${profile} milestones=${milestones} place=${place} most=${most} />`}
       <span class="best" style=${stretch(profile.best_first, profile.best_last)} data-tip="Best 90 days"></span>
     </div>
-    <div class="year-ticks" aria-hidden="true">${months.filter((m, i) => m.start.slice(5, 7) === "01" || !i).map((m) => html`<span key=${m.start} style=${{ left: `${place(time(m.start))}%` }}>${m.start.slice(0, 4)}</span>`)}</div></div>
+    <${Years} starts=${months.map((m) => m.start)} /></div>
     <p class="key"><i></i> Best 90 days: ${day(profile.best_first)} – ${day(profile.best_last)}, ${count(profile.best_plays, "play")}</p>
     <${AsTable} head=${["", "Plays"]} rows=${months.filter((m) => m.plays).map((m) => [html`<${Link} to="/" period=${m.period}>${month(m.start)}<//>`, m.plays])} />
   </figure>`;

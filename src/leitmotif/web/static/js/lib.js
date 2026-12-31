@@ -44,6 +44,19 @@ export function useServer(address) {
   return state;
 }
 
+/** A ref for an element, and how wide that is now; 0 until it is there. */
+export function useWidth() {
+  const element = useRef(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    setWidth(element.current.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
+  return [element, width];
+}
+
 function current() {
   const query = new URLSearchParams(location.search);
   return { path: location.pathname, period: query.get("period") ?? "all", id: query.get("id") ?? "" };

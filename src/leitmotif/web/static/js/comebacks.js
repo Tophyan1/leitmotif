@@ -28,7 +28,7 @@ export function Comebacks({ page }) {
       <div class="what"><${SongLink} uri=${song.uri}><b>${song.name}</b><//><span><${By} song=${song} /></span></div>
       <div class="way" data-tip=${`Last played in ${longMonth(song.left)}, back in ${longMonth(song.back)}`}>
         <i style=${{ left: `${left}%`, width: `${back - left}%` }}></i><u style=${{ left: `${left}%` }}></u>
-        <em class=${back - left < 20 ? "tight" : ""} style=${back - left < 20 ? { right: `calc(${100 - back}% + 25px)` } : { left: `${(left + back) / 2}%` }}>${long(song.days)}</em>
+        <em style=${{ right: `calc(${100 - back}% + 25px)`, width: `calc(${back - left}% - 25px)` }}>${long(song.days)}</em>
         <span class="returned" style=${{ left: `${back}%` }}><${Picture} src=${song.cover} /></span></div>
       <div class="since"><i style=${{ width: `${(song.plays / most) * 100}%` }}></i><span class="away">${long(song.days)} of silence, </span>${count(song.plays, "play")} since${song.picked && view !== "picked" ? ", picked by you" : ""}</div></li>`; })}</ol>
     ${rows.length > FIRST && html`<p class="actions"><button type="button" class="button" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${rows.length}`}</button></p>`}`}

@@ -6,7 +6,9 @@ import os
 import re
 import socket
 import time
+from contextlib import ExitStack, contextmanager
 from itertools import pairwise
+from pathlib import Path
 from threading import Thread
 
 import pytest
@@ -28,6 +30,34 @@ pytestmark = pytest.mark.slow
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
 ZONES = {"phone": "America/Los_Angeles"}  # days are in UTC, whatever the clock where you look at them says
 TITLE = "<img src=x onerror=alert(1)>"
+
+
+@contextmanager
+def running(library):
+    """Runs the site in a thread; gives its address."""
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    # Python's usual event loop on Windows never closes a connection that the browser resets just as the server
+    # closes it, and warns about that during any later test. This one, which Linux always has, does close it.
+    config = uvicorn.Config(
+        create_app(library),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        loop="asyncio:SelectorEventLoop",
+        timeout_graceful_shutdown=2,  # as in `run.py`: a connection that stays open must not hang the tests
+    )
+    server = uvicorn.Server(config)
+    thread = Thread(target=server.run)
+    thread.start()
+    try:
+        while not server.started and thread.is_alive():
+            time.sleep(0.05)
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join()
 
 
 @pytest.fixture(scope="module")
@@ -69,27 +99,8 @@ def address(tmp_path_factory):
         save_registry([RegisteredPlaylist(*one) for one in [*made, ("Obsessions", "o1", "obsessions")]], registry)
         library = Library(history_from(folder, [*songs, *binge, *hostile]), {"detected": file}, registry)
         prepare(library)  # as the site does; the tests themselves have an empty cache
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        # Python's usual event loop on Windows never closes a connection that the browser resets just as the server
-        # closes it, and warns about that during any later test. This one, which Linux always has, does close it.
-        config = uvicorn.Config(
-            create_app(library),
-            host="127.0.0.1",
-            port=port,
-            log_level="warning",
-            loop="asyncio:SelectorEventLoop",
-            timeout_graceful_shutdown=2,  # as in `run.py`: a connection that stays open must not hang the tests
-        )
-        server = uvicorn.Server(config)
-        thread = Thread(target=server.run)
-        thread.start()
-        while not server.started and thread.is_alive():
-            time.sleep(0.05)
-        yield f"http://127.0.0.1:{port}"
-        server.should_exit = True
-        thread.join()
+        with running(library) as found:
+            yield found
 
 
 @pytest.fixture(scope="module")
@@ -567,6 +578,92 @@ def test_following_a_layer(page, address):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
+LONG = "Donaudampfschifffahrtsgesellschaftskapitaen Orchestra"
+
+
+@pytest.fixture(scope="module")
+def crowded(tmp_path_factory):
+    """A site with much to fit in: eight years that begin in November, many eras with short gaps, songs that came back,
+    obsessions from the first week on, and an artist with a very long word."""
+    folder = tmp_path_factory.mktemp("crowded")
+    months = [(year, month) for year in range(2018, 2027) for month in range(1, 13)][10:-2]
+    records = [
+        record
+        for n, (year, month) in enumerate(months)
+        for song in range(3)
+        for record in plays(f"s{n // 4}x{song}", month, 20, LONG if song == 1 else f"Artist {n % 7}", year)
+    ]
+    records += [play(f"2018-11-0{d}T2{h}:00:00Z", "first", artist="Artist 0") for d in range(1, 6) for h in range(3)]
+    records += [play(f"2024-04-0{d}T1{h}:30:00Z", "most", artist="Artist 1") for d in range(1, 7) for h in range(10)]
+    records += [r for n in range(12) for r in plays(f"back{n}", 1 + n % 6, 5, f"Guest {n}", 2021)]
+    records += [r for n in range(12) for r in plays(f"back{n}", 3 + n % 6, 9, f"Guest {n}", 2022 + n % 4)]
+    start = dt.date(2018, 11, 1)
+    starts = [start + dt.timedelta(days=n * 220) for n in range(13)]
+    file, life = folder / "eras.toml", folder / "life.toml"
+    gap, short = dt.timedelta(days=9), dt.timedelta(days=30)
+    eras.save_eras(
+        [eras.Era(f"A long name for era {n}", one, one + dt.timedelta(days=220) - gap) for n, one in enumerate(starts)],
+        file,
+    )
+    eras.save_eras([eras.Era(f"Month {n}", start + n * short, start + (n + 1) * short) for n in range(12)], life)
+    names = {r["master_metadata_track_name"][5:]: r["master_metadata_album_artist_name"] for r in records}
+    uris = {name: f"spotify:artist:{n}" for n, name in enumerate(sorted(set(names.values())))}
+    known = {"duration_ms": 200_000, "album": {"release_date": "1999"}}
+    tracks = {
+        f"spotify:track:{song}": known | {"artists": [{"uri": uris[name], "name": name}]}
+        for song, name in names.items()
+    }
+    artists = {uri: {"name": name, "genres": [f"genre of {name}"]} for name, uri in uris.items()}
+    (folder / "cache").mkdir()
+    (folder / "cache" / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    (folder / "cache" / "artists.json").write_text(json.dumps(artists), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("leitmotif.metadata.CACHE_DIR", folder / "cache")
+        library = Library(history_from(folder, records), {"detected": file, "life": life}, folder / "playlists.toml")
+        prepare(library)
+    with running(library) as found:
+        yield found
+
+
+@pytest.mark.parametrize("width", [390, 570, 960, 1280, 1700])
+def test_nothing_covers_anything_else(browser, crowded, width):
+    """Also in windows between a phone's and a computer's, such as half a screen."""
+    check = (Path(__file__).parent / "layout.js").read_text(encoding="utf-8")
+    opened = browser.new_page(viewport={"width": width, "height": 900})
+    pages = [
+        "/",
+        "/?period=2024",
+        "/?period=2024-04",
+        "/?period=era:detected:2019-06-09",
+        "/?period=2024-04-03..2024-04-03",
+    ]
+    pages += [
+        "/timeline",
+        "/eras",
+        "/songs",
+        "/artists",
+        "/habits",
+        "/taste",
+        "/taste?period=2024",
+        "/compare?period=2024",
+    ]
+    pages += ["/records", "/playlists", "/film", "/guess", "/song?id=s12x1", f"/artist?id={LONG}"]
+    problems = []
+    for address in pages:
+        for view in ("table", "grid") if address in ("/songs", "/artists") else ("",):
+            opened.set_viewport_size({"width": width, "height": 900})
+            opened.goto(crowded + address)
+            expect(opened.locator("main > *").first).to_be_visible()
+            if view:
+                opened.get_by_role("button", name=view, exact=False).click()
+            height = opened.evaluate("document.documentElement.scrollHeight")
+            opened.set_viewport_size({"width": width, "height": min(height, 15_000)})
+            opened.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+            problems += [f"{address} {view}: {problem}" for problem in opened.evaluate(check)]
+    opened.close()
+    assert not problems, "\n".join([f"{len(problems)} problems", *problems[:20]])
+
+
 def test_who_ruled_when(page, address):
     page.goto(f"{address}/taste?period=2024")
     reigns = page.locator("section", has=page.get_by_role("heading", name="Who ruled when"))
@@ -583,35 +680,14 @@ def test_who_ruled_when(page, address):
 @pytest.fixture
 def other_site(tmp_path):
     """Runs the site in a thread with these records, on the 26th of February."""
-    servers = []
 
     def start(records):
         library = Library(history_from(tmp_path, records), {}, tmp_path / "playlists.toml")
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            port = free.getsockname()[1]
-        config = uvicorn.Config(
-            create_app(library),
-            host="127.0.0.1",
-            port=port,
-            log_level="warning",
-            loop="asyncio:SelectorEventLoop",
-            timeout_graceful_shutdown=2,
-        )
-        server = uvicorn.Server(config)
-        thread = Thread(target=server.run)
-        thread.start()
-        servers.append((server, thread))
-        while not server.started and thread.is_alive():
-            time.sleep(0.05)
-        return f"http://127.0.0.1:{port}"
+        return sites.enter_context(running(library))
 
-    with pytest.MonkeyPatch.context() as patch:
+    with ExitStack() as sites, pytest.MonkeyPatch.context() as patch:
         patch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 2, 26))
         yield start
-        for server, thread in servers:
-            server.should_exit = True
-            thread.join()
 
 
 def test_where_you_were_is_hidden_until_asked_for(page, other_site):

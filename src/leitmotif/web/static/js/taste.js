@@ -1,5 +1,5 @@
 // What you listen to: genres, how varied and how new it is, and how old the music was.
-import { AsTable, Columns, Plot, steps } from "./charts.js";
+import { AsTable, Columns, Plot, steps, Years } from "./charts.js";
 import { useTone } from "./colour.js";
 import { count, day, html, Link, number, percent, useState } from "./lib.js";
 import { Comebacks } from "./comebacks.js";
@@ -8,7 +8,7 @@ import { Picker } from "./periods.js";
 import { Reigns } from "./reigns.js";
 import { PlainHead } from "./shared.js";
 import { Artists, Missing, SongWall } from "./songs.js";
-import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic, Years } from "./trends.js";
+import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic } from "./trends.js";
 
 const FIRST = 6; // genres shown before you ask for all
 
