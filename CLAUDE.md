@@ -58,6 +58,8 @@ The owner is the main user; friends may later clone it and run it with their own
 - `credits.py`: `credited(names, album_artist)`: every artist of a song, from Spotify's names and the export's. `merge_releases` puts them in `artists`.
   A play counts in full for each (ADR 0015): use `songs.each_artist(plays)`, a row per play and artist, for any statistic about artists,
   and take totals from the plays. `ARTIST` alone is only for which tracks are one song, limits in playlists, and detecting and naming eras.
+- `totals.py`: `totals(plays, "song" | "artist")`: plays, hours, names, first and last play of each; use it for every list or ranking of songs or artists,
+  after `counted` where only plays of ≥ 30 s matter. It doesn't rank; sort with `kind="stable"`, so equals keep its order.
 - `skips.py`: `early_skips(music, durations=None)`: what counts as a skip, for every feature (ADR 0010): `fwdbtn` before half
   of the track, or before 30 s if its length isn't known. Don't use the export's `skipped`.
 - `stats.py`: `top_tracks`, `top_artists`, `top_genres` (by streams or time), `plays` (filter short/skipped),

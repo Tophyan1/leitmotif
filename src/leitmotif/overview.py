@@ -8,9 +8,10 @@ from typing import Any
 
 import pandas as pd
 
-from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, tracks_only
+from leitmotif.export import MS_PER_HOUR, counted, tracks_only
 from leitmotif.grouping import to_periods
-from leitmotif.songs import each_artist, merge_releases
+from leitmotif.songs import merge_releases
+from leitmotif.totals import Item, totals
 
 MIN_PLAYS = 50  # periods with fewer are left out, as with favourite artists
 
@@ -40,8 +41,7 @@ def top_songs(
     min_plays: int = MIN_PLAYS,
 ) -> pd.DataFrame:
     """The most played songs of each period (see `overview`), with their `rank` in it, `plays` and `hours`."""
-    keys = {"spotify_track_uri": "spotify_track_uri", TITLE: "name", ARTIST: "artist"}
-    return _top(history, keys, ["plays", "hours"], freq, limit, min_plays)
+    return _top(history, "song", ["plays", "hours"], freq, limit, min_plays)
 
 
 def top_artists(
@@ -52,7 +52,7 @@ def top_artists(
 ) -> pd.DataFrame:
     """The artists you spent most time with in each period (see `overview`), with `rank`, `plays` and `hours`. A play
     counts in full for each of its artists."""
-    return _top(history, {ARTIST: "artist"}, ["hours", "plays"], freq, limit, min_plays)
+    return _top(history, "artist", ["hours", "plays"], freq, limit, min_plays)
 
 
 def listening(history: pd.DataFrame, freq: str) -> pd.DataFrame:
@@ -95,27 +95,21 @@ def _summary(plays: pd.DataFrame) -> dict[str, Any]:
 
 def _top(
     history: pd.DataFrame,
-    keys: dict[str, str],
+    item: Item,
     order: list[str],
     freq: str | None,
     limit: int,
     min_plays: int,
 ) -> pd.DataFrame:
-    only_named = "spotify_track_uri" not in keys  # a song without a title or artist is still a song
+    columns = ["spotify_track_uri", "name", "artist"] if item == "song" else ["artist"]
     tables: list[pd.DataFrame] = []
-    for period, found in _periods(history, freq, min_plays):
-        plays = each_artist(found) if only_named else found
-        ranked: pd.DataFrame = (
-            plays.groupby(list(keys), observed=True, dropna=only_named, sort=not only_named)["ms_played"]
-            .agg(plays="size", hours="sum")
-            .assign(hours=lambda x: x["hours"] / MS_PER_HOUR)
-            .sort_values(order, ascending=False, kind="stable")
-            .head(limit)
-            .reset_index()
-            .rename(columns=keys)
-        )
+    for period, plays in _periods(history, freq, min_plays):
+        table = totals(plays, item).sort_values(order, ascending=False, kind="stable").head(limit).reset_index()
+        if item == "artist":
+            table = table.rename(columns={"name": "artist"})
+        ranked = table[[*columns, "plays", "hours"]]
         ranked.insert(0, "rank", range(1, len(ranked) + 1))
         tables.append(ranked.set_index(pd.Index([period] * len(ranked), name="period")))
     if not tables:
-        return pd.DataFrame(columns=["rank", *keys.values(), "plays", "hours"], index=pd.Index([], name="period"))
+        return pd.DataFrame(columns=["rank", *columns, "plays", "hours"], index=pd.Index([], name="period"))
     return pd.concat(tables)

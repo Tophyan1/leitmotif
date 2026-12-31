@@ -6,7 +6,8 @@ from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, tracks_only
 from leitmotif.grouping import By
 from leitmotif.metadata import Artist, Track, artists_frame, tracks_frame
 from leitmotif.skips import early_skips
-from leitmotif.songs import each_artist, merge_releases
+from leitmotif.songs import merge_releases
+from leitmotif.totals import totals
 
 TRACK_KEYS = ["spotify_track_uri", TITLE, ARTIST]
 
@@ -23,12 +24,13 @@ def plays(history: pd.DataFrame, min_ms_played: int = 0, exclude_skipped: bool =
 
 def top_tracks(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
     """Tracks ranked by stream count or by total time played, with both columns and hours played."""
-    return _ranked(merge_releases(history), TRACK_KEYS, by, limit)
+    songs = totals(tracks_only(history), "song").rename(columns={"name": TITLE, "artist": ARTIST})
+    return _ranked(songs, [TITLE, ARTIST], by, limit)
 
 
 def top_artists(history: pd.DataFrame, by: By = "streams", limit: int | None = 25) -> pd.DataFrame:
     """Artists ranked by stream count or by total time played. A play counts in full for each of its artists."""
-    return _ranked(each_artist(history), [ARTIST], by, limit)
+    return _ranked(totals(tracks_only(history), "artist").rename_axis(ARTIST), [], by, limit)
 
 
 def skip_rates(history: pd.DataFrame, min_streams: int = 10) -> pd.DataFrame:
@@ -81,19 +83,16 @@ def top_genres(
     of_track = credited[["spotify_track_uri", "artist_uri"]].merge(genres, on="artist_uri")
     of_track = of_track.drop_duplicates(["spotify_track_uri", "genres"])
     music = tracks_only(history)[["spotify_track_uri", "ms_played"]].astype({"spotify_track_uri": "object"})
-    joined = music.merge(of_track, on="spotify_track_uri")
-    return _ranked(joined.rename(columns={"genres": "genre"}), ["genre"], by, limit, music_only=False)
+    joined = music.merge(of_track, on="spotify_track_uri").rename(columns={"genres": "genre"})
+    table = joined.groupby("genre").agg(plays=("ms_played", "size"), ms_played=("ms_played", "sum"))
+    return _ranked(table.assign(hours=table["ms_played"] / MS_PER_HOUR), [], by, limit)
 
 
-def _ranked(history: pd.DataFrame, keys: list[str], by: By, limit: int | None, music_only: bool = True) -> pd.DataFrame:
+def _ranked(table: pd.DataFrame, about: list[str], by: By, limit: int | None) -> pd.DataFrame:
+    """The rows of `table` (from `totals`) most played first, with the columns `about` and the amounts."""
     if by not in ("streams", "time"):
         raise ValueError(f"by must be 'streams' or 'time', not {by!r}")
-    data = tracks_only(history) if music_only else history
-    ranked = (
-        data.groupby(keys, observed=True)
-        .agg(streams=("ms_played", "size"), ms_played=("ms_played", "sum"))
-        .assign(hours=lambda x: x["ms_played"] / MS_PER_HOUR)
-        .sort_values(["streams", "ms_played"] if by == "streams" else ["ms_played", "streams"], ascending=False)
-        .reset_index()
-    )
+    order = ["plays", "ms_played"] if by == "streams" else ["ms_played", "plays"]
+    ranked = table.sort_values(order, ascending=False, kind="stable")[[*about, "plays", "ms_played", "hours"]]
+    ranked = ranked.rename(columns={"plays": "streams"}).reset_index()
     return ranked if limit is None else ranked.head(limit)

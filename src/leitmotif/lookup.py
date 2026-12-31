@@ -18,10 +18,12 @@ from leitmotif.localtime import country_zones, local_times
 from leitmotif.scoring import best_windows, weights_for
 from leitmotif.skips import early_skips
 from leitmotif.songs import each_artist, merge_releases
+from leitmotif.totals import Item, totals
 
 BEST_DAYS = 90  # as for long obsessions
 MIN_PLAYS = 5  # fewer: hardly a history, and most artists and songs are played only once or twice
 TOP_SONGS = 10
+AMOUNTS = ["plays", "hours", "first", "last"]
 PROFILE_COLUMNS = [
     "rank",
     "plays",
@@ -35,12 +37,6 @@ PROFILE_COLUMNS = [
     "plays_by_hour",
     "era_shares",
 ]
-_TOTALS: dict[str, Any] = {
-    "plays": ("started", "size"),
-    "hours": ("ms_played", "sum"),
-    "first": ("started", "min"),
-    "last": ("started", "max"),
-}
 # Letters that aren't a plain letter plus an accent, so Unicode doesn't take them apart. The page has the same list.
 _PLAIN_LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ı": "i", "æ": "ae", "œ": "oe", "ß": "ss"})  # noqa: RUF001
 
@@ -63,7 +59,7 @@ def artist_profiles(
     """
     merged = merge_releases(history)
     by_artist = each_artist(merged.assign(weight=weights_for(merged, weights)))
-    profiles = _profiles(merged, by_artist, by_artist[ARTIST], eras, min_plays)
+    profiles = _profiles(merged, "artist", by_artist, by_artist[ARTIST], eras, min_plays)
 
     listened = counted(by_artist.assign(by=by_artist[ARTIST].astype("object")))
     songs = listened.groupby(["by", listened["spotify_track_uri"].astype("object")]).agg(
@@ -93,7 +89,7 @@ def song_profiles(
     merged = merge_releases(history)
     uris = merged["spotify_track_uri"].astype("object")
     weighted = merged.assign(weight=weights_for(merged, weights))
-    profiles = _profiles(merged, weighted, uris, eras, min_plays)
+    profiles = _profiles(merged, "song", weighted, uris, eras, min_plays)
     about = merged.groupby(uris).agg(name=(TITLE, "first"), artist=(ARTIST, "first"), artists=("artists", "first"))
     about = about.reindex(profiles.index)
     skipped = early_skips(merged).groupby(uris).mean()  # by the length of the release played
@@ -104,21 +100,13 @@ def song_profiles(
 def song_table(plays: pd.DataFrame) -> pd.DataFrame:
     """Every song in `plays` (songs already merged), most played first: `spotify_track_uri`, `name`, `artist`, all
     `artists`, `plays`, `hours`, and the `first` and `last` play."""
-    listened = counted(plays)
-    by_song = listened.groupby(listened["spotify_track_uri"].astype("object"))
-    table: pd.DataFrame = by_song.agg(
-        name=(TITLE, "first"), artist=(ARTIST, "first"), artists=("artists", "first"), **_TOTALS
-    )
-    table = table.assign(hours=table["hours"] / MS_PER_HOUR)
+    table = totals(counted(plays), "song")[["name", "artist", "artists", *AMOUNTS]]
     return table.sort_values(["plays", "hours"], ascending=False, kind="stable").reset_index()
 
 
 def artist_table(plays: pd.DataFrame) -> pd.DataFrame:
     """Every artist in `plays`, most time first: columns as in `song_table`, but with the number of `songs`."""
-    listened = counted(each_artist(plays))
-    by_artist = listened.groupby(listened[ARTIST].astype("object").rename("name"), sort=False)
-    table: pd.DataFrame = by_artist.agg(songs=("spotify_track_uri", "nunique"), **_TOTALS)
-    table = table.assign(hours=table["hours"] / MS_PER_HOUR)
+    table = totals(counted(plays), "artist")[["songs", *AMOUNTS]]
     return table.sort_values(["hours", "plays"], ascending=False, kind="stable").reset_index()
 
 
@@ -167,49 +155,46 @@ def milestones(plays: pd.DataFrame) -> list[tuple[int, pd.Timestamp, int]]:
 
 
 def _profiles(
-    music: pd.DataFrame, rows: pd.DataFrame, item: pd.Series, eras: list[Era], min_plays: int
+    music: pd.DataFrame, kind: Item, rows: pd.DataFrame, item: pd.Series, eras: list[Era], min_plays: int
 ) -> pd.DataFrame:
     """What artists and songs have in common, by `item`: the artist or song of each of the `rows`: the plays in
     `music` with their `weight`, and for artists a row for each of them."""
     rows = rows.assign(item=item.astype("object"))
     plays = counted(rows)  # in this order: an empty table would take over all of `item`
-    totals = plays.groupby("item").agg(
-        plays=("started", "size"), ms=("ms_played", "sum"), first=("started", "min"), last=("started", "max")
-    )
-    totals = totals.sort_values(["plays", "ms"], ascending=False, kind="stable")
-    place = pd.Series(range(1, len(totals) + 1), index=totals.index)
-    totals["rank"] = place.groupby([totals["plays"], totals["ms"]]).transform("min")  # equals share a rank
-    totals = totals[totals["plays"] >= min_plays]
-    if totals.empty:
-        return pd.DataFrame(columns=PROFILE_COLUMNS, index=totals.index)
+    table = totals(counted(music), kind).sort_values(["plays", "ms_played"], ascending=False, kind="stable")
+    place = pd.Series(range(1, len(table) + 1), index=table.index)
+    table["rank"] = place.groupby([table["plays"], table["ms_played"]]).transform("min")  # equals share a rank
+    table = table[table["plays"] >= min_plays]
+    if table.empty:
+        return pd.DataFrame(columns=PROFILE_COLUMNS, index=table.index)
 
     weighted = rows.assign(spotify_track_uri=rows["item"])
-    best = best_windows(weighted[rows["item"].isin(totals.index)], BEST_DAYS, by="started").reindex(totals.index)
+    best = best_windows(weighted[rows["item"].isin(table.index)], BEST_DAYS, by="started").reindex(table.index)
     last_day = music["started"].max().floor("D")
 
-    kept = plays[plays["item"].isin(totals.index)]
+    kept = plays[plays["item"].isin(table.index)]
     hours = kept["ms_played"] / MS_PER_HOUR
     by_year = hours.groupby([kept["item"], kept["started"].dt.year]).sum()
-    years: dict[str, dict[int, float]] = {name: {} for name in totals.index}
+    years: dict[str, dict[int, float]] = {name: {} for name in table.index}
     amounts: list[Any] = list(by_year.items())
     for (name, year), amount in amounts:
         years[name][int(year)] = float(amount)
 
     return pd.DataFrame(
         {
-            "rank": totals["rank"],
-            "plays": totals["plays"],
-            "hours": totals["ms"] / MS_PER_HOUR,
-            "first": totals["first"].dt.floor("D"),
-            "last": totals["last"].dt.floor("D"),
+            "rank": table["rank"],
+            "plays": table["plays"],
+            "hours": table["hours"],
+            "first": table["first"].dt.floor("D"),
+            "last": table["last"].dt.floor("D"),
             "best_start": best["start"],
             "best_end": (best["start"] + pd.Timedelta(days=BEST_DAYS - 1)).clip(upper=last_day),
             "best_plays": best["burst"],
             "hours_by_year": pd.Series(years),
-            "plays_by_hour": _plays_by_hour(music, kept, totals.index),
-            "era_shares": _era_shares(counted(music), plays, eras, totals.index),
+            "plays_by_hour": _plays_by_hour(music, kept, table.index),
+            "era_shares": _era_shares(counted(music), plays, eras, table.index),
         },
-        index=totals.index,
+        index=table.index,
     )[PROFILE_COLUMNS]
 
 
