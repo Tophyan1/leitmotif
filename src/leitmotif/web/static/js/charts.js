@@ -1,4 +1,4 @@
-import { count, html } from "./lib.js";
+import { count, html, useWidth } from "./lib.js";
 
 /** The values to draw lines at, from 0 to just above `most`: steps of 1, 2 or 5 (or 10, 20 ...), at least `least`. */
 export function steps(most, least = 0) {
@@ -21,6 +21,19 @@ export function Plot({ lines, label, items = [], chosen, kind = "", below, child
   return html`<div class="plot"><div class=${`area ${kind}`}>
       ${first >= 0 && html`<span class="marked" aria-hidden="true" style=${{ left: `calc(${place(first)} - 2px)`, width: `calc(${place(many)} + 2px)` }}></span>`}
       <${Grid} lines=${lines} label=${label} />${children}</div>${below}</div>`;
+}
+
+const FULL = 34, SHORT = 20; // pixels "2024" and "24" need
+/** The years below a chart whose columns, one per item, are equally wide: "24" where they are close together. The first
+ * one can begin late in its year, and is left out if the next would run into it. */
+export function Years({ starts }) {
+  const [element, width] = useWidth();
+  const years = starts.map((start, i) => ({ year: start.slice(0, 4), first: start.slice(5, 7) === "01", at: i / starts.length })).filter(({ first }, i) => first || !i);
+  const apart = (i) => (years[i + 1] ? (years[i + 1].at - years[i].at) * width : Infinity);
+  const close = years.some((_, i) => i > 0 && apart(i) < FULL);
+  const shown = years.filter((_, i) => i > 0 || apart(0) >= (close ? SHORT : FULL));
+  return html`<div class="year-ticks" aria-hidden="true" ref=${element}>${width > 0 && shown.map(({ year, at }) => html`
+    <span key=${year} style=${{ left: `${at * 100}%` }}>${close ? year.slice(2) : year}</span>`)}</div>`;
 }
 
 const short = (n) => n.toLocaleString("en", { maximumFractionDigits: 2 });

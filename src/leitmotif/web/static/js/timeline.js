@@ -1,7 +1,7 @@
 // Obsessions over time: when each song had its best days, and how intense they were.
 import { useTone } from "./colour.js";
 import { Fading } from "./fading.js";
-import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
+import { count, day, html, Link, percent, shortMonth, useEffect, useLayoutEffect, useRef, useState, useWidth } from "./lib.js";
 import { DAY, Picker, time } from "./periods.js";
 import { PlainHead } from "./shared.js";
 import { byText, Picture, SongLink } from "./songs.js";
@@ -20,20 +20,9 @@ function textWidth(text) {
   return pen.measureText(text).width;
 }
 
-function useWidth() {
-  const element = useRef(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(element.current);
-    return () => observer.disconnect();
-  }, []);
-  return [element, width];
-}
-
 /** Places the biggest obsessions as covers with a name where both fit, and all others as dots. */
-function arrange(found, x, y, width, size) {
-  const taken = [];
+function arrange(found, x, y, width, size, lines) {
+  const taken = lines.map((n) => ({ left: 0, right: LEFT - 4, top: y(n) - 8, bottom: y(n) + 8 })); // the numbers of the scale
   let covers = Math.max(6, Math.round(width / 50));
   const points = found.map((one) => ({ x: x(time(one.first)), y: y(one.burst) }));
   return found.map((one, i) => {
@@ -95,7 +84,7 @@ function Chart({ page, choices, found, kind, go }) {
   const show = (one) => (event) => { opener.current = event.currentTarget; setOpen(one); };
   const close = () => { setOpen(null); opener.current?.focus(); };
   const eras = (choices.era_sets[0]?.eras ?? []).map((era) => ({ ...era, left: Math.max(x(time(era.first)), LEFT), right: Math.min(x(time(era.last) + DAY), width - RIGHT) }));
-  const placed = width ? arrange(found, x, y, width, size) : [];
+  const placed = width ? arrange(found, x, y, width, size, lines) : [];
   const covers = placed.filter((item) => item.cover), dots = placed.filter((item) => !item.cover);
   const tip = (one) => `${one.name}, ${byText(one)}: ${count(one.plays, "play")} in ${KINDS[kind].days} from ${day(one.first)}`;
 

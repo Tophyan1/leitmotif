@@ -1,5 +1,5 @@
 // The chosen period in figures, beside a chart of the whole history: for Habits and Taste.
-import { AsTable, Plot, steps } from "./charts.js";
+import { AsTable, Plot, steps, Years } from "./charts.js";
 import { html, percent } from "./lib.js";
 import { overlaps } from "./periods.js";
 
@@ -10,9 +10,6 @@ export const quarter = (part) => `${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct
 /** Which parts to mark in a chart of the whole history; nothing if the whole history is chosen. */
 export const chosenIn = (page) => page.period.kind !== "all" && ((part) => overlaps(page.period, part.start, part.last));
 
-/** The years below a chart whose columns, one per item, are equally wide. */
-export const Years = ({ starts }) => html`<div class="year-ticks" aria-hidden="true">${starts.map((start, i) => (start.slice(5, 7) === "01" || !i) && html`
-  <span key=${start} style=${{ left: `${(i / starts.length) * 100}%` }}><i>${start.slice(0, 2)}</i>${start.slice(2, 4)}</span>`)}</div>`;
 
 /** A topic: its name and figures on the left, which are also the chart's legend, and the chart. */
 export function Topic({ title, note, figures, more, children }) {

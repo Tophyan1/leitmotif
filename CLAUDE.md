@@ -21,7 +21,8 @@ The owner is the main user; friends may later clone it and run it with their own
   the stubs can't know their columns.
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
-  `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error.
+  `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error,
+  and if text, pictures or links lie over each other at any of five widths (`tests/layout.js`); add a new page to that test's list.
   No test can reach spotify.com (`no_real_spotify` in `conftest.py`); use `FakeSpotify` in `tests/fakes.py`: the real client up to the request, which it answers like
   Spotify, or fails the test for. Let requests fail with `fail(error, "POST .*/items")` instead of replacing methods.
   `-m "not slow"` skips the notebook runs and the browser.
