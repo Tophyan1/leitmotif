@@ -359,9 +359,9 @@ h3 { margin: 0 0 16px; font: 900 19px/1.2 var(--display); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px; }
 .plot { padding-left: 52px; }
 .area { position: relative; margin-bottom: 10px; }
-.grid { position: absolute; inset: auto 0 0; height: 200px; pointer-events: none; }
-.grid span { position: absolute; inset-inline: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
-.grid b { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-size: 13px; font-weight: 400; line-height: 1; white-space: nowrap; color: var(--muted); }
+.gridlines { position: absolute; inset: auto 0 0; height: 200px; pointer-events: none; }
+.gridlines span { position: absolute; inset-inline: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.gridlines b { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-size: 13px; font-weight: 400; line-height: 1; white-space: nowrap; color: var(--muted); }
 .marked { position: absolute; inset-block: -6px; background: var(--soft); border-bottom: 3px solid var(--ink); } /* the chosen period */
 .columns { position: relative; display: flex; gap: 2px; height: 200px; }
 .column { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
@@ -535,7 +535,7 @@ header:has(.film), header:has(.film) > * { transition: background 0.9s; }
 .run .weak:hover { opacity: 1; }
 /* Every quarter in layers */
 .layers { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; }
-.layers :is(.grid, .columns, .layer-names) { height: 360px; } /* also in layers.js */
+.layers :is(.gridlines, .columns, .layer-names) { height: 360px; } /* also in layers.js */
 .layer { display: block; width: 100%; background: light-dark(#a9b4bf, #5b6671); }
 .layer.odd { background: light-dark(#c3ccd4, #46505a); }
 .layer.on { background: var(--one); }
