@@ -5,6 +5,16 @@ The eras of your life, from your Spotify history.
 A toolkit for your own Spotify data: listening stats from your Extended Streaming History export, and playlists built from
 them, such as one playlist per era of your life. Everything runs locally, with your own export and your own Spotify app.
 
+![The website's overview of an invented listening history](docs/images/overview.png)
+
+- **Eras:** finds the periods your listening fell into, and names them after what stood out.
+- **Obsessions:** the songs you couldn't stop playing, and whether they burnt out or stayed.
+- **Any day, month or year:** top songs and artists, habits, taste and personal records.
+- **For fun:** your history as a film, and a game in which you guess the year.
+- **Playlists:** one per era, songs to rediscover, evergreens and seasons.
+
+[Everything it can do](docs/features.md), and what works without a Spotify app.
+
 Not affiliated with or endorsed by Spotify.
 
 ## Setup

@@ -1,6 +1,6 @@
 # The website
 
-Start it with `uv run leitmotif`.
+Start it with `uv run leitmotif`. This page is about using it; [What it can do](features.md) says what each feature is for.
 
 It runs on your computer only; stop it with Ctrl+C. Add `--update` to first fetch the details of songs that are new since
 last time. Covers and artist pictures are downloaded from Spotify when first shown.
@@ -14,15 +14,25 @@ the title. Faint gaps between the eras on the strip are periods that fit no era.
 ## Pages
 
 - **Overview:** numbers, top songs and artists, and when you listened. A year also shows its eras, the top song and artist
-  of each month and the songs that define it.
-- **Timeline:** the songs you couldn't stop playing
-- **Eras:** your eras, each with a page of its own
+  of each month and the songs that define it. All time has this week in every year, a soundtrack with a cover per month, and a
+  calendar: press a day to see it song by song.
+- **Timeline:** the songs you couldn't stop playing, and what became of them in the year after
+- **Eras:** your eras, each with a page of its own, and which of them sound alike
 - **Songs** and **Artists:** everything you played. Each song and artist has a page, also found through the search (press `/`).
 - **Habits:** when, on what and how you listen
-- **Taste:** genres, variety, songs new to you and the age of the music
+- **Taste:** genres, who ruled when, variety, songs new to you, comebacks and the age of the music
 - **Compare:** two periods beside each other
 - **Records:** your personal bests
 - **Playlists:** keeps the playlists you made with this project up to date
+
+Not in the menu, but below the soundtrack on the Overview of all time:
+
+- **▶ Play it back:** your history as a film, week by week. Choose a year or an era to play only that. The arrow keys go a week
+  back or on.
+- **Guess the year:** a game of up to ten rounds with songs you played a lot in one year and hardly in another.
+
+"Where you were", at the bottom of the Overview of all time or a year, shows stays outside your usual country. It is hidden until
+you press "Show countries".
 
 ## Playlists
 
