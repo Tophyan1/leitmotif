@@ -5,7 +5,7 @@ from leitmotif.export import read_history_files
 from leitmotif.playlists import cleanup
 
 from .conftest import play, write_export
-from .fakes import check_page
+from .fakes import FakeSpotify
 
 
 def track(uri, name="Song", artist="Artist", **fields):
@@ -14,31 +14,14 @@ def track(uri, name="Song", artist="Artist", **fields):
     }
 
 
-class FakeSpotify:
-    def __init__(self, *pages):
-        self.pages = pages
-
-    def current_user(self):
-        return {"id": "me"}
-
-    def current_user_playlists(self, limit=50):
-        check_page(limit)
-        return {"items": [{"name": "Mine", "id": "p1", "owner": {"id": "me"}}], "next": None}
-
-    def playlist_items(self, playlist_id, fields=None, limit=50, market=None, **_):
-        check_page(limit, fields)
-        assert market == "from_token"  # without a market Spotify doesn't say what is playable
-        return self._page(0)
-
-    def next(self, page):
-        return self._page(page["next"])
-
-    def _page(self, i):
-        return {"items": self.pages[i], "next": i + 1 if i + 1 < len(self.pages) else None}
-
-
 def items(*tracks):
-    return cleanup.playlist_items(FakeSpotify(list(tracks)), "p1")
+    return cleanup.playlist_items(FakeSpotify({"p1": tracks}), "p1")
+
+
+def one_playlist(entries):
+    sp = FakeSpotify({"p1": entries})
+    sp.names["p1"] = "Mine"
+    return sp
 
 
 def history(tmp_path, records):
@@ -50,9 +33,10 @@ NO_SKIPS = pd.DataFrame(columns=["plays", "skipped", "usually"], dtype="float")
 
 
 def test_playlist_items_keeps_positions_and_original_uris():
+    unplayable = [track("u:5", is_playable=False), track("u:6", type="episode")]
+    replaced = track("u:other", linked_from={"uri": "u:4"})
     sp = FakeSpotify(
-        [track("u:1"), {"item": None}, track("u:local") | {"is_local": True}],
-        [track("u:other", linked_from={"uri": "u:4"}), track("u:5", is_playable=False), track("u:6", type="episode")],
+        {"p1": [track("u:1"), {"item": None}, track("u:local") | {"is_local": True}, replaced, *unplayable]}
     )
     found = cleanup.playlist_items(sp, "p1")
     assert found[["position", "spotify_track_uri", "playable"]].values.tolist() == [
@@ -118,7 +102,7 @@ def test_playlist_without_tracks_has_no_issues(tmp_path, monkeypatch, entries):
     monkeypatch.setattr(cleanup, "load_registry", list)
     monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: {"x": DURATION})
     h = history(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
-    report = cleanup.cleanup_report(FakeSpotify(entries), h)
+    report = cleanup.cleanup_report(one_playlist(entries), h)
     assert report.empty and list(report.columns) == cleanup.REPORT_COLUMNS
     assert cleanup.issue_counts(report).empty
 
@@ -127,7 +111,7 @@ def test_report(tmp_path, monkeypatch):
     monkeypatch.setattr(cleanup, "load_registry", list)
     monkeypatch.setattr(cleanup, "get_tracks", lambda sp, uris: dict.fromkeys(uris) | {"x": DURATION})
     h = history(tmp_path, [play("2024-01-01T10:00:00Z", "a")])
-    sp = FakeSpotify([track("spotify:track:a", "", "", is_playable=False), track("u:2", "Fine")])
+    sp = one_playlist([track("spotify:track:a", "", "", is_playable=False), track("u:2", "Fine")])
     report = cleanup.cleanup_report(sp, h)
     assert report.iloc[0][["playlist", "generated", "issue", "name", "artist"]].tolist() == [
         "Mine",

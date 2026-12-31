@@ -3,7 +3,7 @@ import pytest
 from leitmotif.playlists.checking import OnSpotify, check_playlist, load_checks, save_check
 
 from .conftest import history_from, play
-from .fakes import FakeAccount
+from .fakes import FakeSpotify
 
 
 def uri(track):
@@ -18,7 +18,7 @@ def history(tmp_path):
 
 
 def checked(history, there, expected, unavailable=()):
-    account = FakeAccount({"p": [(uri(track), f"Song {track}", "Artist A") for track in there]})
+    account = FakeSpotify({"p": [(uri(track), f"Song {track}", "Artist A") for track in there]})
     account.unavailable = [uri(track) for track in unavailable]
     song_of = {uri("a2"): uri("a")}
     return check_playlist(account, "p", [uri(track) for track in expected], history, lambda one: song_of.get(one, one))

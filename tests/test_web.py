@@ -31,7 +31,7 @@ from leitmotif.web.models import Song
 from leitmotif.web.shared import bars, different_covers
 
 from .conftest import era, history_from, play, plays
-from .fakes import FakeAccount
+from .fakes import FakeSpotify
 from .test_pictures import Web, jpeg
 
 ALBUM, ARTIST = "a" * 22, "b" * 22
@@ -925,7 +925,7 @@ OTHER = ("spotify:track:other", "Not in the history", "Somebody")
 
 @pytest.fixture
 def account(monkeypatch):
-    found = FakeAccount({"p1": [SONG_A], "p2": [OTHER, SONG_A], "p4": []})
+    found = FakeSpotify({"p1": [SONG_A], "p2": [OTHER, SONG_A], "p4": []}, ignore_private=True)
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", found.client)
     return found
 
@@ -974,7 +974,7 @@ def test_a_playlist_deleted_on_spotify(playlists, account):
     ],
 )
 def test_a_check_that_cannot_ask_spotify(playlists, account, problem, said):
-    account.problem = problem
+    account.fail(problem)
     answer = check(playlists, "p2")
     assert answer.status_code == 503 and said in answer.json()["detail"]
     assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None
@@ -991,10 +991,6 @@ def test_only_the_site_itself_can_start_a_check(playlists, account, origin):
     assert get(playlists, "playlist", id="p2")["playlist"]["check"] is None
 
 
-def uris(account, playlist):
-    return [uri for uri, *_ in account.playlists[playlist]]
-
-
 def update(client, playlist, checked):
     return client.post("/api/update", params={"id": playlist, "checked": checked}, headers=SITE)
 
@@ -1002,7 +998,7 @@ def update(client, playlist, checked):
 def test_updating_does_what_the_check_showed(playlists, account):
     found = check(playlists, "p2").json()
     done = update(playlists, "p2", found["checked"])
-    assert done.status_code == 200 and uris(account, "p2") == ["spotify:track:b"]
+    assert done.status_code == 200 and account.uris("p2") == ["spotify:track:b"]
     assert (done.json()["added"], done.json()["removed"], done.json()["outdated"]) == ([], [], False)
     assert get(playlists, "playlist", id="p2")["playlist"]["check"] == done.json()
     assert check(playlists, "p2").json()["added"] == []
@@ -1036,19 +1032,19 @@ def test_nothing_is_updated_if_something_changed_since_the_check(playlists, acco
 
 def test_an_update_that_cannot_start_keeps_the_check(playlists, account):
     found = check(playlists, "p2").json()
-    account.problem = RateLimited(3600)
+    account.fail(RateLimited(3600))
     assert update(playlists, "p2", found["checked"]).status_code == 503
-    account.problem = None
+    account.recover()
     assert update(playlists, "p2", found["checked"]).status_code == 200
 
 
 def test_an_update_that_stops_partway_needs_a_new_check(playlists, account):
     found = check(playlists, "p2").json()
-    account.fail_after = 0
+    account.fail(requests.ConnectionError("offline"), "PUT .*/items")
     answer = update(playlists, "p2", found["checked"])
     assert answer.status_code == 502 and "may be missing" in answer.json()["detail"]
     assert "internet" in answer.json()["detail"] and "offline" not in answer.json()["detail"]
-    account.fail_after = None
+    account.recover()
     assert update(playlists, "p2", found["checked"]).status_code == 409
     assert update(playlists, "p2", check(playlists, "p2").json()["checked"]).status_code == 200
 
@@ -1095,7 +1091,7 @@ def test_an_update_that_worked_says_so_even_if_that_cannot_be_saved(playlists, a
     found = check(playlists, "p2").json()
     unsaveable(monkeypatch, "save_check", works=1)
     done = update(playlists, "p2", found["checked"])
-    assert done.status_code == 200 and uris(account, "p2") == ["spotify:track:b"]
+    assert done.status_code == 200 and account.uris("p2") == ["spotify:track:b"]
     assert (done.json()["added"], done.json()["outdated"]) == ([], False)
     assert get(playlists, "playlist", id="p2")["playlist"]["check"]["outdated"]  # the one from before
 
@@ -1124,12 +1120,12 @@ def test_making_a_playlist(client, account, tmp_path):
     assert (page["playlist"]["name"], page["playlist"]["made"]) == ("Two", False)
     new = make(client, NEW_ERA).json()["id"]
     assert account.writes[0] == ("create", "Two", page["playlist"]["about"])
-    assert uris(account, new) == [song["uri"] for song in page["songs"]]
+    assert account.uris(new) == [song["uri"] for song in page["songs"]]
     made = get(client, "playlist", id=new)["playlist"]
     assert made["made"] and made["check"]["public"] and not made["check"]["outdated"]
     assert get(client, "playlist", id=NEW_ERA)["playlist"]["id"] == new  # the old address still works
     assert overview(client, "era:detected:2024-01-01")["era"]["playlist"]["id"] == new
-    assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1  # pressed twice
+    assert make(client, NEW_ERA).status_code == 409 and len(account.created) == 1  # pressed twice
     account.private.add(new)
     assert not check(client, new).json()["public"]
 
@@ -1152,7 +1148,7 @@ def test_two_requests_at_once_make_one_playlist(client, account, monkeypatch, tm
         assert first_is_writing.wait(10)
         second = make(client, NEW_ERA, version)
     assert (first.result().status_code, second.status_code) == (200, 409)
-    assert len(account.names) == 1 and len(load_registry(tmp_path / "playlists.toml")) == 1
+    assert len(account.created) == 1 and len(load_registry(tmp_path / "playlists.toml")) == 1
 
 
 def test_a_new_playlist_that_cannot_be_registered_is_named(client, account, monkeypatch):
@@ -1173,7 +1169,7 @@ def test_a_new_playlist_whose_check_cannot_be_saved_is_made(client, account, mon
     assert answer.status_code == 200 and account.listed[-1] == answer.json()["id"]
     page = get(client, "playlist", id=NEW_ERA)["playlist"]
     assert page["made"] and page["check"] is None
-    assert make(client, NEW_ERA).status_code == 409 and len(account.names) == 1
+    assert make(client, NEW_ERA).status_code == 409 and len(account.created) == 1
 
 
 def test_only_playlists_that_are_not_made_are_offered(playlists):
@@ -1189,11 +1185,11 @@ def test_no_playlist_is_made_with_other_songs_than_shown(client, account):
 
 
 def test_making_a_playlist_that_stops_partway(client, account):
-    account.fail_after = 1
+    account.fail(requests.ConnectionError("offline"), "POST .*/items")
     answer = make(client, NEW_ERA)
     assert answer.status_code == 502 and "deleted again; try again" in answer.json()["detail"]
-    assert account.names and not any(one.startswith("new") for one in account.listed)
-    account.fail_after = None
+    assert account.created and not any(one.startswith("new") for one in account.listed)
+    account.recover()
     assert make(client, NEW_ERA).status_code == 200
 
 

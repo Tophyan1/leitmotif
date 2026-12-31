@@ -10,6 +10,7 @@ from itertools import pairwise
 from threading import Thread
 
 import pytest
+import requests
 import uvicorn
 from playwright.sync_api import Error, expect, sync_playwright
 
@@ -21,7 +22,7 @@ from leitmotif.web.library import Library
 from leitmotif.web.run import prepare
 
 from .conftest import era, history_from, play, plays
-from .fakes import FakeAccount
+from .fakes import FakeSpotify
 
 pytestmark = pytest.mark.slow
 SIZES = {"computer": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 800}}
@@ -931,7 +932,7 @@ def test_the_playlists(page, address):
 
 
 def test_checking_the_playlists(page, address, monkeypatch):
-    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})  # and o1 was deleted
+    account = FakeSpotify({"w1": [("spotify:track:other", "Not mine", "Somebody")]})  # and o1 was deleted
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlists")
     button = page.get_by_role("button", name="Check all against Spotify")
@@ -947,7 +948,7 @@ def test_checking_the_playlists(page, address, monkeypatch):
 
 
 def test_updating_and_making_a_playlist(page, address, monkeypatch):
-    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")], "o1": []})
+    account = FakeSpotify({"w1": [("spotify:track:other", "Not mine", "Somebody")], "o1": []}, ignore_private=True)
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{address}/playlist?id=w1")
     page.get_by_role("button", name="Check").click()
@@ -960,7 +961,7 @@ def test_updating_and_making_a_playlist(page, address, monkeypatch):
     expect(page.locator(".confirmed [role=group]")).to_contain_text("remove 1 song on Spotify?")
     page.get_by_role("button", name="Yes, update").click()
     expect(page.get_by_role("status")).to_contain_text("up to date now")
-    assert account.writes == [("replace", "w1")]
+    assert account.writes == [("replace", "w1", 12)]
 
     page.goto(f"{address}/playlists")
     page.locator("section", has_text="Not made yet").get_by_role("link").first.click()
@@ -972,14 +973,14 @@ def test_updating_and_making_a_playlist(page, address, monkeypatch):
     expect(page).to_have_url(re.compile("/playlist\\?id=new0"))
     expect(page.locator(".public")).to_contain_text("Make private")
     expect(page.get_by_role("status")).to_contain_text("up to date")
-    assert list(account.names) == ["new0"]
+    assert len(account.created) == 1
 
 
 def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, address, monkeypatch):
     def in_use(*args):
         raise PermissionError("in use")
 
-    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", FakeAccount({}).client)
+    monkeypatch.setattr("leitmotif.web.playlists.spotify_client", FakeSpotify(ignore_private=True).client)
     monkeypatch.setattr("leitmotif.playlists.refresh.save_registry", in_use)
     page = browser.new_page()
     page.goto(f"{address}/playlists")
@@ -997,7 +998,7 @@ def test_an_update_that_cannot_be_saved_says_that_nothing_changed(browser, addre
     def in_use(*args):
         raise PermissionError("in use")
 
-    account = FakeAccount({"w1": [("spotify:track:other", "Not mine", "Somebody")]})
+    account = FakeSpotify({"w1": [("spotify:track:other", "Not mine", "Somebody")]})
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page = browser.new_page()
     page.goto(f"{address}/playlist?id=w1")
@@ -1305,7 +1306,7 @@ def obsessed(other_site, tmp_path):
 
 
 def test_every_list_of_a_check(page, obsessed, monkeypatch):
-    account = FakeAccount({"o1": [("spotify:track:b2", "Song b", "B"), ("spotify:track:x", "Not mine", "Somebody")]})
+    account = FakeSpotify({"o1": [("spotify:track:b2", "Song b", "B"), ("spotify:track:x", "Not mine", "Somebody")]})
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page.goto(f"{obsessed}/playlist?id=o1")
     page.get_by_role("button", name="Check").click()
@@ -1321,13 +1322,13 @@ def test_every_list_of_a_check(page, obsessed, monkeypatch):
 
 
 def test_an_update_that_stops_partway_asks_for_a_new_check(browser, obsessed, monkeypatch):
-    account = FakeAccount({"o1": [("spotify:track:x", "Not mine", "Somebody")]})
+    account = FakeSpotify({"o1": [("spotify:track:x", "Not mine", "Somebody")]})
     monkeypatch.setattr("leitmotif.web.playlists.spotify_client", account.client)
     page = browser.new_page()  # the browser logs the failed request, which `page` doesn't allow
     page.goto(f"{obsessed}/playlist?id=o1")
     page.get_by_role("button", name="Check").click()
     page.get_by_role("button", name="Update").click()
-    account.fail_after = 0
+    account.fail(requests.ConnectionError("offline"), "PUT .*/items")
     page.get_by_role("button", name="Yes, update").click()
     alert = page.get_by_role("alert")
     expect(alert).to_contain_text("The update didn't work.")
@@ -1335,7 +1336,7 @@ def test_an_update_that_stops_partway_asks_for_a_new_check(browser, obsessed, mo
     expect(page.locator(".changes [role=status]")).to_contain_text("so check again")
     expect(page.get_by_role("button", name="Update")).to_have_count(0)
     expect(page.locator(".change-lists")).to_have_count(0)
-    account.fail_after = None
+    account.recover()
     page.get_by_role("button", name="Check").click()
     expect(page.get_by_role("button", name="Update")).to_be_visible()
     expect(alert).to_have_count(0)

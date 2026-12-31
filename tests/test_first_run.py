@@ -12,6 +12,7 @@ from leitmotif.eras import load_eras
 from leitmotif.first_run import check_setup, keep_eras, song_genres, song_weights
 
 from .conftest import era
+from .fakes import FakeSpotify
 
 
 def limited(seconds):
@@ -33,19 +34,11 @@ def test_song_weights_go_on_when_the_limit_is_reached(history, monkeypatch, tmp_
     get_tracks = metadata.get_tracks
     monkeypatch.setattr(metadata, "BATCH_SIZE", 1)
 
-    class Limited:
-        def __init__(self):
-            self.asked = []
-
-        def tracks(self, uris):
-            self.asked += uris
-            if len(self.asked) > 1:
-                raise RateLimited(3600)
-            return {"tracks": [{"duration_ms": 400_000, "external_ids": {}} for _ in uris]}
-
-    sp = Limited()
+    sp = FakeSpotify()
+    sp.details = {f"spotify:track:{track}": {"duration_ms": 400_000} for track in "abc"}
+    sp.fail(RateLimited(3600), "GET tracks", after=1)
     weights = song_weights(history, sp)
-    assert sp.asked[0] == "spotify:track:a"  # the most played one
+    assert sp.looked_up == [["spotify:track:a"]]  # the most played one
     assert "1 of 3 songs" in capsys.readouterr().out
     assert weights.iloc[0] == pytest.approx(0.5 * weights.iloc[3])  # half of "a"; "b" is unknown, so it counts in full
 
@@ -53,28 +46,28 @@ def test_song_weights_go_on_when_the_limit_is_reached(history, monkeypatch, tmp_
 def test_genres_are_looked_up_and_kept(history, tmp_path, capsys):
     cache = tmp_path / "cache"
     cache.mkdir()
-    credits = {"a": "Artist A", "b": "Artist B", "elsewhere": "Not played"}
+    credits = {"a": "A", "b": "B", "elsewhere": "Unplayed"}
     tracks = {
-        f"spotify:track:{t}": {"duration_ms": 1, "artists": [{"uri": name, "name": name}]}
+        f"spotify:track:{t}": {
+            "duration_ms": 1,
+            "artists": [{"uri": f"spotify:artist:{name}", "name": f"Artist {name}"}],
+        }
         for t, name in credits.items()
     }
     (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
 
-    class Artists:
-        def artists(self, uris):
-            assert uris == ["Artist A", "Artist B"]
-            return {"artists": [{"name": uri, "genres": [f"genre of {uri}"]} for uri in uris]}
-
-    class Limited:
-        def artists(self, uris):
-            raise RateLimited(3600)
-
-    assert song_genres(history, Limited()) == {}
+    sp = FakeSpotify()
+    sp.details = {f"spotify:artist:{n}": {"name": f"Artist {n}", "genres": [f"genre of Artist {n}"]} for n in "AB"}
+    sp.fail(RateLimited(3600))
+    assert song_genres(history, sp) == {}
     assert "without some of the genres" in capsys.readouterr().out
     found = {"Artist A": ["genre of Artist A"], "Artist B": ["genre of Artist B"]}
-    assert song_genres(history, Artists()) == found
+    sp.recover()
+    assert song_genres(history, sp) == found
+    assert sp.looked_up == [["spotify:artist:A", "spotify:artist:B"]]
     capsys.readouterr()
-    assert song_genres(history, Limited()) == found  # kept, so nothing is asked
+    sp.fail(RateLimited(3600))
+    assert song_genres(history, sp) == found  # kept, so nothing is asked
     assert capsys.readouterr().out == ""
 
 
@@ -129,11 +122,7 @@ def test_a_missing_app_is_explained(history, tmp_path, monkeypatch, capsys, file
 
 
 def test_working_app_has_no_problem(monkeypatch):
-    class Working:
-        def track(self, uri):
-            return {}
-
-    monkeypatch.setattr(first_run, "spotify_client", Working)
+    monkeypatch.setattr(first_run, "spotify_client", FakeSpotify)
     assert first_run._app_problem() is None
 
 
