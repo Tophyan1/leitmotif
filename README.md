@@ -55,7 +55,7 @@ Put your own notebooks in `notebooks/personal/`, which is git-ignored.
 ## Website
 
 ```sh
-uv run python -m leitmotif.web
+uv run leitmotif
 ```
 
 opens your music history in the browser: numbers, top songs and artists, your eras, habits, taste and records, for all
@@ -65,12 +65,15 @@ time, a year, a month, an era or any dates. It can also make playlists and keep 
 It runs on your computer only; stop it with Ctrl+C. Add `--update` to first fetch the details of songs that are new since
 last time. Nothing on Spotify changes until you confirm it.
 
+Stop the website before you update the code: Windows can't replace the command while it runs, and `uv` then says that
+`leitmotif.exe` is being used by another process.
+
 ## A new export
 
 When Spotify sends you a newer export, close anything that uses the current one and run:
 
 ```sh
-uv run python -m leitmotif.new_export "path/to/my_spotify_data.zip"
+uv run leitmotif-new-export "path/to/my_spotify_data.zip"
 ```
 
 It checks that the new export has every play of the current one, shows what's new (months, tracks, eras) and then switches.
