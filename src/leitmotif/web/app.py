@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from leitmotif.client import PROBLEMS, explain
 from leitmotif.files import UnreadableFile
 from leitmotif.periods import PeriodError
+from leitmotif.playlists.changing import NoSuchPlaylist, NotSaved
 from leitmotif.playlists.writing import StoppedPartway
 from leitmotif.web.compare import compare_of
 from leitmotif.web.eras import eras_page
@@ -46,7 +47,7 @@ from leitmotif.web.models import (
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
 from leitmotif.web.places import places_of
-from leitmotif.web.playlists import NotSaved, check_of, make, playlist_page, playlists_page, update
+from leitmotif.web.playlists import check_of, make, playlist_page, playlists_page, update
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -104,6 +105,7 @@ def create_app(library: Library) -> FastAPI:
 
     @app.exception_handler(PeriodError)
     @app.exception_handler(NotFound)
+    @app.exception_handler(NoSuchPlaylist)
     def not_found(request: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=404)
 
@@ -227,7 +229,9 @@ def _in_words() -> Iterator[None]:
     except ValueError as problem:
         raise HTTPException(409, str(problem)) from problem
     except StoppedPartway as problem:
-        raise HTTPException(502, str(problem)) from problem
+        reason = problem.__cause__
+        said = f"{problem.advice}. {explain(reason)}" if isinstance(reason, PROBLEMS) else str(problem)
+        raise HTTPException(502, said) from problem
 
 
 def _index() -> FileResponse:

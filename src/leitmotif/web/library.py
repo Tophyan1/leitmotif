@@ -21,6 +21,7 @@ from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, 
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
 from leitmotif.pictures import artist_uris, picture_address, saved_picture
+from leitmotif.playlists.changing import ProjectPlaylists
 from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
 from leitmotif.sessions import session_plays, sessions_of
@@ -72,9 +73,15 @@ class Library:
         self._songs = dict(zip(self.music["played_uri"], self.music["spotify_track_uri"], strict=True))
 
         self.era_files = ERA_FILES if era_files is None else era_files
-        self.playlists_file = REGISTRY_FILE if playlists_file is None else playlists_file
-        self.checks_file = self.playlists_file.with_name("playlist-checks.json")
-        self.own_playlists: tuple[float, set[str]] = (0.0, set())  # known until when (time.monotonic), and their IDs
+        registry = REGISTRY_FILE if playlists_file is None else playlists_file
+        self.playlists = ProjectPlaylists(
+            self.music,
+            self.weights,
+            self.song_of,
+            self.era_files,
+            registry,
+            registry.with_name("playlist-checks.json"),
+        )
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
         self._results: dict[Hashable, Any] = {}
         self._locks: defaultdict[Path, Lock] = defaultdict(Lock)

@@ -2,6 +2,7 @@
 paths:
   - "src/leitmotif/playlists/**"
   - "src/leitmotif/web/playlists.py"
+  - "tests/test_changing.py"
   - "tests/test_checking.py"
   - "tests/test_cleanup.py"
   - "tests/test_decided_settings.py"
@@ -28,6 +29,9 @@ paths:
 - `checking.py`: `check_playlist` → `PlaylistCheck`: what an update would change (added, removed, replaced by another release,
   reordered); `save_check` / `load_checks` keep the last one per playlist in `data/playlist-checks.json`. It is outdated once the
   playlist should have other songs (`expected`).
+- `changing.py`: `ProjectPlaylists`: the playlists made and those that could be (`possible`, IDs from `new:`), what each should have now
+  (`built`), and `check`, `update` and `make` by the rules of ADR 0013. No dry run: `update` needs the last check's time and `make` the
+  version that was shown. The website only shows it; it has one as `library.playlists`.
 - `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
   same song before a playlist is written.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
@@ -35,7 +39,7 @@ paths:
   an era renamed in its file is found by the dates kept in the registry (`current_era`, `find_registered`).
 - `refresh.py`: `refresh_playlists(sp, history, names=None, dry_run=True)` rebuilds registered playlists and returns
   their diffs;
-  `create_registered_playlist` creates one of a kind (see `kinds.py`) and registers it (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
+  `create_registered_playlist` creates one of a kind (see `kinds.py`), registers it and returns its entry (dry run by default); `NotRegistered` if it was made but the registry can't be saved.
 - `selection.py`: `best_songs`: the end of every ranking (limit per artist, then length).
 - `rediscover.py`: `rediscover_ranking(history, eras, weights)`: songs whose weighted plays in the export's last 6
   months are at most 10 % of those in their best era, by best era score, ≤ 2 per artist, 50 songs
