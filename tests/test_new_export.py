@@ -296,5 +296,7 @@ def test_the_demo_command(monkeypatch, history, capsys):
 
 
 def test_the_short_commands_exist():
-    commands = {found.name: found.load() for found in entry_points(group="console_scripts") if "leitmotif" in found.name}
+    commands = {
+        found.name: found.load() for found in entry_points(group="console_scripts") if "leitmotif" in found.name
+    }
     assert commands == {"leitmotif": web_command.main, "leitmotif-new-export": new_export.main}

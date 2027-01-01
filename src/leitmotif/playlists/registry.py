@@ -78,9 +78,7 @@ def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE)
         | {key: day for key, day in (("start", e.start), ("end", e.end)) if day}
         for e in entries
     ]
-    tomlio.write(
-        path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py)."
-    )
+    tomlio.write(path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py).")
 
 
 def register(entries: list[RegisteredPlaylist], entry: RegisteredPlaylist) -> list[RegisteredPlaylist]:

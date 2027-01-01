@@ -175,7 +175,7 @@ def test_choosing_periods(page, address):
     expect(heading).to_have_text("2024")
     page.reload()
     expect(heading).to_have_text("2024")
-    expect(page).to_have_title("2024 · Music history")
+    expect(page).to_have_title("2024 · Leitmotif")
     page.get_by_role("button", name="Other dates").click()
     page.get_by_label("From").fill("2023-01-01")
     page.get_by_label("to", exact=True).fill("2023-01-03")

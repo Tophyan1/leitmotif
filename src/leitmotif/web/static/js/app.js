@@ -76,7 +76,7 @@ function App() {
   const shown = from && Object.keys(PAGES).find((other) => PAGES[other].data === from.split("?")[0]);
   const ready = Boolean(page && choices.data);
   useEffect(() => {
-    if (page) document.title = `${PAGES[shown].title?.(page) ?? PAGES[shown].name} · Music history`;
+    if (page) document.title = `${PAGES[shown].title?.(page) ?? PAGES[shown].name} · Leitmotif`;
   }, [page]);
   useLayoutEffect(() => { if (ready) restoreScroll(); }, [page, ready]);
 

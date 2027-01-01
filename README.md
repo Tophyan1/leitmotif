@@ -6,6 +6,8 @@
 
 The eras of your life, from your Spotify history.
 
+A leitmotif is a theme that returns whenever a certain person, place or moment does.
+
 A toolkit for your own Spotify data: listening stats from your Extended Streaming History export, and playlists built from
 them, such as one playlist per era of your life. Everything runs locally, with your own export and your own Spotify app.
 
