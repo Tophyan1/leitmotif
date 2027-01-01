@@ -2,6 +2,8 @@
 
 Start it with `uv run leitmotif`. This page is about using it; [What it can do](features.md) says what each feature is for.
 
+`uv run leitmotif --demo` shows an invented listener instead, without an export and without asking Spotify.
+
 It runs on your computer only; stop it with Ctrl+C. Add `--update` to first fetch the details of songs that are new since
 last time. Covers and artist pictures are downloaded from Spotify when first shown.
 

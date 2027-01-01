@@ -65,6 +65,7 @@ class History(BaseModel):
     months: list[Bar]  # from the start of regular listening
     era_sets: list[EraSet]
     missing: MissingDetails
+    demo: bool  # an invented history
 
 
 class Numbers(BaseModel):

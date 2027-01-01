@@ -40,8 +40,23 @@ class NoLogin(RuntimeError):
         super().__init__("You aren't logged in to Spotify; run notebooks/playlist_cleanup.ipynb, which logs you in")
 
 
+class OnlyADemo(RuntimeError):
+    """The history is invented, so nothing may be asked from or changed on Spotify."""
+
+    def __init__(self) -> None:
+        super().__init__("This is a demo with invented songs, so nothing is asked from Spotify")
+
+
 # What can go wrong when asking Spotify for something; `explain` puts it in words
-PROBLEMS = (NoSpotifyApp, NoLogin, RateLimited, SpotifyOauthError, spotipy.SpotifyException, requests.RequestException)
+PROBLEMS = (
+    NoSpotifyApp,
+    NoLogin,
+    OnlyADemo,
+    RateLimited,
+    SpotifyOauthError,
+    spotipy.SpotifyException,
+    requests.RequestException,
+)
 
 
 def explain(problem: Exception) -> str:

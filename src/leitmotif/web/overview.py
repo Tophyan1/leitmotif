@@ -62,6 +62,7 @@ def history_choices(library: Library) -> History:
             )
             for name in calendar.era_sets
         ],
+        demo=library.demo,
     )
 
 

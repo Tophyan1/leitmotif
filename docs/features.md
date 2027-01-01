@@ -10,7 +10,8 @@ requires Spotify Premium:
 - ◐ **works without one, but is less exact or leaves something out**
 
 Everything else needs only the export. Covers and artist pictures always need an app, as the export has none. The pictures
-on this page show an invented listener: the artists, songs and plays are made up, and real covers are plain colours here.
+on this page show an invented listener: the artists, songs, plays and covers are made up. See it for yourself with
+`uv run leitmotif --demo`, which needs no export.
 
 ## Your history
 

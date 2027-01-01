@@ -57,6 +57,7 @@ function Frame({ path, view, page, choices }) {
   const choose = (period) => (TIMELESS.includes(path) ? go(period, "/") : go(period));
   return html`
     <header>
+      ${choices.demo && html`<p class="demo-line">Demo: an invented listener</p>`}
       <div class="site">
         <${Menu} path=${path} period=${page.period.id} />
         <${Search} />
@@ -83,7 +84,7 @@ function App() {
   if (problem)
     return html`<div class="message" role="alert"><p>${problem}</p><p><a href="/">Start again from all time</a></p></div>`;
   if (!ready) return html`<p class="message">Loading your history …</p>`;
-  return html`<div class=${loading ? "loading" : ""} aria-busy=${loading}>
+  return html`<div class=${`${loading ? "loading" : ""} ${choices.data.demo ? "demo" : ""}`} aria-busy=${loading}>
     <${Frame} key=${shown} path=${shown} view=${PAGES[shown].view} page=${page} choices=${choices.data} />
     <footer>
       <p>A play counts from 30 seconds, and a song counts once whatever its release. Days are in UTC, hours of the day in

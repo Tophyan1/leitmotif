@@ -24,6 +24,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* The coloured top: name, strip, title */
 header { background: var(--tone); color: #fff; }
+.demo-line { padding: 6px var(--gutter); background: color-mix(in oklab, var(--tone) 78%, black); color: #fff; font-size: 14px; }
+.demo a[href^="https://open.spotify.com"] { display: none; } /* invented songs aren't there */
 .site { position: relative; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 10px var(--gutter) 0; }
 .site nav { position: relative; font-weight: 600; }
 .pages { display: flex; gap: 24px; }
