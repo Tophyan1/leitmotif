@@ -6,6 +6,7 @@ decides which songs are in: within an era they are in the order of their best we
 """
 
 from collections import Counter
+from collections.abc import Collection
 from typing import Any
 
 import pandas as pd
@@ -26,12 +27,14 @@ def life_in_songs(
     weights: pd.Series | None = None,
     limit: int = PLAYLIST_LENGTH,
     min_eras: int = MIN_ERAS,
+    left_out: Collection[str] = (),
 ) -> pd.DataFrame:
     """Songs in time order: `spotify_track_uri` (the version played most in that era), `name`, `artist`, `era`, `score`
     and `start`, the first day of the song's best 7 days in that era.
 
     Transitions and quiet periods are ignored. With more eras than places, only the longest have a song. What an era
-    can't fill goes to the others. `weights` are per-play weights aligned with `history` (default: 1 per play).
+    can't fill goes to the others. Songs in `left_out` (any release of them) give their place to the next best, such as
+    those Spotify can't play. `weights` are per-play weights aligned with `history` (default: 1 per play).
     """
     eras = sorted(music_eras_only(eras), key=lambda era: era.start)
     if len(eras) < min_eras:
@@ -39,12 +42,14 @@ def life_in_songs(
     music = merge_releases(history)
     music = music.assign(weight=weights_for(music, weights))
     song_of = dict(zip(music["played_uri"], music["spotify_track_uri"], strict=True))
+    out = {song_of.get(uri, uri) for uri in left_out}
 
     waiting: list[list[Any]] = []  # per era, its songs that aren't in yet, best first
     for era in eras:
         ranking = era_ranking(music, era, None, weights=music["weight"])
         ranking = ranking[ranking["weighted"] > 0].assign(era=era.name)
         ranking["song"] = ranking["spotify_track_uri"].map(song_of)
+        ranking = ranking[~ranking["song"].isin(out)]
         best = best_windows(filter_by_date(music, era.start, era.end))["start"]
         waiting.append(list(ranking.assign(start=best.reindex(ranking["song"]).array).itertuples()))
 

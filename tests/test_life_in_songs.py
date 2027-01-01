@@ -58,3 +58,14 @@ def test_an_era_without_music_gives_no_songs(tmp_path):
     eras = [era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(1, 6)]
     history = history_from(tmp_path, [r for month in (2, 3, 5) for r in plays(f"s{month}", month, 3)])
     assert life_in_songs(history, eras)["era"].tolist() == ["E2", "E3", "E5"]
+
+
+def test_the_next_best_takes_the_place_of_a_song_left_out(tmp_path):
+    """In the same era, also if another release of it is named."""
+    records = [r for n in range(1, 7) for song, count in (("x", 9), ("y", 5)) for r in plays(f"{song}{n}", n, count)]
+    remaster = [r | {"master_metadata_track_name": "Song x2 - Remastered"} for r in plays("again", 2, 2, "x2")]
+    history = history_from(tmp_path, records + remaster)
+    assert names(life_in_songs(history, ERAS, limit=6)) == ["x1", "x2", "x3", "x4", "x5", "x6"]
+    for out in ("x2", "again"):
+        found = life_in_songs(history, ERAS, limit=6, left_out=[f"spotify:track:{out}"])
+        assert names(found) == ["x1", "y2", "x3", "x4", "x5", "x6"]

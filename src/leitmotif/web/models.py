@@ -266,6 +266,8 @@ class PlaylistPage(BaseModel):
     playlist: PlaylistCard
     songs: list[Song]  # in the playlist's order
     version: str  # changes with the songs
+    must_ask: bool  # before it is made, Spotify has to say which songs it can play
+    left_out: list[Song]  # that Spotify couldn't play when last asked
 
 
 class FadingSong(Song):

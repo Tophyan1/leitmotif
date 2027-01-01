@@ -197,3 +197,30 @@ def test_an_update_that_stops_partway_asks_for_a_new_check(browser, obsessed, mo
     expect(page.get_by_role("button", name="Update")).to_be_visible()
     expect(alert).to_have_count(0)
     page.close()
+
+
+def test_songs_that_cannot_be_played_are_left_out(page, other_site, monkeypatch):
+    account = FakeSpotify(ignore_private=True)
+    account.unavailable = {"spotify:track:s1x0"}
+    monkeypatch.setattr("leitmotif.playlists.changing.spotify_client", account.client)
+    eras_found = [era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(1, 6)]
+    records = [r for n in range(1, 6) for song in range(11) for r in plays(f"s{n}x{song}", n, 25 - song)]
+    page.goto(f"{other_site(records, eras_found)}/playlists")
+    page.get_by_role("link", name="My life in 50 songs").click()
+    table, gone = page.locator(".music tbody"), page.locator("p.note", has_text="Left out")
+    expect(table).to_contain_text("Song s1x0")
+    expect(page.get_by_role("button", name="Make playlist")).to_have_count(0)
+    page.get_by_role("button", name="Check songs").click()
+    expect(gone).to_have_text("Left out, as Spotify can't play it in your country: Song s1x0 by s1x0.")
+    expect(table.locator("tr")).to_have_count(50)
+    expect(table).not_to_contain_text("Song s1x0")
+    assert account.writes == []
+    page.get_by_role("button", name="Make playlist").click()
+    page.get_by_role("button", name="Yes, make it").click()
+    expect(page.get_by_role("status")).to_contain_text("up to date")
+    account.unavailable = {"spotify:track:s2x0"}
+    page.get_by_role("button", name="Check", exact=True).click()
+    expect(page.locator(".change-lists")).to_contain_text("Added (2)")
+    expect(gone).to_contain_text("Song s2x0")  # the list on the page follows the check
+    expect(table).to_contain_text("Song s1x0")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"

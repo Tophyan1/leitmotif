@@ -278,3 +278,17 @@ def test_a_crash_while_saving_keeps_the_old_registry(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="crash"):
         save_registry([], registry)
     assert load_registry(registry) == before
+
+
+def test_a_refresh_looks_again_which_songs_can_be_played(tmp_path):
+    eras_file, registry = tmp_path / "eras.toml", tmp_path / "playlists.toml"
+    save_eras([era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(1, 6)], eras_file)
+    history = history_from(tmp_path, [r for n in range(1, 6) for r in plays(f"s{n}", n, 5)])
+    account = FakeSpotify()
+    account.unavailable = {"spotify:track:s2"}
+    options = {"weights": history["ms_played"] * 0 + 1.0, "path": registry, "dry_run": False}
+    made = create_registered_playlist(account, history, "Life", "life", eras_file.as_posix(), **options)
+    assert made.left_out == ("spotify:track:s2",) and "spotify:track:s2" not in account.uris(made.id)
+    account.unavailable = set()
+    refresh_playlists(account, history, **options)
+    assert load_registry(registry)[0].left_out == () and len(account.uris(made.id)) == 5

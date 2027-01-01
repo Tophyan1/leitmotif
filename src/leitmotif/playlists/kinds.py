@@ -32,7 +32,8 @@ class Kind:
     gives those that depend on the history, and `title` names them. `uses_eras` says that its `source` starts with an
     eras file: the songs change when that file does. With a `section`, the website shows them under that heading,
     whether they are made yet or not. With a `pool`, a playlist has a random hand of its songs, and keeps them until you
-    deal new ones.
+    deal new ones. With `only_playable`, songs that Spotify can't play in your country are left out (the `left_out` of
+    a playlist, see `refresh.with_playable_songs`); playlists of other kinds keep them, as they may come back.
     """
 
     ranking: Ranking
@@ -44,6 +45,7 @@ class Kind:
     title: str = "{source}"
     section: str = ""
     pool: Ranking | None = None
+    only_playable: bool = False
 
     def describe(self, source: str) -> str:
         return self.about.replace("{source}", source)
@@ -87,10 +89,13 @@ KINDS = {  # in the order the website shows them; the names are kept in `data/pl
         name="Obsessions",
     ),
     "life": Kind(
-        lambda entry, history, weights: life_in_songs(history, load_eras(entry.eras_file), weights),
+        lambda entry, history, weights: life_in_songs(
+            history, load_eras(entry.eras_file), weights, left_out=entry.left_out
+        ),
         "A few songs from each era, in the order you lived through them.",
         uses_eras=True,
         name="My life in 50 songs",
+        only_playable=True,
     ),
     "got_away": Kind(
         _hand,

@@ -46,7 +46,11 @@ songs, whether it is made yet or not.
 "The ones that got away" has 50 random songs of many, and keeps them until you press "Deal 50 new songs". That only chooses them:
 check and update to put them on Spotify.
 
+"My life in 50 songs" only has songs that Spotify can play in your country. Press "Check songs" before you make it: the next best songs
+then take the places of those it can't play. Later checks look again, so a song that comes back gets its place again. Other playlists
+keep such songs.
+
 - Nothing on Spotify changes until you confirm it, and the website never deletes a playlist.
 - New playlists are public, as Spotify ignores the setting. You can make them private in the Spotify app.
-- Checking, updating and making need your Spotify app and the login a notebook saved. If you haven't logged in yet, run
+- Checking, updating and making playlists need your Spotify app and the login a notebook saved. If you haven't logged in yet, run
   `notebooks/playlist_cleanup.ipynb` once.

@@ -20,12 +20,13 @@ async function run(doing, title, work) {
   change({ doing: null, problem });
 }
 
-/** Checks these playlists one after the other. A problem stops it, as the next one would have the same. */
-const start = (ids) => run("Checking …", "The check stopped.", async () => {
+/** Checks these playlists one after the other. A problem stops it, as the next one would have the same. The last one's page goes to `then`, if given: a check can change its songs. */
+const start = (ids, then) => run("Checking …", "The check stopped.", async () => {
   for (const [done, id] of ids.entries()) {
     if (ids.length > 1) change({ doing: `Checking ${done + 1} of ${ids.length}` });
     keepResult(id, await post("check", { id }));
   }
+  if (then) then(await ask(`/api/playlist?${new URLSearchParams({ id: ids.at(-1) })}`));
 });
 
 /** Makes the playlist on Spotify what this check showed. */
@@ -53,6 +54,9 @@ const make = (id, version, then) => run("Making …", "The playlist wasn't made.
 /** Gives a playlist new random songs, here and not on Spotify, and gives its page to `then`. */
 const deal = (id, version, then) => run("Dealing …", "No new songs were dealt.", async () => then(await post("deal", { id, version })));
 
+/** Asks Spotify which songs of a playlist that isn't made yet it can play, and gives its page with those to `then`. */
+const findPlayable = (id, then) => run("Asking Spotify …", "The songs weren't checked.", async () => then(await post("playable", { id })));
+
 /** `of(playlist)`: its last check; `problem`: why the last work stopped; `doing`: what is going on. */
 export function useChecks() {
   const [{ doing, results, problem }, show] = useState(state);
@@ -67,5 +71,5 @@ export function useChecks() {
     if (!result || (check && result.checked < check.checked)) return check;
     return check?.checked === result.checked ? { ...result, outdated: result.outdated || check.outdated } : result;
   };
-  return { of, start, update, make, deal, problem, doing };
+  return { of, start, update, make, deal, findPlayable, problem, doing };
 }
