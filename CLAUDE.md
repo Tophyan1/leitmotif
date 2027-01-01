@@ -27,7 +27,7 @@ The owner is the main user, but the repo is public: anyone may clone it and run 
   No test can reach spotify.com (`no_real_spotify` in `conftest.py`); use `FakeSpotify` in `tests/fakes.py`: the real client up to the request, which it answers like
   Spotify, or fails the test for. Let requests fail with `fail(error, "POST .*/items")` instead of replacing methods.
   `-m "not slow"` skips the notebook runs and the browser.
-- CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`.
+- CI (`.github/workflows/ci.yml`): the pre-commit hooks (except gitleaks) and the tests with ≥ 90 % coverage, on every pull request and on `main`; the tests on Windows too.
 - Commands (`[project.scripts]`): `leitmotif` and `leitmotif-new-export`. On Windows `uv` can't reinstall the package while one runs; `python -m leitmotif.web`
   does the same without that.
 - `.env`: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (OAuth only). Never hardcode them.

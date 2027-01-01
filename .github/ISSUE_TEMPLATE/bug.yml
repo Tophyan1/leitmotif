@@ -1,0 +1,34 @@
+name: Something doesn't work
+description: An error, a wrong number, or a page that looks broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everyone can read this.** Leave out your listening data, your Spotify keys and anything else that is private, also in
+        pictures. Report security problems as [SECURITY.md](https://github.com/Tophyan1/leitmotif/blob/main/SECURITY.md) says, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the steps to see it again. Does it also happen with `uv run leitmotif --demo`?
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: The error message, if there is one
+      description: Look through it first for song titles and folder names with your name in them.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Windows 11, Firefox
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `git log -1 --format=%h` prints in the project's folder
