@@ -30,7 +30,10 @@ def _questions(library: Library) -> list[Question]:
     for month, table in found.groupby("month"):
         rows: list[Any] = list(table.itertuples())
         songs = [cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows]
-        different = list({song.cover or song.uri: song for song in reversed(songs)}.values())[::-1]
+        by_cover: dict[str, Song] = {}
+        for song in songs:
+            by_cover.setdefault(song.cover or song.uri, song)  # the most played one of each cover
+        different = list(by_cover.values())
         if len(different) >= COVERS:
             start = pd.Timestamp(str(month))
             questions.append(Question(year=start.year, period=f"{start:%Y-%m}", songs=different[:COVERS]))

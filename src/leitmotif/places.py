@@ -29,8 +29,11 @@ def stays(times: pd.DataFrame, gap_days: int = GAP_DAYS, min_plays: int = MIN_PL
         .reset_index()
     )
     visits = visits[visits["size"] >= min_plays].sort_values("min", kind="stable")
-    stay = (visits["min"] > visits["max"].cummax().shift()).cumsum()
-    found = visits.sort_values("size", ascending=False, kind="stable").groupby(stay)
+    visits["stay"] = (visits["min"] > visits["max"].cummax().shift()).cumsum()
+    countries = visits.groupby(["stay", "country"], sort=False, as_index=False).agg(
+        {"min": "min", "max": "max", "size": "sum"}
+    )  # one you came back to during the stay counts once
+    found = countries.sort_values("size", ascending=False, kind="stable").groupby("stay")
     return pd.DataFrame(
         {
             "countries": found["country"].agg(list),

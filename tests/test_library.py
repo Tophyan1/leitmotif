@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 
 import pandas as pd
 import pytest
@@ -25,6 +26,21 @@ def test_the_top_cover_is_that_of_the_first_song_in_the_list(tmp_path, monkeypat
         "/covers/b",
     ]
     assert library.top_cover(calendar.period("2023")) is None
+
+
+def test_a_song_whose_most_played_release_has_no_artist(tmp_path):
+    """Another release of it, with the same recording, has one."""
+    track = {"duration_ms": 200_000, "external_ids": {"isrc": "X"}, "artists": []}
+    (tmp_path / "cache").mkdir()
+    cached = {f"spotify:track:{uri}": track for uri in ("nameless", "named")}
+    (tmp_path / "cache" / "tracks.json").write_text(json.dumps(cached), encoding="utf-8")
+    nameless = [r | {"master_metadata_album_artist_name": None} for r in plays("nameless", 1, 25)]
+    library = library_of(tmp_path, nameless + plays("named", 2, 5, "A"))
+    assert library.song_of("spotify:track:named") == "spotify:track:nameless"
+    assert library.artist_of("A") == "A"
+    client = TestClient(create_app(library), base_url="http://127.0.0.1:8750")
+    for page in ("overview", "songs", "artists", "taste"):
+        assert client.get(f"/api/{page}", params={"period": "all"}).status_code == 200
 
 
 def test_shared_results_are_worked_out_once(tmp_path):

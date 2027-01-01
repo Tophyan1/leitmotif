@@ -39,6 +39,13 @@ def test_crossing_a_border_and_coming_back_is_one_stay():
     assert found(HOME, *visits) == [("GR+BG", "02-01", "02-08")]
 
 
+def test_a_country_visited_twice_during_a_stay_is_listed_once():
+    """And by all its plays: CZ has more than AT only with both visits."""
+    visits = ("DE", "2024-02-01", 60, 3), ("CZ", "2024-02-05", 2, 10), ("AT", "2024-02-20", 3, 10)
+    home = ("HU", "2024-01-01", 200, 5)
+    assert found(home, *visits, ("CZ", "2024-03-20", 2, 10)) == [("DE+CZ+AT", "02-01", "03-31")]
+
+
 def test_moving_on_is_another_stay():
     visits = ("GR", "2024-02-01", 4, 9), ("BE", "2024-02-05", 4, 9)
     assert found(HOME, *visits) == [("GR", "02-01", "02-04"), ("BE", "02-05", "02-08")]

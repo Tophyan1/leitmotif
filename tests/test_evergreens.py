@@ -56,6 +56,11 @@ def test_alive_filter_counts_back_from_the_last_play(tmp_path):
     assert names(evergreen_ranking(history, ERAS, alive_months=None)) == ["old", "new"]
 
 
+def test_a_podcast_after_the_last_music_makes_no_song_old(tmp_path):
+    history = history_from(tmp_path, [*plays("a", 1, 9), play("2025-06-15T10:00:00Z", episode="e")])
+    assert names(evergreen_ranking(history, ERAS)) == ["a"]
+
+
 def test_limits_songs_per_artist_and_length(tmp_path):
     records = [r for i, n in enumerate((9, 8, 7)) for r in plays(f"s{i}", 1, n, artist="Same")]
     history = history_from(tmp_path, [*records, *plays("other", 1, 6)])

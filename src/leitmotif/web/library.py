@@ -72,7 +72,7 @@ class Library:
         kept = {name for names in self.artists.values() for name in names}
         written = written_as(kept)
         self._artists = {
-            old: written.get(old.casefold()) or written.get(new.casefold(), new)
+            old: written.get(old.casefold()) or (old if pd.isna(new) else written.get(new.casefold(), new))
             for old, new in merged_artists.items()
             if pd.notna(old) and old not in kept
         }

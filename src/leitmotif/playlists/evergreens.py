@@ -37,7 +37,8 @@ def evergreen_ranking(
 
     An era counts for a song from `min_era_plays` weighted plays in it: `eras` is how many do, `possible` how many
     there are from the first of them on. Songs that count in less than `min_era_share` of all eras are left out, and
-    so are songs without a play in the last `alive_months` months up to the last play in `history` (None keeps them).
+    so are songs without a play in the last `alive_months` months up to the last music play in `history` (None keeps
+    them).
     `weights` are per-play weights aligned with `history` (default: 1 per play).
     """
     eras = sorted(music_eras_only(eras), key=lambda era: era.start)
@@ -66,6 +67,6 @@ def evergreen_ranking(
 
     ranking = songs[(songs["eras"] > 0) & (songs["era_share"] >= min_era_share)]
     if alive_months is not None:
-        ranking = ranking[ranking["last_played"] > history["ts"].max() - pd.DateOffset(months=alive_months)]
+        ranking = ranking[ranking["last_played"] > music["ts"].max() - pd.DateOffset(months=alive_months)]
     ranking = ranking.sort_values(["score", "weighted"], ascending=False, kind="stable").reset_index()
     return best_songs(ranking, max_per_artist, limit)

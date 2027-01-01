@@ -763,6 +763,25 @@ def test_the_film_ends_at_the_last_week(page, address):
     expect(page.locator("h1")).to_be_visible()
 
 
+def test_another_period_starts_the_film_at_its_first_week(page, address):
+    """Also if its film takes longer to load than the old one's week takes to be kept."""
+
+    def slowly(route):
+        time.sleep(0.8)
+        route.continue_()
+
+    page.route(re.compile(r"/api/film\?period=2024$"), slowly)
+    page.goto(f"{address}/film")
+    slider = page.get_by_role("slider", name="Week")
+    whole = slider.get_attribute("max")
+    slider.fill("10")
+    page.get_by_role("button", name="2024", exact=True).first.click()
+    expect(slider).not_to_have_attribute("max", whole)
+    expect(slider).to_have_value("0")
+    page.go_back()
+    expect(slider).to_have_attribute("max", whole)
+
+
 def test_guessing_the_year(page, other_site):
     years = (2022, 2023, 2024)
     records = [r for year in years for n in range(3) for r in plays(f"y{year}n{n}", 1, 25, f"{year}{n}", year)]

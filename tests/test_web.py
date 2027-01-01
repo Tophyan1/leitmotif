@@ -200,6 +200,12 @@ def test_no_layers_of_one_year(tmp_path):
     assert get(site(history_from(tmp_path, plays("a", 1, 28))), "taste")["layers"] is None
 
 
+def test_no_layers_without_a_quarter_of_enough_plays(tmp_path):
+    """Songs found in two years, but never 50 plays in a quarter."""
+    history = history_from(tmp_path, plays("a", 1, 25, year=2023) + plays("b", 1, 25))
+    assert get(site(history), "taste")["layers"] is None
+
+
 def test_this_week_in_every_year(client, monkeypatch):
     monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 2, 26))  # a Thursday
     week = overview(client, "all")["this_week"]
@@ -288,6 +294,13 @@ def test_questions_have_one_right_answer(tmp_path):
     assert [(one["year"], one["period"], len(one["songs"])) for one in guess["questions"]] == [
         (2022, "2022-01", 3), (2023, "2023-01", 3),
     ]  # fmt: skip
+
+
+def test_a_question_has_the_most_played_song_of_each_cover(tmp_path, monkeypatch):
+    monkeypatch.setattr(Library, "cover_address", lambda self, uri: "/covers/" + {"d": "a"}.get(uri[-1], uri[-1]))
+    records = [r for track, count in zip("abcd", (25, 20, 15, 10), strict=True) for r in plays(track, 1, count)]
+    (question,) = get(site(history_from(tmp_path, records)), "guess")["questions"]
+    assert [song["name"] for song in question["songs"]] == ["Song a", "Song b", "Song c"]
 
 
 def test_no_such_period(client):
