@@ -1,5 +1,9 @@
 # Leitmotif
 
+[![CI](https://github.com/Tophyan1/leitmotif/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tophyan1/leitmotif/actions/workflows/ci.yml)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-blue)](pyproject.toml)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue)](#license)
+
 The eras of your life, from your Spotify history.
 
 A toolkit for your own Spotify data: listening stats from your Extended Streaming History export, and playlists built from
@@ -12,6 +16,8 @@ them, such as one playlist per era of your life. Everything runs locally, with y
 - **Any day, month or year:** top songs and artists, habits, taste and personal records.
 - **For fun:** your history as a film, and a game in which you guess the year.
 - **Playlists:** one per era, songs to rediscover, evergreens and seasons.
+
+![The timeline of an invented listener: the songs they couldn't stop playing, era by era](docs/images/timeline.png)
 
 [Everything it can do](docs/features.md), and what works without a Spotify app.
 
