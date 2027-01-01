@@ -7,7 +7,7 @@ import { Layers } from "./layers.js";
 import { Picker } from "./periods.js";
 import { Reigns } from "./reigns.js";
 import { PlainHead } from "./shared.js";
-import { Artists, Missing, SongWall } from "./songs.js";
+import { Artists, Missing } from "./songs.js";
 import { AGES, chosenIn, COLOURS, exact, quarter, Shares, Topic } from "./trends.js";
 
 const FIRST = 6; // genres shown before you ask for all
@@ -66,15 +66,14 @@ function Variety({ page, go }) {
 function NewSongs({ page, go }) {
   const found = page.new;
   if (!found) return null;
-  const { since, parts, songs } = found, counts = found.new !== null;
+  const { since, parts } = found, counts = found.new !== null;
   const cut = page.period.first < since;
   const about = (part) => (part.new === null ? "hardly any music" : `${exact(part.new)} of plays were new to you, ${count(part.discovered, "song")} discovered${part.kept === null ? "" : `, ${exact(part.kept)} of them kept`}`);
   const items = parts.map((part) => ({ ...part, value: part.new, tip: `${quarter(part)}: ${about(part)}` }));
   return html`<${Topic} title="New to you" note=${`A song is new to you for 90 days after its first play. You kept it if you played it again after that.${cut ? ` Counted from ${day(since)}: in your first year of listening, every song looks new.` : ""}`}
       figures=${[{ name: "of plays were new", value: counts ? exact(found.new) : "–" }, { name: "songs discovered", value: counts ? number(found.discovered) : "–" }, { name: "of them kept", value: found.kept === null ? "–" : exact(found.kept) }]}>
       ${parts.length > 0 && html`<${Bars} page=${page} items=${items} scale=${percent} least=${0.01} go=${go} below=${html`<${Years} starts=${parts.map((part) => part.start)} />`}>
-        <${AsTable} head=${["", "New to you", "Discovered", "Kept"]} rows=${parts.filter((part) => part.new !== null).map((part) => [quarter(part), exact(part.new), number(part.discovered), part.kept === null ? "–" : exact(part.kept)])} /><//>`}<//>
-    ${songs.length > 0 && html`<section><h3>Most played songs you discovered${page.period.kind === "all" ? "" : " then"}</h3><${SongWall} songs=${songs} /></section>`}`;
+        <${AsTable} head=${["", "New to you", "Discovered", "Kept"]} rows=${parts.filter((part) => part.new !== null).map((part) => [quarter(part), exact(part.new), number(part.discovered), part.kept === null ? "–" : exact(part.kept)])} /><//>`}<//>`;
 }
 
 export function TastePage({ page, choices, go }) {

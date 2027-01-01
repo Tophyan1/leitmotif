@@ -5,7 +5,7 @@ import { EraHead, EraOverview } from "./eras.js";
 import { count, html } from "./lib.js";
 import { Picker, span } from "./periods.js";
 import { Places } from "./places.js";
-import { compared, Defining, Facts, facts, Listening } from "./shared.js";
+import { compared, Defining, Facts, facts, FirstPlayed, Listening } from "./shared.js";
 import { Artists, byText, Picture, SongWall } from "./songs.js";
 import { Soundtrack } from "./soundtrack.js";
 import { ThisWeek } from "./week.js";
@@ -45,6 +45,7 @@ function PeriodOverview({ page, choices, go }) {
     ${page.this_week && html`<${ThisWeek} week=${page.this_week} />`}
     ${page.months.length > 1 && html`<${Soundtrack} months=${page.months} />`}
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} /></section>
+    <${FirstPlayed} page=${page} />
     ${page.year && html`<${Defining} songs=${page.year.defining} />`}
     <section><h2>Most time with</h2><${Artists} artists=${page.artists} /></section>
     <${Listening} page=${page} go=${go} withoutMonths=${Boolean(page.year)} />

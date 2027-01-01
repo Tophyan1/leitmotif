@@ -19,6 +19,8 @@ on this page show an invented listener: the artists, songs, plays and covers are
 
 - **Overview:** *how much did I listen, and to what?* Hours, plays, top songs and artists, your busiest day and longest streak, for
   everything, a year, a month, an era or any dates. A year also has its favourite of each month and the songs that define it.
+- **First played then:** *what did I find that year?* The songs you had never played before a year, month, era or any dates: the most
+  played ones on its page, and all of them in the list of songs.
 - **Calendar and single days:** *what did I play that day?* Every day is a square, darker for more music. Press one to see
   that day song by song, with its sessions.
 - **This week in other years:** *what was I playing at this time of year?* The song you played most in this week of each earlier year.

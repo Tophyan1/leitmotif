@@ -37,7 +37,6 @@ from leitmotif.web.trends import quarter_days, quarter_end, quarters, shares_of
 
 TOP_GENRES = 15
 TOP_ARTISTS = 8  # shown per genre
-TOP_SONGS = 10
 LAYER_SONGS = 8
 REIGNING = 8  # artists per year
 
@@ -174,13 +173,11 @@ def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSong
     if every.empty or since > every["started"].max():
         return None
     found = discoveries(every, period.contains(every["started"]))
-    rows: list[Any] = list(found.songs.head(TOP_SONGS).itertuples())
     return NewSongs(
         since=f"{since:%Y-%m-%d}",
         new=None if found.new is None else round(found.new, 4),
-        discovered=len(found.songs),
+        discovered=found.songs,
         kept=None if found.kept is None else round(found.kept, 4),
-        songs=[cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows],
         parts=library.once("new songs", lambda: _new_parts(library)),
     )
 

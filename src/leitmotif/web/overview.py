@@ -19,6 +19,7 @@ from leitmotif.web.models import (
     Comparison,
     EraInfo,
     EraSet,
+    FirstPlayed,
     History,
     MissingDetails,
     MonthTop,
@@ -29,10 +30,11 @@ from leitmotif.web.models import (
     YearStory,
 )
 from leitmotif.web.periods import period_info
-from leitmotif.web.shared import FREQ, bars, days_covered, numbers_of, shown_days, week_hours
+from leitmotif.web.shared import FREQ, bars, days_covered, first_played, numbers_of, shown_days, week_hours
 from leitmotif.web.week import this_week, today
 
 MIN_COMPARED_PLAYS = 50
+FIRST_SONGS = 8  # one row
 
 
 def history_choices(library: Library) -> History:
@@ -139,10 +141,20 @@ def _overview(library: Library, about: PeriodInfo, period: Period, compared: Per
         week=week_hours(plays),
         songs=[_song(library, row) for row in songs],
         artists=[_artist(library, row) for row in artists],
+        first_played=_first_played(library, period),
         day=day_story(library, period),
         calendar=calendar_of(library, period),
         months=_month_tops(library, period) if period.kind == "all" else [],
     )
+
+
+def _first_played(library: Library, period: Period) -> FirstPlayed | None:
+    if period.kind == "all" or period.one_day:
+        return None
+    table = library.songs(period)
+    new = table[table["spotify_track_uri"].isin(first_played(library, period))]
+    rows: list[Any] = list(new.head(FIRST_SONGS).itertuples())
+    return FirstPlayed(count=len(new), songs=[_song(library, row) for row in rows]) if rows else None
 
 
 def _song(library: Library, row: Any) -> Song:
