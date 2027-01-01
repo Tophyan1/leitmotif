@@ -163,3 +163,63 @@ def test_a_playlist_for_each_year_with_enough_songs(tmp_path, files):
     found = [one for one in playlists.possible() if one.entry.kind == "found"]
     assert [(one.entry.id, one.entry.name) for one in found] == [("new:found:2023", "Found in 2023")]
     assert "first played in 2023" in found[0].description and len(playlists.built(found[0].entry).uris) == 50
+
+
+LIFE = "new:life"
+
+
+@pytest.fixture
+def life(tmp_path):
+    """Five eras with 11 songs each, of 50 places; "s1x10" is the least played of the first era, and so on."""
+    eras_file = tmp_path / "eras.toml"
+    save_eras([era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(1, 6)], eras_file)
+    records = [r for n in range(1, 6) for song in range(11) for r in plays(f"s{n}x{song}", n, 25 - song)]
+    music = merge_releases(history_from(tmp_path, records))
+    registry, checks = tmp_path / "playlists.toml", tmp_path / "checks.json"
+    return ProjectPlaylists(music, music["ms_played"] * 0 + 1.0, str, {"detected": eras_file}, registry, checks)
+
+
+def test_a_life_in_songs_that_can_all_be_played(life, account, tmp_path):
+    gone, back = "spotify:track:s1x0", "spotify:track:s1x10"
+    account.unavailable = {gone}
+    first = life.built(life.possible_one(LIFE).entry)
+    assert len(first.uris) == 50 and gone in first.uris and back not in first.uris
+    with pytest.raises(ValueError, match="First ask Spotify"):
+        life.make(LIFE, first.version)
+    assert account.looked_up == [] and account.writes == []
+
+    life.find_playable(LIFE)
+    shown = life.built(life.possible_one(LIFE).entry)
+    assert set(first.uris) ^ set(shown.uris) == {gone, back} and not life.must_ask(shown)
+    asked = [uri for batch in account.looked_up for uri in batch]
+    assert sorted(asked) == sorted({*first.uris, *shown.uris}) and account.writes == []  # each once
+    made = life.make(LIFE, shown.version)
+    assert account.uris(made.id) == shown.uris
+    assert load_registry(tmp_path / "playlists.toml")[0].left_out == (gone,)
+
+    account.unavailable = {"spotify:track:s2x0"}  # the other one came back
+    check = life.check(made.id)
+    assert set(check.added) == {gone, "spotify:track:s2x10"}
+    assert {one.uri for one in check.removed} == {back, "spotify:track:s2x0"}
+    life.update(made.id, check.checked)
+    assert account.uris(made.id) == life.registered(made.id).uris
+    with pytest.raises(ValueError, match="nothing to ask"):
+        life.find_playable(LIFE)
+
+
+def test_if_the_songs_changed_spotify_is_asked_again(life, account, tmp_path):
+    life.find_playable(LIFE)
+    assert not life.must_ask(life.built(life.possible_one(LIFE).entry))
+    later = [era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(2, 6)]
+    save_eras([era("E1", "2024-01-20", "2024-02-01"), *later], tmp_path / "eras.toml")
+    now = life.built(life.possible_one(LIFE).entry)
+    with pytest.raises(ValueError, match="First ask Spotify"):
+        life.make(LIFE, now.version)
+
+
+def test_other_playlists_keep_what_cannot_be_played(playlists, account):
+    account.unavailable = {"spotify:track:a", "spotify:track:b"}
+    assert playlists.check("p1").wanted == ["spotify:track:a"]
+    assert not playlists.must_ask(playlists.built(playlists.possible_one(NEW_ERA).entry))
+    with pytest.raises(ValueError, match="nothing to ask"):
+        playlists.find_playable(NEW_ERA)

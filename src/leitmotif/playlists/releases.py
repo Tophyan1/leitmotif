@@ -11,9 +11,21 @@ from leitmotif.songs import as_played, played_tracks, same_songs
 def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFrame) -> list[str]:
     """`uris` with each track Spotify can't play in your country replaced by the most played release of the same song
     that it can. Songs without one keep their track, as it may come back. `sp` must be logged in."""
+    swaps = _swaps(sp, uris, history)
+    return list(dict.fromkeys(swaps.get(uri) or uri for uri in uris))
+
+
+def not_playable(sp: spotipy.Spotify, uris: list[str], history: pd.DataFrame) -> list[str]:
+    """Those of `uris` that Spotify can't play in your country, and no other release of the song either. Always asks:
+    the countries in the metadata cache are those from when a track was fetched. `sp` must be logged in."""
+    return [uri for uri, other in _swaps(sp, uris, history).items() if other is None]
+
+
+def _swaps(sp: spotipy.Spotify, uris: list[str], history: pd.DataFrame) -> dict[str, str | None]:
+    """The tracks that can't be played, with the release to play instead, if there is one."""
     unavailable = [uri for uri, playable in _playable(sp, uris).items() if not playable]
     if not unavailable:
-        return uris
+        return {}
     tracks = played_tracks(tracks_only(as_played(history))).sort_values("plays", ascending=False, kind="stable")
     song = same_songs(tracks)
     others = {
@@ -22,8 +34,7 @@ def playable_releases(sp: spotipy.Spotify, uris: list[str], history: pd.DataFram
         if uri in song.index
     }
     playable = _playable(sp, [u for group in others.values() for u in group])
-    swaps = {uri: next((u for u in group if playable[u]), uri) for uri, group in others.items()}
-    return list(dict.fromkeys(swaps.get(uri, uri) for uri in uris))
+    return {uri: next((u for u in others.get(uri, []) if playable[u]), None) for uri in unavailable}
 
 
 def _playable(sp: spotipy.Spotify, uris: list[str]) -> dict[str, bool]:

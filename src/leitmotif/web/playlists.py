@@ -84,7 +84,12 @@ def playlist_page(library: Library, text: str, playlist: str) -> PlaylistPage:
     if description:
         card.about = description
     return PlaylistPage(
-        period=period_info(calendar, calendar.period(text)), playlist=card, songs=songs, version=built.version
+        period=period_info(calendar, calendar.period(text)),
+        playlist=card,
+        songs=songs,
+        version=built.version,
+        must_ask=library.playlists.must_ask(built),
+        left_out=[_song(library, uri) for uri in built.entry.left_out],
     )
 
 
@@ -108,6 +113,12 @@ def make(library: Library, playlist: str, version: str) -> Made:
 def deal(library: Library, playlist: str, version: str) -> PlaylistPage:
     """Deal new songs for this playlist, see `ProjectPlaylists.deal`, and show it."""
     library.playlists.deal(playlist, version)
+    return playlist_page(library, "all", playlist)
+
+
+def find_playable(library: Library, playlist: str) -> PlaylistPage:
+    """Ask Spotify which songs it can play, see `ProjectPlaylists.find_playable`, and show the playlist with those."""
+    library.playlists.find_playable(playlist)
     return playlist_page(library, "all", playlist)
 
 

@@ -19,7 +19,7 @@ from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_che
 from leitmotif.playlists.got_away import next_hand
 from leitmotif.playlists.kinds import KINDS
 from leitmotif.playlists.reading import own_playlists, playlist_items
-from leitmotif.playlists.refresh import create_registered_playlist, playlist_tracks_for
+from leitmotif.playlists.refresh import create_registered_playlist, playlist_tracks_for, with_playable_songs
 from leitmotif.playlists.registry import (
     RegisteredPlaylist,
     current_entry,
@@ -71,13 +71,13 @@ class Possible:
 
 
 class ProjectPlaylists:
-    """The playlists this project made or could make from a history. Only `check`, `update` and `make` ask Spotify, with
-    the login that was saved, and only the last two change something there. They have no dry run: `update` needs a check
-    and `make` a version, which show what they will do.
+    """The playlists this project made or could make from a history. Only `check`, `find_playable`, `update` and `make`
+    ask Spotify, with the login that was saved, and only the last two change something there. They have no dry run:
+    `update` needs a check and `make` a version, which show what they will do.
 
     `music` has its songs merged (`songs.merge_releases`), with a weight for each play in `weights`; `song_of` gives all
     releases of a song the same URI. `era_files` are the files with eras by the name of their set, `registry_file` says
-    which playlists were made, and `checks_file` keeps the last check of each. In a `demo` those three
+    which playlists were made, and `checks_file` keeps the last check of each. In a `demo` those four
     raise `OnlyADemo`, as the saved login is for a real account.
     """
 
@@ -100,6 +100,8 @@ class ProjectPlaylists:
         self._demo = demo
         self._built: dict[tuple[RegisteredPlaylist, int], Built] = {}
         self._sources: dict[str, list[str]] = {}
+        # Of those to make, by made-up ID: the songs Spotify can't play, and the version without them
+        self._asked: dict[str, tuple[tuple[str, ...], str]] = {}
         self._own: set[str] = set()  # the IDs of the playlists in the account
         self._own_until = 0.0  # by `time.monotonic`
 
@@ -141,7 +143,8 @@ class ProjectPlaylists:
             if not its.name or (its.uses_eras and not eras):
                 continue
             source = era_source(next(iter(eras.values())), "").removesuffix("#") if its.uses_eras else ""
-            entry = RegisteredPlaylist(its.name, f"{NEW}{kind}", kind, source)
+            left_out, _ = self._asked.get(f"{NEW}{kind}", ((), ""))
+            entry = RegisteredPlaylist(its.name, f"{NEW}{kind}", kind, source, left_out=left_out)
             yield Possible(entry, about(entry), made.get(kind))
         for era_set, file in eras.items():
             for era in music_eras_only(load_eras(file)):
@@ -171,19 +174,46 @@ class ProjectPlaylists:
                 return one
         raise NoSuchPlaylist("There is no such playlist to make")
 
+    def must_ask(self, built: Built) -> bool:
+        """Whether Spotify has to say first which of these songs it can play, before the playlist can be made."""
+        new = built.entry.id.startswith(NEW) and KINDS[built.entry.kind].only_playable
+        return new and self._asked.get(built.entry.id, ((), ""))[1] != built.version
+
+    def find_playable(self, playlist: str) -> None:
+        """Ask Spotify which songs of a playlist that isn't made yet (a made-up ID) it can play, and give the places of
+        the others to the next best. This holds until the program ends or the songs change. Changes nothing on Spotify.
+
+        Raises `ValueError` if it is made already, or doesn't leave out songs, and one of `client.PROBLEMS`.
+        """
+        with _asking:
+            one = self.possible_one(playlist)
+            if one.made or not KINDS[one.entry.kind].only_playable:
+                raise ValueError("There is nothing to ask for this playlist. Reload the page")
+            built = self.built(one.entry)
+            if not built.uris:
+                raise ValueError(built.problem or "There are no songs for this playlist")
+            entry = with_playable_songs(self._spotify(), built.entry, self._music, self._weights)
+            self._asked[playlist] = (entry.left_out, self.built(entry).version)
+
     def check(self, playlist: str) -> PlaylistCheck:
         """Compare the playlist with this ID with Spotify now, and keep the result. Changes nothing on Spotify.
+
+        If it only has songs Spotify can play, the registry keeps which those are now.
 
         Raises one of `client.PROBLEMS` if Spotify can't be asked, `ValueError` if the playlist's songs aren't known,
         and `NotSaved` if the result can't be kept.
         """
-        built = self.registered(playlist)
-        if not built.uris:
-            raise ValueError(built.problem or "There are no songs for this playlist")
         with _asking:
+            built = self.registered(playlist)
+            if not built.uris:
+                raise ValueError(built.problem or "There are no songs for this playlist")
             last = self.checks().get(playlist)
             sp = self._spotify()
             if self._is_own(sp, playlist):
+                entry = with_playable_songs(sp, built.entry, self._music, self._weights)
+                if entry.left_out != built.entry.left_out:
+                    self._save(entry)
+                    built = self.built(entry)
                 check = check_playlist(sp, playlist, built.uris, self._music, self._song_of)
                 if last and last.public:
                     check = replace(check, public=_is_public(sp, playlist))
@@ -215,11 +245,7 @@ class ProjectPlaylists:
                     self._forget(playlist, last)
                 raise ValueError("The playlist on Spotify changed since the check, so nothing was updated. Check again")
             # An era can have been renamed since; the registry follows, as with `refresh_playlists`
-            entries = self.entries()
-            current = [built.entry if entry.id == playlist else entry for entry in entries]
-            if current != entries:
-                with _saving(self._registry_file):
-                    save_registry(current, self._registry_file)
+            self._save(built.entry)
             # Before the change, so that whatever happens from here on, no check says what isn't true any more
             with _saving(self._checks_file):
                 self._forget(playlist, last)
@@ -247,6 +273,8 @@ class ProjectPlaylists:
             built = self.built(one.entry)
             if not built.uris or built.version != version:
                 raise ValueError("It would have other songs by now. Reload the page to see them")
+            if self.must_ask(built):
+                raise ValueError("First ask Spotify which of its songs can be played. Reload the page to do that")
             sp = self._spotify()
             wanted = playable_releases(sp, built.uris, self._music)
             made = create_registered_playlist(
@@ -261,6 +289,7 @@ class ProjectPlaylists:
                 require_private=False,
                 tracks=wanted,
                 songs=tuple(built.uris) if KINDS[one.entry.kind].pool else (),
+                left_out=one.entry.left_out,
             )
             assert made is not None  # only a dry run makes none
             done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made.id))
@@ -287,9 +316,15 @@ class ProjectPlaylists:
             # A new export can have made another release the one that stands for a song
             hand, dealt = ([self._song_of(uri) for uri in uris] for uris in (built.uris, built.entry.dealt))
             songs, before = next_hand(pool(built.entry, self._music, self._weights), hand, dealt)
-            new = replace(built.entry, songs=tuple(songs), dealt=tuple(before))
+            self._save(replace(built.entry, songs=tuple(songs), dealt=tuple(before)))
+
+    def _save(self, entry: RegisteredPlaylist) -> None:
+        """Keep a playlist that changed in the registry. Raises `NotSaved`."""
+        entries = self.entries()
+        current = [entry if one.id == entry.id else one for one in entries]
+        if current != entries:
             with _saving(self._registry_file):
-                save_registry([new if one.id == playlist else one for one in self.entries()], self._registry_file)
+                save_registry(current, self._registry_file)
 
     def _spotify(self) -> spotipy.Spotify:
         if self._demo:

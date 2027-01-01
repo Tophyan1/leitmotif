@@ -11,7 +11,8 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `start`, `end`: for "era", the era's dates when last looked up. They find the era again after it is renamed in the
   eras file; `source` then follows at the next refresh;
 - `songs`, `dealt`: for "got_away", the songs dealt last, which it keeps until you deal new ones, and those before them
-  that had their turn.
+  that had their turn;
+- `left_out`: for "life", the songs Spotify couldn't play when last asked, which others took the place of.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `writing.create_playlist`).
@@ -43,6 +44,7 @@ class RegisteredPlaylist:
     end: dt.date | None = None
     songs: tuple[str, ...] = ()
     dealt: tuple[str, ...] = ()
+    left_out: tuple[str, ...] = ()
 
     @property
     def eras_file(self) -> Path:
@@ -72,6 +74,7 @@ def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
                 end=as_date(r["end"]) if "end" in r else None,
                 songs=tuple(str(uri) for uri in r.get("songs", [])),
                 dealt=tuple(str(uri) for uri in r.get("dealt", [])),
+                left_out=tuple(str(uri) for uri in r.get("left_out", [])),
             )
             for r in tomllib.load(f).get("playlist", [])
         ]
@@ -82,7 +85,7 @@ def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE)
         {"name": e.name, "id": e.id, "kind": e.kind}
         | ({"source": e.source} if e.source else {})
         | {key: day for key, day in (("start", e.start), ("end", e.end)) if day}
-        | {key: list(uris) for key, uris in (("songs", e.songs), ("dealt", e.dealt)) if uris}
+        | {key: list(uris) for key, uris in (("songs", e.songs), ("dealt", e.dealt), ("left_out", e.left_out)) if uris}
         for e in entries
     ]
     tomlio.write(path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py).")

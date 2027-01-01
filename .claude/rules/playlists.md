@@ -35,9 +35,10 @@ paths:
   playlist should have other songs (`expected`).
 - `changing.py`: `ProjectPlaylists`: the playlists made and those that could be (`possible`, IDs from `new:`), what each should have now
   (`built`), and `check`, `update` and `make` by the rules of ADR 0013. No dry run: `update` needs the last check's time and `make` the
-  version that was shown. `deal` gives a playlist with a `pool` its next songs; it only changes the registry. The website only shows it; it has one as `library.playlists`.
+  version that was shown. `deal` gives a playlist with a `pool` its next songs; it only changes the registry. `find_playable` asks Spotify about the songs of an `only_playable` one before it is made, which `make` insists on (`must_ask`). The website only shows it; it has one as `library.playlists`.
 - `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
-  same song before a playlist is written.
+  same song before a playlist is written; songs without one stay, as they may come back. `not_playable` names those: kinds with `only_playable`
+  ("life") leave them out (`refresh.with_playable_songs`; kept as `left_out` in the registry). It asks Spotify each time, as the countries in the cache get old.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
   are rebuilt in place (keeping URL and visibility); `register_era_playlists` finds existing ones by name;
   an era renamed in its file is found by the dates kept in the registry (`current_era`, `find_registered`).

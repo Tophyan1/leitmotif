@@ -20,7 +20,7 @@ from leitmotif.playlists.registry import (
     register,
     save_registry,
 )
-from leitmotif.playlists.releases import playable_releases
+from leitmotif.playlists.releases import not_playable, playable_releases
 from leitmotif.playlists.writing import PlaylistDiff, StoppedPartway, create_playlist, update_playlist
 from leitmotif.scoring import listening_weights
 from leitmotif.songs import merge_releases
@@ -50,6 +50,20 @@ def with_its_songs(
     return replace(entry, songs=tuple(playlist_tracks_for(entry, history, weights)))
 
 
+def with_playable_songs(
+    sp: spotipy.Spotify, entry: RegisteredPlaylist, history: pd.DataFrame, weights: pd.Series | None = None
+) -> RegisteredPlaylist:
+    """`entry` leaving out what Spotify can't play in your country, if it is of a kind that does so. Starts from all
+    songs, so one that came back has its place again, and asks for each only once."""
+    if entry.kind not in KINDS or not KINDS[entry.kind].only_playable:
+        return entry
+    entry, asked = replace(entry, left_out=()), set[str]()
+    while new := [uri for uri in playlist_tracks_for(entry, history, weights) if uri not in asked]:
+        asked.update(new)
+        entry = replace(entry, left_out=(*entry.left_out, *not_playable(sp, new, history)))
+    return entry
+
+
 def create_registered_playlist(
     sp: spotipy.Spotify,
     history: pd.DataFrame,
@@ -63,24 +77,26 @@ def create_registered_playlist(
     require_private: bool = True,
     tracks: list[str] | None = None,
     songs: tuple[str, ...] = (),
+    left_out: tuple[str, ...] = (),
 ) -> RegisteredPlaylist | None:
     """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
 
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     `tracks` are its tracks if you have them already, from `playlist_tracks_for` and `playable_releases`; without them
-    they are worked out. `songs` are those dealt for it, which the registry then keeps. Returns its entry in the
+    they are worked out. `songs` are those dealt for it and `left_out` those Spotify can't play, which the registry then
+    keeps. Returns its entry in the
     registry. Raises `NotRegistered` if the playlist was made but the registry can't be saved; the playlist stays, and
     trying again would make a second one.
     """
     entries = load_registry(path)
     if registered := find_registered(entries, kind, source):
         raise ValueError(f"Already registered as {registered.name!r} ({registered.id}); use refresh_playlists")
-    entry = current_entry(RegisteredPlaylist(name, "", kind, source, songs=songs))
+    entry = current_entry(RegisteredPlaylist(name, "", kind, source, songs=songs, left_out=left_out))
     if tracks is None:
         if weights is None:
             weights = listening_weights(sp, history)
-        entry = with_its_songs(entry, history, weights)
+        entry = with_playable_songs(sp, with_its_songs(entry, history, weights), history, weights)
         tracks = playable_releases(sp, playlist_tracks_for(entry, history, weights), history)
     new = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
     if new is None:
@@ -114,7 +130,7 @@ def refresh_playlists(
     Without `weights`, plays are weighted by `scoring.listening_weights`.
 
     A playlist whose era was renamed keeps its own name. Unless it is a dry run, the registry takes over the era's
-    current name and dates.
+    current name and dates, and which songs Spotify can't play.
     """
     registered = load_registry(path)
     if names is not None and (missing := set(names) - {e.name for e in registered}):
@@ -123,6 +139,7 @@ def refresh_playlists(
     if weights is None and entries:
         weights = listening_weights(sp, history)
     plays = merge_releases(history) if entries else history
+    entries = [with_playable_songs(sp, e, plays, weights) for e in entries]
     rebuilt = []
     for e in entries:
         uris = playable_releases(sp, playlist_tracks_for(e, plays, weights), history)
