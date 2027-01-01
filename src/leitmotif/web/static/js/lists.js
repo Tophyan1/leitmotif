@@ -60,11 +60,13 @@ function useView() {
 
 function List({ page, kind }) {
   const [view, setView] = useView();
+  const canBeNew = kind === SONGS && page.period.kind !== "all"; // over all time, every song is
   // Sorting, filter and length come back with the browser's back button
-  const [list, setList] = useState(() => kept() ?? { sort: kind.sort, down: true, filter: "", length: STEP });
+  const [list, setList] = useState(() => kept() ?? { sort: kind.sort, down: true, filter: "", length: STEP, first: new URLSearchParams(location.search).has("first") });
   const change = (more) => setList((old) => ({ ...old, length: STEP, ...more }));
   useEffect(() => keep(list), [list, page]);
 
+  const onlyNew = canBeNew && list.first;
   const columns = useMemo(() => {
     const at = kind.columns.findIndex((column) => column.key === "plays");
     return page.times.length < 2 ? kind.columns : [...kind.columns.slice(0, at), shapeColumn(page), ...kind.columns.slice(at)];
@@ -74,9 +76,9 @@ function List({ page, kind }) {
   const shown = useMemo(() => {
     const wanted = plain(list.filter).split(/\s+/).filter(Boolean);
     const { compare } = kind.columns.find((column) => column.key === list.sort);
-    const found = searchable.filter(({ words }) => wanted.every((word) => words.includes(word)));
+    const found = searchable.filter(({ row, words }) => (!onlyNew || row.new) && wanted.every((word) => words.includes(word)));
     return found.sort((a, b) => (list.down ? compare(b.row, a.row) : compare(a.row, b.row))); // equals stay in the usual order
-  }, [searchable, list.filter, list.sort, list.down]);
+  }, [searchable, list.filter, list.sort, list.down, onlyNew]);
 
   const more = useRef(null);
   useEffect(() => {
@@ -93,10 +95,11 @@ function List({ page, kind }) {
       <label>Filter <input type="search" value=${list.filter} autocomplete="off" spellcheck=${false} onInput=${(event) => change({ filter: event.target.value })} /></label>
       <label>Sort by <select value=${list.sort} onChange=${(event) => sortBy(kind.columns.find((column) => column.key === event.target.value))}>
         ${kind.columns.map((column) => html`<option value=${column.key} selected=${column.key === list.sort}>${column.label}</option>`)}</select></label>
+      ${canBeNew && html`<label><input type="checkbox" checked=${list.first} onChange=${(event) => change({ first: event.target.checked })} /> First played in this period</label>`}
       <div class="views" role="group" aria-label="Show as">
         ${[["table", "Table"], ["grid", "Grid"]].map(([name, label]) => html`<button type="button" aria-pressed=${view === name} onClick=${() => setView(name)}>${label}</button>`)}
       </div>
-      <span class="count" role="status">${list.filter && `${number(shown.length)} of ${count(page.rows.length, kind.unit)}`}</span>
+      <span class="count" role="status">${(list.filter || onlyNew) && `${number(shown.length)} of ${count(page.rows.length, kind.unit)}`}</span>
     </div>
     ${kind === ARTISTS && html`<p class="note">A song counts in full for each of its artists, so together they have more hours than you listened.</p>`}
     ${view === "grid" ? kind.grid(rows.map(({ row }) => row)) : html`<table class="music">

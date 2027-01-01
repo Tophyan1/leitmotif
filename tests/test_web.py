@@ -632,7 +632,6 @@ def test_taste(tmp_path):
     assert names[:2] == ["A", "A"] and set(names[2:]) == {"B", "C"}
     new = page["new"]
     assert (new["since"], new["new"], new["discovered"], new["kept"]) == ("2023-01-01", 0.5, 2, 0)
-    assert [(song["uri"][-1], song["plays"]) for song in new["songs"]] == [("b", 14), ("c", 14)]
     assert new["parts"][0]["new"] == 0.5 and new["parts"][0]["period"] == "2024-01-01..2024-03-31"
     assert page["ages"]["now"] == [0.3333, 0, 0.6667] and page["dated"] == 0.75
     assert [(d["name"], d["plays"]) for d in page["decades"]] == [("1980s", 28), ("2020s", 14)]
@@ -641,6 +640,25 @@ def test_taste(tmp_path):
     assert first_year["new"] is None and first_year["discovered"] == 0
     everything = get(client, "taste")["new"]
     assert everything["new"] == 0.3333 and everything["discovered"] == 2
+
+
+def test_first_played_in_a_period(tmp_path):
+    """Also in the first year, when every song is new; not for all time or a single day."""
+    records = plays("a", 1, 5, year=2023) + plays("b", 2, 9, year=2023) + plays("a", 3, 9) + plays("c", 3, 4)
+    records += [play("2024-02-01T10:00:00Z", "d", ms=5_000), play("2024-03-09T10:00:00Z", "d")]
+    client = site(history_from(tmp_path, records))
+
+    def found(period):
+        first = overview(client, period)["first_played"]
+        return first and (first["count"], [(song["uri"][-1], song["plays"]) for song in first["songs"]])
+
+    assert found("2023") == (2, [("b", 9), ("a", 5)])
+    assert found("2024") == (2, [("c", 4), ("d", 1)])
+    assert found("2024-02") is None  # a play under 30 seconds doesn't count
+    assert found("2023-02-03..2023-02-20") is None  # first played before it
+    assert found("all") is None and found("2024-03-01..2024-03-01") is None
+    rows = get(client, "songs", period="2024")["rows"]
+    assert [(row["uri"][-1], row["new"]) for row in rows] == [("a", False), ("c", True), ("d", True)]
 
 
 def test_taste_without_music_or_details(client):

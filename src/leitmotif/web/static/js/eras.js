@@ -3,7 +3,7 @@ import { Alike } from "./alike.js";
 import { useTone } from "./colour.js";
 import { count, day, hours, html, Link, number, useState } from "./lib.js";
 import { Picker, span } from "./periods.js";
-import { compared, Defining, Facts, facts, Listening, Mosaic, PlainHead } from "./shared.js";
+import { compared, Defining, Facts, facts, FirstPlayed, Listening, Mosaic, PlainHead } from "./shared.js";
 import { Artists, By, Picture, SongLink, SongList } from "./songs.js";
 
 export function EraHead({ page, choices, go }) {
@@ -40,6 +40,7 @@ export function EraOverview({ page, go }) {
       <div><h2>Most played songs</h2><${SongList} songs=${songs} /></div>
       <div><h2>Most time with</h2><${Artists} grid artists=${artists} /></div>
     </section>
+    <${FirstPlayed} page=${page} />
     <${Listening} page=${page} go=${go} />`;
 }
 

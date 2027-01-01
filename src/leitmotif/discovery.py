@@ -68,7 +68,7 @@ class Discoveries:
 
     new: float | None  # the share of plays within 90 days of discovering the song
     kept: float | None  # the share of the songs you played again more than 90 days later, of those that can be judged
-    songs: pd.DataFrame  # those discovered then, most played then first: uri, name, artist, plays
+    songs: int  # discovered then
 
 
 def discoveries(plays: pd.DataFrame, chosen: pd.Series) -> Discoveries:
@@ -79,16 +79,17 @@ def discoveries(plays: pd.DataFrame, chosen: pd.Series) -> Discoveries:
     then = plays[chosen & (plays["started"] >= warmed_up(plays))]
     found = then.loc[then["started"] == then["discovered"], "spotify_track_uri"].unique()
     kept = _kept(plays).reindex(found).dropna()
-    songs = (
-        then[then["spotify_track_uri"].isin(found)]
-        .groupby("spotify_track_uri")
-        .agg(name=(TITLE, "first"), artist=(ARTIST, "first"), plays=("started", "size"))
-        .sort_values("plays", ascending=False, kind="stable")
-        .reset_index()
-    )
     return Discoveries(
-        new=float(_new(then).mean()) if len(then) else None, kept=float(kept.mean()) if len(kept) else None, songs=songs
+        new=float(_new(then).mean()) if len(then) else None,
+        kept=float(kept.mean()) if len(kept) else None,
+        songs=len(found),
     )
+
+
+def first_plays(plays: pd.DataFrame) -> "pd.Series[pd.Timestamp]":
+    """Per song (URI) of the `song_plays`: when you discovered it, also in the first 12 months."""
+    first: pd.Series[pd.Timestamp] = plays.groupby("spotify_track_uri")["discovered"].first()
+    return first
 
 
 def _new(plays: pd.DataFrame) -> pd.Series:

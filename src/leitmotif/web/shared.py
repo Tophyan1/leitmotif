@@ -34,6 +34,12 @@ def numbers_of(plays: pd.DataFrame) -> Numbers:
     )
 
 
+def first_played(library: Library, period: Period) -> set[str]:
+    """The songs you had never played before `period`, but did in it."""
+    first = library.first_plays
+    return set(first.index[period.contains(first)])
+
+
 def days_covered(library: Library, period: Period) -> int:
     """How many days of `period` the history covers."""
     first = library.regular if period.kind == "all" else library.first  # not the stray plays before

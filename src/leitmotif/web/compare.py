@@ -84,7 +84,7 @@ def _figures(
     every = library.song_plays
     new = [discoveries(every, period.contains(every["started"])) for period in periods]
     whole = [pd.Timestamp(period.start) >= library.warmed_up for period in periods]  # else some songs weren't counted
-    found = [len(n.songs) * s if w else None for n, s, w in zip(new, scale, whole, strict=True)]
+    found = [n.songs * s if w else None for n, s, w in zip(new, scale, whole, strict=True)]
     skipped = [(skipped_shares(library, side) or [None])[0] for side in plays]
     varied = [variety_of(side) for side in plays]
     return [

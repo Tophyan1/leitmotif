@@ -218,6 +218,7 @@ main > section { padding: 44px var(--gutter) 8px; }
 .tools input, .tools select, .views button, .on-page :is(button, select, input) { min-height: 40px; padding: 4px 14px; border: 1px solid var(--muted); border-radius: 99px; background: var(--page); }
 .tools label { display: flex; gap: 10px; align-items: center; }
 .tools input { width: 220px; }
+.tools input[type="checkbox"] { width: 18px; min-height: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .views { display: flex; gap: 6px; }
 .views [aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
 .count { color: var(--muted); }

@@ -10,7 +10,7 @@ from typing import Any
 import pandas as pd
 
 from leitmotif.credits import credited, written_as
-from leitmotif.discovery import regular_since, song_plays, warmed_up
+from leitmotif.discovery import first_plays, regular_since, song_plays, warmed_up
 from leitmotif.eras import DETECTED_ERAS_FILE, ERAS_FILE, Era, load_eras
 from leitmotif.export import ARTIST, TITLE, counted
 from leitmotif.genres import artist_genres
@@ -158,6 +158,11 @@ class Library:
     def song_plays(self) -> pd.DataFrame:
         """`discovery.song_plays` of the whole history."""
         return self.once("song plays", lambda: song_plays(self.music))
+
+    @property
+    def first_plays(self) -> "pd.Series[pd.Timestamp]":
+        """When each song (by URI) was first played for at least 30 seconds, in the whole history."""
+        return self.once("first plays", lambda: first_plays(self.song_plays))
 
     @property
     def warmed_up(self) -> pd.Timestamp:

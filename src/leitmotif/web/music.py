@@ -27,7 +27,7 @@ from leitmotif.web.models import (
     Unit,
 )
 from leitmotif.web.periods import period_info
-from leitmotif.web.shared import bars, shown_days, unit_starts
+from leitmotif.web.shared import bars, first_played, shown_days, unit_starts
 
 Kind = Literal["song", "artist"]
 TOP_SONGS = 10
@@ -196,7 +196,8 @@ def _times(library: Library, period: Period) -> tuple[Unit, pd.DatetimeIndex]:
 def _listed_songs(library: Library, period: Period) -> list[SongRow]:
     rows = _songs(library, _table(library, period, "song"))
     over_time = plays_over_time(library.plays(period), "spotify_track_uri", _times(library, period)[1])
-    return [row.model_copy(update={"over_time": over_time.get(row.uri, [])}) for row in rows]
+    new = first_played(library, period)
+    return [row.model_copy(update={"over_time": over_time.get(row.uri, []), "new": row.uri in new}) for row in rows]
 
 
 def _listed_artists(library: Library, period: Period) -> list[ArtistRow]:

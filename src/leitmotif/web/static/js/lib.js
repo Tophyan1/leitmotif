@@ -61,9 +61,9 @@ function current() {
   const query = new URLSearchParams(location.search);
   return { path: location.pathname, period: query.get("period") ?? "all", id: query.get("id") ?? "" };
 }
-/** `id` is the song or artist that some pages are about. The characters in period IDs stay readable. */
-export function addressOf(path, period, id = "") {
-  const query = [id && `id=${encodeURIComponent(id)}`, period !== "all" && `period=${encodeURIComponent(period).replaceAll("%3A", ":")}`];
+/** `id` is the song or artist that some pages are about, `first` ticks the box for songs first played then. The characters in period IDs stay readable. */
+export function addressOf(path, period, id = "", first = false) {
+  const query = [id && `id=${encodeURIComponent(id)}`, period !== "all" && `period=${encodeURIComponent(period).replaceAll("%3A", ":")}`, first && "first=1"];
   return [path, query.filter(Boolean).join("&")].filter(Boolean).join("?");
 }
 
@@ -72,9 +72,9 @@ let scroll = null; // where to be once the next page is there; null: stay
 const remember = (more) => history.replaceState({ ...history.state, ...more }, "");
 
 /** Goes to another period, page or song. Without a path, only the period changes. */
-export function go(period, to, id = "") {
+export function go(period, to, id = "", first = false) {
   const now = current();
-  const address = to ? addressOf(to, period, id) : addressOf(now.path, period, now.id);
+  const address = to ? addressOf(to, period, id, first) : addressOf(now.path, period, now.id);
   if (address === addressOf(now.path, now.period, now.id)) return;
   remember({ scroll: scrollY });
   history.pushState(null, "", address);
@@ -109,13 +109,13 @@ export function restoreScroll() {
 }
 
 /** A link within the site, that keeps the period unless it has its own. Opening it in a new tab works as usual. */
-export function Link({ to, period = current().period, id, children, ...rest }) {
+export function Link({ to, period = current().period, id, first, children, ...rest }) {
   const click = (event) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    go(period, to, id);
+    go(period, to, id, first);
   };
-  return html`<a href=${addressOf(to, period, id)} onClick=${click} ...${rest}>${children}</a>`;
+  return html`<a href=${addressOf(to, period, id, first)} onClick=${click} ...${rest}>${children}</a>`;
 }
 
 /** Lower case without accents, to compare names; the same rule as `plain` in lookup.py. */

@@ -323,7 +323,13 @@ def test_the_story_of_a_year(page, address):
         first["x"] + first["width"] <= second["x"] and second["width"] > first["width"]
     )  # January to May, then to December
     headings = page.locator("main h2").all_text_contents()
-    assert headings[:4] == ["Through the year", "Most played songs", "Songs that define it", "Most time with"]
+    assert headings[:5] == [
+        "Through the year",
+        "Most played songs",
+        "First played in 2023",
+        "Songs that define it",
+        "Most time with",
+    ]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     story.get_by_role("link", name="Winter songs").click()
     expect(page.locator("h1")).to_have_text("Winter songs")
@@ -557,7 +563,6 @@ def test_taste(page, address):
         expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
     page.locator(".genres button").first.click()
     expect(page.locator(".genres .faces li")).to_have_count(4)
-    expect(page.get_by_role("heading", name="Most played songs you discovered then")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     page.locator(".genre-years").get_by_role("link", name="2023").click()
     expect(page.get_by_label("Period", exact=True)).to_have_value("2023")
@@ -814,6 +819,26 @@ def test_comebacks_and_this_week(page, other_site):
     expect(rows).to_have_text(["Song more", "Song back"])
     page.get_by_role("button", name="Picked by you").click()
     expect(rows).to_have_text(["Song back"])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+
+def test_songs_first_played_in_a_period(page, other_site):
+    """From the period's page to the whole list, which goes back to every song without the box."""
+    new = [play(f"2024-05-{n + 1:02}T10:00:00Z", f"n{n}") for n in range(12)]
+    address = other_site([*plays("old", 1, 28, year=2023), *plays("old", 6, 9), *new])
+    page.goto(f"{address}/?period=2024")
+    section = page.locator("section", has=page.get_by_role("heading", name="First played in 2024"))
+    expect(section.locator("li")).to_have_count(8)
+    section.get_by_role("link", name="All 12 songs").click()
+    box = page.get_by_label("First played in this period")
+    expect(box).to_be_checked()
+    expect(page.get_by_role("status")).to_have_text("12 of 13 songs")
+    expect(page.locator(".music tbody tr")).to_have_count(12)
+    box.uncheck()
+    expect(page.locator(".music tbody tr")).to_have_count(13)
+    page.get_by_role("button", name="All time").click()
+    expect(page.locator(".music tbody tr")).to_have_count(13)
+    expect(box).to_have_count(0)  # every song is, over all time
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 

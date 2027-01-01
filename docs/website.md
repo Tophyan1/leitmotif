@@ -20,7 +20,7 @@ the title. Faint gaps between the eras on the strip are periods that fit no era.
   calendar: press a day to see it song by song.
 - **Timeline:** the songs you couldn't stop playing, and what became of them in the year after
 - **Eras:** your eras, each with a page of its own, and which of them sound alike
-- **Songs** and **Artists:** everything you played. Each song and artist has a page, also found through the search (press `/`).
+- **Songs** and **Artists:** everything you played. "First played in this period" leaves only the songs you had never played before. Each song and artist has a page, also found through the search (press `/`).
 - **Habits:** when, on what and how you listen
 - **Taste:** genres, who ruled when, variety, songs new to you, comebacks and the age of the music
 - **Compare:** two periods beside each other

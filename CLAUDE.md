@@ -104,7 +104,7 @@ The owner is the main user, but the repo is public: anyone may clone it and run 
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
 - `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
   `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
-  discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`; `layers` (plays per year their song was discovered in; the first year has all before it too) and `still_played`. Release dates come from
+  discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`; `layers` (plays per year their song was discovered in; the first year has all before it too) and `still_played`; `first_plays` (when you discovered each song, first 12 months included). Release dates come from
   `metadata.cached_recordings`; fetches nothing. `regular_since` is the one rule for when regular listening began: the first month with 20 plays of ≥ 30 s.
 - `genres.py`: `top_genres`, `alike` (genres with ≥ 80 % of their listening in common), `distinct_genres` (those in one row),
   `genre_years` (the top 3 of any year) and `known_share`, from the genres of a play's artists (`artist_genres`, from the

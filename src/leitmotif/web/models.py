@@ -299,6 +299,7 @@ class SongRow(Song):
     first: str  # play in the period, as `last`
     last: str
     over_time: list[int] = []  # only in lists: the plays from each of their `times`
+    new: bool = False  # only in lists: whether you first played it in their period
 
 
 class ArtistRow(Artist):
@@ -503,7 +504,6 @@ class NewSongs(BaseModel):
     new: float | None  # null if nothing in the period counts
     discovered: int
     kept: float | None
-    songs: list[Song]  # discovered in the period, with their plays in it
     parts: list[NewPart]
 
 
@@ -715,6 +715,13 @@ class Guess(BaseModel):
     questions: list[Question]
 
 
+class FirstPlayed(BaseModel):
+    """Songs you had never played before the period, also in the first year of listening, when most are."""
+
+    count: int
+    songs: list[Song]  # the most played ones in it
+
+
 class Overview(BaseModel):
     """`numbers` is null if there was no music in the period; the rest is empty then."""
 
@@ -726,6 +733,7 @@ class Overview(BaseModel):
     week: list[list[int]] | None  # plays per weekday, from Monday, and hour in local time
     songs: list[Song]
     artists: list[Artist]
+    first_played: FirstPlayed | None = None  # null if there are none, for all time and for single days
     era: EraStory | None = None  # only for eras
     year: YearStory | None = None  # only for years
     day: DayStory | None = None  # only for single days
