@@ -21,7 +21,7 @@ on this page show an invented listener: the artists, songs, plays and covers are
   everything, a year, a month, an era or any dates. A year also has its favourite of each month and the songs that define it.
 - **Calendar and single days:** *what did I play that day?* Every day is a square, darker for more music. Press one to see
   that day song by song, with its sessions.
-- **This week in every year:** *what was I playing at this time of year?* The song you played most in this week of each year.
+- **This week in other years:** *what was I playing at this time of year?* The song you played most in this week of each earlier year.
 - **Songs and artists:** *how long has this been a favourite?* Lists of everything you played, to sort and filter. Each song and
   artist you played a few times has a page: plays per month, its best 90 days, when it reached 10, 50 or 100 plays, and its share of each era.
 - **Search:** finds a song or artist, whatever the accents or capitals.

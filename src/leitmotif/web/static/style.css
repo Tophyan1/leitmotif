@@ -408,7 +408,7 @@ h3 { margin: 0 0 16px; font: 900 19px/1.2 var(--display); }
 .log .on { background: var(--soft); }
 .log a { text-decoration: none; }
 .log a:hover { text-decoration: underline; }
-/* This week in every year */
+/* This week in other years */
 .week-years { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 20px 14px; }
 .week-years li { max-width: 220px; }
 .week-years h3 { margin: 0 0 8px; }

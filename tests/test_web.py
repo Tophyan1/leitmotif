@@ -204,13 +204,31 @@ def test_this_week_in_every_year(client, monkeypatch):
     monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 2, 26))  # a Thursday
     week = overview(client, "all")["this_week"]
     assert (week["first"], week["last"]) == ("2026-02-23", "2026-03-01")
-    assert [(one["year"], one["covered"], one["song"] and one["song"]["plays"]) for one in week["years"]] == [
-        (2023, True, 7), (2024, True, 12), (2025, False, None),
-    ]  # fmt: skip
+    # Not 2025, which the export doesn't reach
+    assert [(one["label"], one["song"]["plays"]) for one in week["years"]] == [("2023", 7), ("2024", 12)]
     assert week["years"][0]["period"] == "2023-02-23..2023-03-01" and week["years"][0]["minutes"] == 23
     assert overview(client, "2023")["this_week"] is None
     monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2026, 7, 1))
     assert overview(client, "all")["this_week"] is None  # never any music then
+
+
+def test_this_week_leaves_out_the_current_year(client, monkeypatch):
+    monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2024, 2, 26))
+    assert [one["label"] for one in overview(client, "all")["this_week"]["years"]] == ["2023"]
+
+
+def test_this_week_at_new_year(tmp_path, monkeypatch):
+    """On 1 January the week began last year: that one is the current week, and the others say both years."""
+    records = [record for year in (2021, 2022, 2023) for record in plays("a", 12, 31, year=year)]
+    client = site(history_from(tmp_path, [*records, *plays("b", 1, 20, year=2024)]))
+    monkeypatch.setattr("leitmotif.web.overview.today", lambda: dt.date(2025, 1, 1))  # the week of 30 December 2024
+    years = overview(client, "all")["this_week"]["years"]
+    assert [(one["label"], one["period"]) for one in years] == [
+        ("2021/22", "2021-12-30..2022-01-05"),
+        ("2022/23", "2022-12-30..2023-01-05"),
+        ("2023/24", "2023-12-30..2024-01-05"),
+    ]
+    assert [one["song"]["name"] for one in years] == ["Song a", "Song a", "Song b"]
 
 
 def test_this_week_in_a_leap_year(client, monkeypatch):

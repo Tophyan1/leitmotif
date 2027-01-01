@@ -16,7 +16,7 @@ the title. Faint gaps between the eras on the strip are periods that fit no era.
 ## Pages
 
 - **Overview:** numbers, top songs and artists, and when you listened. A year also shows its eras, the top song and artist
-  of each month and the songs that define it. All time has this week in every year, a soundtrack with a cover per month, and a
+  of each month and the songs that define it. All time has this week in other years, a soundtrack with a cover per month, and a
   calendar: press a day to see it song by song.
 - **Timeline:** the songs you couldn't stop playing, and what became of them in the year after
 - **Eras:** your eras, each with a page of its own, and which of them sound alike
