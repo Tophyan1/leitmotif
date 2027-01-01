@@ -1,6 +1,6 @@
 [project]
 name = "leitmotif"
-version = "0.2.0"
+version = "0.3.0"
 description = "The eras of your life, from your Spotify history"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.1"
