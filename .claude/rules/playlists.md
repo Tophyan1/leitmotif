@@ -55,7 +55,7 @@ paths:
   (versions merged), in time order; no limit.
 - `life_in_songs.py`: `life_in_songs(history, eras, weights)`: 50 places shared equally over the eras (≥ 5), one song per artist (more only to fill it), by era score;
   in the order of the eras, and of each song's best week in its era.
-- `found_in.py`: `found_in(history, year)`: songs first played that year by plays since (≥ 5), 50 songs, no limit per artist; `years_found`: years that fill one.
+- `found_in.py`: `found_in(history, year)`: songs first played that year by plays since (≥ 5), ≤ 5 per artist, 50 songs; `years_found`: years that fill one.
 - `got_away.py`: `got_away(history, eras, weights)`: the pool: 3–12 plays, heard to the end on ≥ 3 days, ≤ 20 % skipped, silent for 12 months, in no
   era playlist, Rediscover or Evergreens. `next_hand` deals 50 at random, ≤ 2 per artist, none twice until all were dealt (ADR 0017). The entry in the
   registry has the hand (`songs`) and those before it (`dealt`); a new export doesn't change a hand.

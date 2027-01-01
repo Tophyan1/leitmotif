@@ -67,7 +67,7 @@ def test_seasonal():
 
 
 def test_found_in():
-    assert defaults(found_in.found_in, "min_plays", "limit") == (5, 50)
+    assert defaults(found_in.found_in, "min_plays", "max_per_artist", "limit") == (5, 5, 50)
 
 
 def test_life_in_songs():
