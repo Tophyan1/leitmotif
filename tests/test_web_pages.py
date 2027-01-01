@@ -1164,6 +1164,41 @@ def test_updating_and_making_a_playlist(page, address, monkeypatch):
     assert len(account.created) == 1
 
 
+def test_dealing_new_songs(page, tmp_path, monkeypatch):
+    account = FakeSpotify(ignore_private=True)
+    monkeypatch.setattr("leitmotif.playlists.changing.spotify_client", account.client)
+    old = [
+        r | {"ts": r["ts"].replace("T10", f"T{n % 24:02}")}
+        for n in range(60)
+        for r in plays(f"s{n}", 3, 5, f"A{n}", 2022)
+    ]
+    eras.save_eras([era("Now", "2024-01-01", "2024-02-01")], tmp_path / "eras.toml")
+    history = history_from(tmp_path, [*old, *plays("now", 1, 25)])
+    library = Library(history, {"detected": tmp_path / "eras.toml"}, tmp_path / "registry.toml")
+    with running(library) as address:
+        page.goto(f"{address}/playlists")
+        expect(page.locator("h2")).to_have_text(["Found in a year", "Not made yet"])
+        expect(page.locator(".cards li", has_text="Found in 2022")).to_contain_text("Not made yet")
+        page.get_by_role("link", name="The ones that got away").click()
+        expect(page.get_by_role("button", name="Deal 50 new songs")).to_have_count(0)  # there is one to make first
+        page.get_by_role("button", name="Make playlist").click()
+        page.get_by_role("button", name="Yes, make it").click()
+        rows = page.locator(".music tbody tr")
+        expect(page.get_by_role("status")).to_contain_text("up to date")
+        expect(rows).to_have_count(50)
+        before = account.uris("new0")
+        page.get_by_role("button", name="Deal 50 new songs").click()
+        expect(rows).to_have_count(10)
+        expect(page.get_by_role("status")).to_contain_text("check again")
+        assert account.uris("new0") == before
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+        page.get_by_role("button", name="Check", exact=True).click()
+        page.get_by_role("button", name="Update").click()
+        page.get_by_role("button", name="Yes, update").click()
+        expect(page.get_by_role("status")).to_contain_text("up to date now")
+        assert len(account.uris("new0")) == 10 and not set(account.uris("new0")) & set(before)
+
+
 def test_a_playlist_made_but_not_registered_is_not_called_unmade(browser, address, monkeypatch):
     def in_use(*args):
         raise PermissionError("in use")
@@ -1553,7 +1588,11 @@ def test_the_demo(page, monkeypatch):
         expect(page.get_by_role("link", name="Open in Spotify")).to_have_count(0)  # it isn't there
         answer = requests.post(f"{address}/api/check?id=demo0", headers={"Origin": address}, timeout=30)
         assert (answer.status_code, "This is a demo" in answer.json()["detail"]) == (503, True)
-        possible = next(one.entry for one in library.playlists.possible() if not one.made)
+        possible = next(
+            one.entry
+            for one in library.playlists.possible()
+            if not one.made and library.playlists.built(one.entry).uris
+        )
         version = library.playlists.built(possible).version
         query = {"id": possible.id, "version": version}
         answer = requests.post(f"{address}/api/make", params=query, headers={"Origin": address}, timeout=30)

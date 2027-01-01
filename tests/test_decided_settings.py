@@ -11,7 +11,7 @@ import pytest
 from leitmotif import era_ranking, scoring
 from leitmotif.detection.coherent_eras import coherent_eras, similarity_matrix, weekly_profiles
 from leitmotif.detection.runs import DetectionParams
-from leitmotif.playlists import evergreens, long_obsessions, rediscover, seasonal
+from leitmotif.playlists import evergreens, found_in, got_away, life_in_songs, long_obsessions, rediscover, seasonal
 
 
 def defaults(function, *names):
@@ -64,6 +64,20 @@ def test_long_obsessions():
 def test_seasonal():
     names = ("min_years", "min_year_plays", "min_lift", "max_per_artist", "limit")
     assert defaults(seasonal.seasonal_ranking, *names) == (2, 2.0, 1.2, 2, 50)
+
+
+def test_found_in():
+    assert defaults(found_in.found_in, "min_plays", "max_per_artist", "limit") == (5, 5, 50)
+
+
+def test_life_in_songs():
+    assert defaults(life_in_songs.life_in_songs, "limit", "min_eras") == (50, 5)
+
+
+def test_got_away():  # ADR 0017
+    assert (got_away.MIN_PLAYS, got_away.MAX_PLAYS, got_away.MIN_DAYS) == (3, 12, 3)
+    assert (got_away.HEARD, got_away.MAX_SKIPPED, got_away.QUIET_MONTHS) == (0.8, 0.2, 12)
+    assert (got_away.PLAYLIST_LENGTH, got_away.MAX_PER_ARTIST) == (50, 2)
 
 
 @pytest.mark.parametrize(

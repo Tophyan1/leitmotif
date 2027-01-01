@@ -16,6 +16,7 @@ from leitmotif.client import PROBLEMS, OnlyADemo, spotify_client
 from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.periods import era_id
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
+from leitmotif.playlists.got_away import next_hand
 from leitmotif.playlists.kinds import KINDS
 from leitmotif.playlists.reading import own_playlists, playlist_items
 from leitmotif.playlists.refresh import create_registered_playlist, playlist_tracks_for
@@ -98,6 +99,7 @@ class ProjectPlaylists:
         self._checks_file = checks_file
         self._demo = demo
         self._built: dict[tuple[RegisteredPlaylist, int], Built] = {}
+        self._sources: dict[str, list[str]] = {}
         self._own: set[str] = set()  # the IDs of the playlists in the account
         self._own_until = 0.0  # by `time.monotonic`
 
@@ -149,9 +151,18 @@ class ProjectPlaylists:
                 )
                 yield Possible(entry, era.description or about(entry), find_registered(entries, "era", source))
         for kind, its in KINDS.items():
-            for source in its.sources:
-                entry = RegisteredPlaylist(source, f"{NEW}{kind}:{source}", kind, source)
+            for source in self._sources_of(kind):
+                entry = RegisteredPlaylist(its.name_of(source), f"{NEW}{kind}:{source}", kind, source)
                 yield Possible(entry, about(entry), find_registered(entries, kind, source))
+
+    def _sources_of(self, kind: str) -> list[str]:
+        """What there can be a playlist of this kind for, besides eras."""
+        its = KINDS[kind]
+        if not its.sources_in:
+            return list(its.sources)
+        if kind not in self._sources:
+            self._sources[kind] = its.sources_in(self._music)
+        return self._sources[kind]
 
     def possible_one(self, playlist: str) -> Possible:
         """The one with this made-up ID."""
@@ -189,8 +200,8 @@ class ProjectPlaylists:
         since; `NotSaved` if the registry or the check can't be saved first, which changes nothing on Spotify either;
         `StoppedPartway` if Spotify stops answering halfway; and one of `client.PROBLEMS` if it can't be asked at all.
         """
-        built = self.registered(playlist)
         with _asking:
+            built = self.registered(playlist)
             last = self.checks().get(playlist)
             if not last or last.checked != checked or last.gone or last.expected != built.uris:
                 raise ValueError("This isn't the last check any more. Check again to see what would change now")
@@ -249,12 +260,36 @@ class ProjectPlaylists:
                 dry_run=False,
                 require_private=False,
                 tracks=wanted,
+                songs=tuple(built.uris) if KINDS[one.entry.kind].pool else (),
             )
             assert made is not None  # only a dry run makes none
             done = PlaylistCheck(now(), built.uris, wanted, found=wanted, public=_is_public(sp, made.id))
             with suppress(OSError):  # the playlist is there and registered; it only counts as not checked yet
                 save_check(made.id, done, self._checks_file)
         return made
+
+    def deal(self, playlist: str, version: str) -> None:
+        """Give a playlist with a random hand of songs the next ones. Only the registry changes, and nothing on Spotify:
+        that takes a check and an update, as always.
+
+        `version` is the `Built.version` that was shown, so that pressing twice deals once. Raises `ValueError` if it
+        has other songs by now, or if there are no others to deal, and `NotSaved`.
+        """
+        with _asking:
+            built = self.registered(playlist)
+            pool = KINDS[built.entry.kind].pool if built.entry.kind in KINDS else None
+            if not pool:
+                raise ValueError("This playlist isn't dealt: its songs follow from your history")
+            if built.problem:
+                raise ValueError(built.problem)
+            if built.version != version:
+                raise ValueError("It has other songs by now. Reload the page to see them")
+            # A new export can have made another release the one that stands for a song
+            hand, dealt = ([self._song_of(uri) for uri in uris] for uris in (built.uris, built.entry.dealt))
+            songs, before = next_hand(pool(built.entry, self._music, self._weights), hand, dealt)
+            new = replace(built.entry, songs=tuple(songs), dealt=tuple(before))
+            with _saving(self._registry_file):
+                save_registry([new if one.id == playlist else one for one in self.entries()], self._registry_file)
 
     def _spotify(self) -> spotipy.Spotify:
         if self._demo:

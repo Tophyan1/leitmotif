@@ -47,7 +47,7 @@ from leitmotif.web.models import (
 from leitmotif.web.music import artist_page, artists_page, search, song_page, songs_page
 from leitmotif.web.overview import history_choices, overview_of
 from leitmotif.web.places import places_of
-from leitmotif.web.playlists import check_of, make, playlist_page, playlists_page, update
+from leitmotif.web.playlists import check_of, deal, make, playlist_page, playlists_page, update
 from leitmotif.web.records import records_of
 from leitmotif.web.taste import taste_of
 from leitmotif.web.timeline import timeline_of
@@ -195,6 +195,11 @@ def create_app(library: Library) -> FastAPI:
     def make_playlist(id: str, version: str) -> Made:
         with _in_words():
             return make(library, id, version)
+
+    @app.post("/api/deal")
+    def deal_songs(id: str, version: str) -> PlaylistPage:
+        with _in_words():
+            return deal(library, id, version)
 
     @app.get("/api/search")
     def find(text: str) -> Found:

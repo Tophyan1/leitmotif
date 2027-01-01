@@ -40,7 +40,11 @@ you press "Show countries".
 
 The Playlists page lists the playlists you made with this project and the songs each should have now. Press "Check" to compare one
 with Spotify: it shows which songs an update would add, remove or replace, and "Update" then makes those changes. "Not made
-yet" has playlists it can still make for you, such as one per era or season.
+yet" has playlists it can still make for you, such as one per era or season. "Found in a year" has one for each year with enough
+songs, whether it is made yet or not.
+
+"The ones that got away" has 50 random songs of many, and keeps them until you press "Deal 50 new songs". That only chooses them:
+check and update to put them on Spotify.
 
 - Nothing on Spotify changes until you confirm it, and the website never deletes a playlist.
 - New playlists are public, as Spotify ignores the setting. You can make them private in the Spotify app.

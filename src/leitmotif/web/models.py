@@ -239,6 +239,7 @@ class PlaylistCard(BaseModel):
 
     id: str
     made: bool
+    deals: bool  # has a random hand of songs, and can be given new ones
     name: str
     about: str
     song_count: int

@@ -17,7 +17,7 @@ them, such as one playlist per era of your life. Everything runs locally, with y
 - **Obsessions:** the songs you couldn't stop playing, and whether they burnt out or stayed.
 - **Any day, month or year:** top songs and artists, habits, taste and personal records.
 - **For fun:** your history as a film, and a game in which you guess the year.
-- **Playlists:** one per era, songs to rediscover, evergreens and seasons.
+- **Playlists:** one per era, your life in 50 songs, songs to rediscover, evergreens, finds of each year and seasons.
 
 ![The timeline of an invented listener: the songs they couldn't stop playing, era by era](docs/images/timeline.png)
 

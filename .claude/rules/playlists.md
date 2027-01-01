@@ -7,6 +7,9 @@ paths:
   - "tests/test_cleanup.py"
   - "tests/test_decided_settings.py"
   - "tests/test_evergreens.py"
+  - "tests/test_found_in.py"
+  - "tests/test_got_away.py"
+  - "tests/test_life_in_songs.py"
   - "tests/test_long_obsessions.py"
   - "tests/test_rediscover.py"
   - "tests/test_registry.py"
@@ -21,6 +24,7 @@ paths:
 `playlists/`: a new playlist kind goes here: its ranking in a module of its own, and a line in `kinds.KINDS`.
 
 - `kinds.py`: `KINDS`: per kind its ranking, description, and whether it is made from an eras file; the only list of kinds, also for the website.
+  `sources_in` for those offered by what is in the history (years), `section` for a heading of their own, `pool` for a random hand that the registry keeps.
 - `writing.py`: `create_playlist`, `create_era_playlists`
   (`dry_run=True` by default; computes weights when ranking by score). Spotify's API ignores `public=False` (on
   create and on change), so private playlists raise unless `require_private=False`; then make them private in the app.
@@ -31,7 +35,7 @@ paths:
   playlist should have other songs (`expected`).
 - `changing.py`: `ProjectPlaylists`: the playlists made and those that could be (`possible`, IDs from `new:`), what each should have now
   (`built`), and `check`, `update` and `make` by the rules of ADR 0013. No dry run: `update` needs the last check's time and `make` the
-  version that was shown. The website only shows it; it has one as `library.playlists`.
+  version that was shown. `deal` gives a playlist with a `pool` its next songs; it only changes the registry. The website only shows it; it has one as `library.playlists`.
 - `releases.py`: `playable_releases(sp, uris, history)` swaps tracks unavailable in your country for another release of the
   same song before a playlist is written.
 - `registry.py`: git-ignored `data/playlists.toml` maps playlists to what builds them (`kind`, `source`), so they
@@ -49,6 +53,12 @@ paths:
   eras, played in the export's last 12 months, ≤ 2 per artist, 75 songs (ADR 0006).
 - `long_obsessions.py`: `long_obsessions(history, weights)`: songs with ≥ 30 weighted plays in their best 90 days
   (versions merged), in time order; no limit.
+- `life_in_songs.py`: `life_in_songs(history, eras, weights)`: 50 places shared equally over the eras (≥ 5), one song per artist (more only to fill it), by era score;
+  in the order of the eras, and of each song's best week in its era.
+- `found_in.py`: `found_in(history, year)`: songs first played that year by plays since (≥ 5), ≤ 5 per artist, 50 songs; `years_found`: years that fill one.
+- `got_away.py`: `got_away(history, eras, weights)`: the pool: 3–12 plays, heard to the end on ≥ 3 days, ≤ 20 % skipped, silent for 12 months, in no
+  era playlist, Rediscover or Evergreens. `next_hand` deals 50 at random, ≤ 2 per artist, none twice until all were dealt (ADR 0017). The entry in the
+  registry has the hand (`songs`) and those before it (`dealt`); a new export doesn't change a hand.
 - `seasonal.py`: `SEASONS` (name → months), `seasonal_ranking(history, months, weights)`: lift within each year × summed
   yearly log volume; ≥ 2 years with ≥ 2 weighted plays, lift ≥ 1.2, ≤ 2 per artist, up to 50 songs.
 - `cleanup.py`: `cleanup_report(sp, history, names=None)`: per own playlist, songs you keep skipping (`song_skips`: forward

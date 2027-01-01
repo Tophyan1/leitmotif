@@ -94,12 +94,15 @@ export function PlaylistsPage({ page: { sets } }) {
             <span>${playlist.first ? span(playlist) : playlist.about}</span>
             <span>${playlist.problem ? "Has a problem" : count(playlist.song_count, "song")}</span>
             ${playlist.made && playlist.song_count > 0 && html`<span>${summary(checks.of(playlist))}</span>`}
+            ${!playlist.made && set.label !== "Not made yet" && html`<span>Not made yet</span>`}
           <//></li>`)}</ol></section>`)}`
       : html`<p class="message">The last step of the notebook getting_started.ipynb makes playlists from your eras. They are listed here then.</p>`,
   };
 }
 
-export function PlaylistPage({ page: { period, playlist, songs, version } }) {
+export function PlaylistPage({ page }) {
+  const [dealt, setDealt] = useState(null); // the page with its new songs, until another one is loaded
+  const { playlist, songs, version } = dealt?.from === page ? dealt.now : page, { period } = page;
   useTone(...playlist.covers);
   const checks = useChecks();
   const check = checks.of(playlist);
@@ -116,7 +119,9 @@ export function PlaylistPage({ page: { period, playlist, songs, version } }) {
         <p class="story">${playlist.about}</p>
         <p class="actions">${playlist.made && html`<a class="button" href=${`https://open.spotify.com/playlist/${encodeURIComponent(playlist.id)}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>`}
           ${playlist.made && playlist.song_count > 0 && html`<${Button} checks=${checks} press=${() => checks.start([playlist.id])}>Check<//>`}
+          ${playlist.deals && html`<${Button} checks=${checks} press=${() => checks.deal(playlist.id, version, (now) => setDealt({ from: page, now }))}>Deal 50 new songs<//>`}
           ${playlist.era && html`<${Link} to="/" period=${playlist.era}>About this era<//>`}</p>
+        ${playlist.deals && html`<p class="public">New songs are only dealt here. Check and then update to put them on Spotify. None comes back until all have had their turn.</p>`}
         ${check?.public && !check.gone && html`<p class="public">Everybody can see this playlist. To make it private, open it in the Spotify app and choose “Make private” in its menu (•••).</p>`}
         ${!playlist.made && html`<${Confirmed} key=${playlist.id} checks=${checks} label="Make playlist" yes="Yes, make it" act=${makeIt}
           question=${`Make a playlist with ${count(playlist.song_count, "song")} on Spotify? Everybody will be able to see it, as Spotify makes every new playlist public. You can make it private in the app afterwards.`} />`}
