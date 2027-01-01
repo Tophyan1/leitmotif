@@ -94,7 +94,8 @@ export function FilmPage({ page, choices }) {
     head: html`<${Stage} key=${period.id} film=${page} eras=${choices.era_sets[0]?.eras ?? []} />`,
     body: html`<section>
       <p class="note">${period.kind === "all" ? "Your whole history"
-        : period.label}, week by week. The covers are the songs you played most in the four weeks up to then, the first ones largest. The bar is the music in that week. Choose a year or an era above to play back only that. The arrow keys go a week back or on.</p>
+        : period.label}, week by week. The covers are the songs you played most in the four weeks up to then, the first ones largest. The
+          bar is the music in that week. Choose a year or an era above to play back only that. The arrow keys go a week back or on.</p>
       <${AsTable} head=${["Week of", "Music", "Most played in four weeks"]}
         rows=${weeks.map((week) => [day(week.start), week.minutes ? duration(week.minutes) : "–",
         week.songs.length ? `${songs[week.songs[0]].name}, ${byText(songs[week.songs[0]])}` : "–"])} />

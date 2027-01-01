@@ -1,6 +1,7 @@
 import datetime as dt
 
 import pandas as pd
+import pytest
 
 from leitmotif.discovery import song_plays
 from leitmotif.guessing import telling_songs
@@ -20,6 +21,7 @@ def test_favourites_of_the_last_four_weeks(tmp_path):
     assert [f"{week:%m-%d}" for week in found.index][:2] == ["01-01", "01-08"] and len(found) == 10
     uris = [[uri[-1] for uri in songs] for songs in found["songs"]]
     assert uris == [["a"]] * 4 + [["b"]] * 5 + [[]]
+    assert found["minutes"].iloc[[0, 4, 5]].tolist() == pytest.approx([n * 200 / 60 for n in (7, 4, 6)])
     assert found["minutes"].gt(0).tolist() == [True, False, False, False, True, True, *[False] * 4]
 
 

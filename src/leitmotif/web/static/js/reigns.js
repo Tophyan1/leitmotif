@@ -19,7 +19,8 @@ export function Reigns({ places, top, period }) {
   const x = (year) => ((year - first + 0.5) / years.length) * 100, y = (rank) => ((rank - 0.5) / top) * 100;
   const lines = [...artists].filter(([, its]) => its.length > 1).sort(([a], [b]) => (a === chosen) - (b === chosen)); // the chosen one on top
   return html`<section><h2>Who ruled when</h2>
-    <p class="note">The ${top} artists you spent most time with in each year. A line joins an artist's places, dotted over years outside the top ${top}. Small faces were there only once. Press one to follow it.</p>
+    <p class="note">The ${top} artists you spent most time with in each year. A line joins an artist's places, dotted over years
+      outside the top ${top}. Small faces were there only once. Press one to follow it.</p>
     <div class="reigns">
       <div class="places" aria-hidden="true">${Array.from({ length: top }, (_, i) => html`<span>${i + 1}</span>`)}</div>
       <div class="field">

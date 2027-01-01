@@ -103,7 +103,9 @@ export function TastePage({ page, choices, go }) {
     body: html`
       <${Missing} missing=${choices.missing} />
       ${genres.top.length > 0 && html`<section><h2>Biggest genres</h2>
-        <p class="note">Spotify gives genres to artists, often several, so the hours add up to more than your listening. ${percent(genres.known)} of your listening time is with artists that have one. Genres that are nearly the same listening share a row, with the hours of the biggest. Press a genre for its artists.</p>
+        <p class="note">Spotify gives genres to artists, often several, so the hours add up to more than
+          your listening. ${percent(genres.known)} of your listening time is with artists that have one. Genres that are nearly the same
+          listening share a row, with the hours of the biggest. Press a genre for its artists.</p>
         <${TopGenres} key=${period.id} genres=${genres.top} /></section>`}
       ${genres.years.names.length > 0 && html`<section><${GenreYears} table=${genres.years} period=${period} /></section>`}
       <${Variety} page=${page} go=${go} />

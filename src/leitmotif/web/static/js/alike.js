@@ -12,7 +12,8 @@ export function Alike({ eras, pairs }) {
   const [open, setOpen] = useState(() => nearest(eras.length - 1)); // is what you play now a return?
   const later = eras[open.later].label, earlier = eras[open.earlier].label, most = nearest(open.later);
   return html`<section><h2>Which eras sound alike</h2>
-    <p class="note">The stronger the colour, the more two eras have in common: the same songs, played as much. Neighbours usually are alike; a strong square far from the edge of the stairs is a return. Press a square for the songs.</p>
+    <p class="note">The stronger the colour, the more two eras have in common: the same songs, played as much. Neighbours usually
+      are alike; a strong square far from the edge of the stairs is a return. Press a square for the songs.</p>
     <div class="alike">
       <div><div class="matrix" style=${{ "--eras": eras.length }} role="group" aria-label="Two eras">${eras.map((era, a) => [
         html`<span class="era-name">${a + 1} <em>${era.label}</em></span>`,

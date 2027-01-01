@@ -36,7 +36,8 @@ function Group({ title, note, songs, middle }) {
 export function Fading({ fading }) {
   const { songs, middle, recent } = fading;
   return html`<section><h2>The year after an obsession</h2>
-    <p class="note">Do you burn songs out, or do they stay? Each chart starts with the plays in the song's best week, then has the plays per 30 days in the year after. The grey line is the middle of all your obsessions.
+    <p class="note">Do you burn songs out, or do they stay? Each chart starts with the plays in the song's best week, then has the
+      plays per 30 days in the year after. The grey line is the middle of all your obsessions.
       ${recent > 0 && ` ${count(recent, "obsession")} ${recent === 1 ? "is" : "are"} left out, as your export doesn't have a full year after ${recent === 1 ? "it" : "them"} yet.`}</p>
     ${GROUPS.map(([fate, title, note]) => { const its = songs.filter((song) => song.fate === fate);
       return its.length > 0 && html`<${Group} key=${fate} title=${title} note=${note(fading)} songs=${its} middle=${middle} />`; })}
