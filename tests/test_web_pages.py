@@ -806,9 +806,7 @@ def test_comebacks_and_this_week(page, other_site):
     address = other_site(records + returned)
     page.goto(address)
     weeks = page.locator(".week-years li")
-    expect(weeks).to_have_text(
-        [re.compile("2022Song always"), re.compile("2023"), re.compile("2024"), re.compile("2025Not in")]
-    )
+    expect(weeks).to_have_text([re.compile("2022Song always"), re.compile("2023"), re.compile("2024")])
     page.goto(f"{address}/taste")
     rows = page.locator("li.comeback b")
     expect(rows).to_have_text(["Song back", "Song more"])

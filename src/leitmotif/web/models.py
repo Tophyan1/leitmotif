@@ -671,15 +671,14 @@ class DayCalendar(BaseModel):
 
 
 class WeekOfYear(BaseModel):
-    year: int
+    label: str  # the year, or both if the week crosses New Year: "2025/26"
     period: str
-    covered: bool  # whether the history reaches it
     minutes: int  # of music
     song: Song | None  # the most played one
 
 
 class ThisWeek(BaseModel):
-    """The week it is now, in every year."""
+    """The week it is now, in earlier years."""
 
     first: str
     last: str
