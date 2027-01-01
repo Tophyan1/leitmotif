@@ -15,7 +15,8 @@ export const chosenIn = (page) => page.period.kind !== "all" && ((part) => overl
 export function Topic({ title, note, figures, more, children }) {
   return html`<section class="topic">
     <div><h2>${title}</h2>${note && html`<p class="note">${note}</p>`}
-      <dl class="figures">${figures.map(({ name, value, colour }) => html`<div key=${name} class=${colour ? "" : "main"}><dt>${colour && html`<i class=${`swatch ${colour}`}></i>`}${name}</dt><dd>${value}</dd></div>`)}</dl>${more}
+      <dl class="figures">${figures.map(({ name, value, colour }) => html`<div key=${name} class=${colour ? "" : "main"}>
+        <dt>${colour && html`<i class=${`swatch ${colour}`}></i>`}${name}</dt><dd>${value}</dd></div>`)}</dl>${more}
     </div>
     <figure class="chart">${children}</figure>
   </section>`;
@@ -26,7 +27,8 @@ const Table = ({ trend, shown }) => html`<${AsTable} head=${["", ...shown.map((i
 
 /** One column per quarter; the parts of each add up to all of it. */
 function Stacked({ page, trend, shown, colours, go }) {
-  const tip = (part) => (part.values ? `${quarter(part)}: ${shown.filter((i) => part.values[i]).map((i) => `${trend.names[i]} ${exact(part.values[i])}`).join(", ")}` : `${quarter(part)}: hardly any music`);
+  const tip = (part) => (part.values ? `${quarter(part)}: ${shown.filter((i) => part.values[i]).map((i) => `${trend.names[i]} ${exact(part.values[i])}`).join(", ")}`
+    : `${quarter(part)}: hardly any music`);
   return html`<${Plot} lines=${[0, 0.5, 1]} label=${percent} items=${trend.parts} chosen=${chosenIn(page)} below=${html`<${Years} starts=${trend.parts.map((part) => part.start)} />`}>
       <div class="columns stacked" aria-hidden="true">${trend.parts.map((part) => html`
       <button type="button" tabindex="-1" key=${part.start} class="column" data-tip=${tip(part)} onClick=${() => go(part.period)}>
@@ -45,11 +47,13 @@ export function Lines({ page, trend, shown, go }) {
   const what = (part, i) => `${trend.names[i].toLowerCase()} ${part.values[i] === null ? `too few plays (${part.counts[i]})` : exact(part.values[i])}`;
   const tip = (part) => (part.values ? `${quarter(part)}: ${shown.map((i) => what(part, i)).join(", ")}` : `${quarter(part)}: hardly any music`);
   return html`<${Plot} kind="lines" lines=${lines} label=${percent} items=${parts} chosen=${chosenIn(page)} below=${html`<${Years} starts=${parts.map((part) => part.start)} />`}>
-      <div class="columns" aria-hidden="true">${parts.map((part) => html`<button type="button" tabindex="-1" key=${part.start} class="column" data-tip=${tip(part)} onClick=${() => go(part.period)}></button>`)}</div>
+      <div class="columns" aria-hidden="true">${parts.map((part) => html`<button type="button" tabindex="-1" key=${part.start}
+        class="column" data-tip=${tip(part)} onClick=${() => go(part.period)}></button>`)}</div>
       <svg aria-hidden="true" viewBox=${`0 0 ${wide} 100`} preserveAspectRatio="none">${shown.map((i, at) => html`<path key=${i} class=${COLOURS[at]} d=${path(i)} />`)}</svg>
       ${shown.map((i, at) => parts.map((_, n) => value(n, i) !== null && value(n - 1, i) === null && value(n + 1, i) === null && html`
         <i class=${`point ${COLOURS[at]}`} style=${{ left: `${((n + 0.5) / wide) * 100}%`, bottom: `${(value(n, i) / most) * 100}%` }}></i>`))}
-      ${end >= 0 && html`<b class="end" aria-hidden="true" style=${{ right: `${((wide - end - 1) / wide) * 100}%`, bottom: `${(value(end, shown[0]) / most) * 100}%` }}>${exact(value(end, shown[0]))}</b>`}
+      ${end >= 0 && html`<b class="end" aria-hidden="true"
+        style=${{ right: `${((wide - end - 1) / wide) * 100}%`, bottom: `${(value(end, shown[0]) / most) * 100}%` }}>${exact(value(end, shown[0]))}</b>`}
     <//>
     <${Table} trend=${trend} shown=${shown} />`;
 }

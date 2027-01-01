@@ -556,7 +556,8 @@ class Taste(BaseModel):
     genres: Genres
     variety: Variety
     new: NewSongs | None  # null without a year of regular listening
-    reigns: list[Place]  # the top 8 of every year, in order
+    reigns: list[Place]  # the top artists of every year, in order
+    reign_places: int  # how many there are of a year, at most
     comebacks: Comebacks | None  # null if there are none in the whole history
     layers: Layers | None  # null without at least two years to tell apart, or a quarter with enough plays
     ages: Trend
@@ -702,6 +703,7 @@ class Film(BaseModel):
     last: str
     songs: list[Song]  # with their plays in the whole history
     weeks: list[FilmWeek]
+    covers: int  # how many songs a week has at most
 
 
 class Question(BaseModel):

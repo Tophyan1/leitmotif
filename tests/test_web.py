@@ -30,6 +30,7 @@ from leitmotif.web import run
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
 from leitmotif.web.models import Song
+from leitmotif.web.pictures import Pictures
 from leitmotif.web.shared import bars, different_covers
 
 from .conftest import era, history_from, play, plays
@@ -297,7 +298,7 @@ def test_questions_have_one_right_answer(tmp_path):
 
 
 def test_a_question_has_the_most_played_song_of_each_cover(tmp_path, monkeypatch):
-    monkeypatch.setattr(Library, "cover_address", lambda self, uri: "/covers/" + {"d": "a"}.get(uri[-1], uri[-1]))
+    monkeypatch.setattr(Pictures, "cover_address", lambda self, uri: "/covers/" + {"d": "a"}.get(uri[-1], uri[-1]))
     records = [r for track, count in zip("abcd", (25, 20, 15, 10), strict=True) for r in plays(track, 1, count)]
     (question,) = get(site(history_from(tmp_path, records)), "guess")["questions"]
     assert [song["name"] for song in question["songs"]] == ["Song a", "Song b", "Song c"]

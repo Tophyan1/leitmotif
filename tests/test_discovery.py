@@ -12,7 +12,6 @@ from leitmotif.discovery import (
     release_ages,
     release_decades,
     song_plays,
-    song_releases,
     still_played,
 )
 
@@ -49,11 +48,10 @@ def test_another_release_of_a_song_is_not_a_discovery(tmp_path, released):
     same_title = {"master_metadata_track_name": "Song"}
     first = play("2024-01-01T10:00:00Z", "single") | same_title
     later = [play(f"2024-06-0{day}T10:00:00Z", "album") | same_title for day in (1, 2)]
-    songs = song_releases(history_from(tmp_path, [first, *later]))
-    assert songs["spotify_track_uri"].tolist() == ["spotify:track:album"]
-    assert songs["discovered"][0].date() == pd.Timestamp("2024-01-01").date()
-    assert songs["released"][0] == pd.Timestamp("2019-03-01")
-    assert songs["plays"][0] == 3
+    found = song_plays(history_from(tmp_path, [first, *later]))
+    assert found["spotify_track_uri"].tolist() == ["spotify:track:album"] * 3
+    assert found["discovered"].dt.date.unique().tolist() == [dt.date(2024, 1, 1)]
+    assert found["released"].unique().tolist() == [pd.Timestamp("2019-03-01")]
 
 
 def test_a_short_first_play_is_not_a_discovery(tmp_path):
@@ -65,9 +63,9 @@ def test_a_short_first_play_is_not_a_discovery(tmp_path):
             play("2024-01-01T11:00:00Z", "b", ms=5000),
         ],
     )
-    songs = song_releases(history)
-    assert songs["name"].tolist() == ["Song a"]
-    assert songs["discovered"][0].month == 2
+    found = song_plays(history)
+    assert found["spotify_track_uri"].tolist() == ["spotify:track:a"]
+    assert found["discovered"].dt.month.tolist() == [2]
 
 
 def test_discovery_rate(tmp_path):

@@ -41,7 +41,7 @@ FIRST_SONGS = 8  # one row
 def history_choices(library: Library) -> History:
     """The months and eras to choose from."""
     calendar = library.calendar()
-    regular = library.music[library.started >= pd.Timestamp(library.regular)]
+    regular = library.regular_plays
     return History(
         first=library.first.isoformat(),
         last=library.last.isoformat(),

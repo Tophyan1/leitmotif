@@ -22,7 +22,8 @@ const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}
 function when(offset) {
   if (offset === null) return "Times are in UTC.";
   if (!offset) return "Times are local.";
-  return `Times are local. Days go by UTC, so this one ran ${offset > 0 ? `from ${clock(offset)} to ${clock(offset)} the next day` : `from ${clock(1440 + offset)} the day before to ${clock(1440 + offset)}`}.`;
+  return `Times are local. Days go by UTC, so this one ran ${offset > 0 ? `from ${clock(offset)} to ${clock(offset)} the next day`
+    : `from ${clock(1440 + offset)} the day before to ${clock(1440 + offset)}`}.`;
 }
 
 const partOfDay = (start) => { const hour = Number(start.slice(0, 2)); return hour < 5 ? "Night" : hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening"; };
@@ -56,7 +57,9 @@ export function DayOverview({ page: { day } }) {
         session.silence !== null && html`<div class="silence" key=${`silence ${i}`}>${duration(session.silence)} of silence</div>`,
         html`<div class="block" key=${i} style=${{ flexGrow: Math.max(session.minutes, 1) }}>
           <div class="when"><b>${session.start}</b> to ${session.end}</div>
-          <div class=${session.plays.length > 100 ? "tiles many" : "tiles"}>${session.runs.map((run) => run.plays.map((play, n) => html`<${Link} to="/song" id=${trackId(play.uri)} tabindex="-1" key=${`${run.id} ${n}`}
+          <div class=${session.plays.length > 100 ? "tiles many"
+            : "tiles"}>${session.runs.map((run) => run.plays.map((play,
+            n) => html`<${Link} to="/song" id=${trackId(play.uri)} tabindex="-1" key=${`${run.id} ${n}`}
             class=${`tile${play.skipped ? " low" : ""}${run.id === marked ? " on" : ""}`} data-tip=${`${play.at} ${play.name} by ${byText(play)}${play.skipped ? ", skipped" : ""}`}
             style=${{ flexGrow: play.minutes, "--c": colours[play.cover] ?? "var(--other)" }} ...${over(run)}><//>`))}</div></div>`])}</div>
     </section>

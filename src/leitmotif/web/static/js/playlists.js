@@ -87,7 +87,9 @@ export function PlaylistsPage({ page: { sets } }) {
       ${order.length > 0 && html`<p class="actions"><${Button} checks=${checks} press=${() => checks.start(order.map((one) => one.id))}>Check all against Spotify<//></p>`}
     <//>`,
     body: sets.length
-      ? html`<${Problem} problem=${checks.problem} />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2><ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
+      ? html`<${Problem} problem=${checks.problem}
+        />${sets.map((set) => html`<section key=${set.label}><h2>${set.label}</h2>
+        <ol class="cards">${set.playlists.map((playlist) => html`<li key=${playlist.id}>
           <${Link} to="/playlist" id=${playlist.id}>
             <${Mosaic} covers=${playlist.covers} />
             <b>${playlist.name}</b>
@@ -117,14 +119,16 @@ export function PlaylistPage({ page }) {
         <h1 class="long">${playlist.name}</h1>
         ${playlist.first && html`<p class="span">${span(playlist)}</p>`}
         <p class="story">${playlist.about}</p>
-        <p class="actions">${playlist.made && html`<a class="button" href=${`https://open.spotify.com/playlist/${encodeURIComponent(playlist.id)}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>`}
+        <p class="actions">${playlist.made && html`<a class="button"
+          href=${`https://open.spotify.com/playlist/${encodeURIComponent(playlist.id)}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>`}
           ${playlist.made && playlist.song_count > 0 && html`<${Button} checks=${checks} press=${() => checks.start([playlist.id])}>Check<//>`}
           ${playlist.deals && html`<${Button} checks=${checks} press=${() => checks.deal(playlist.id, version, (now) => setDealt({ from: page, now }))}>Deal 50 new songs<//>`}
           ${playlist.era && html`<${Link} to="/" period=${playlist.era}>About this era<//>`}</p>
         ${playlist.deals && html`<p class="public">New songs are only dealt here. Check and then update to put them on Spotify. None comes back until all have had their turn.</p>`}
         ${check?.public && !check.gone && html`<p class="public">Everybody can see this playlist. To make it private, open it in the Spotify app and choose “Make private” in its menu (•••).</p>`}
         ${!playlist.made && html`<${Confirmed} key=${playlist.id} checks=${checks} label="Make playlist" yes="Yes, make it" act=${makeIt}
-          question=${`Make a playlist with ${count(playlist.song_count, "song")} on Spotify? Everybody will be able to see it, as Spotify makes every new playlist public. You can make it private in the app afterwards.`} />`}
+          question=${`Make a playlist with ${count(playlist.song_count,
+            "song")} on Spotify? Everybody will be able to see it, as Spotify makes every new playlist public. You can make it private in the app afterwards.`} />`}
       </div>
       ${playlist.covers.length > 0 && html`<div class="art"><${Mosaic} big covers=${playlist.covers} /></div>`}
     </div>`,
@@ -132,11 +136,14 @@ export function PlaylistPage({ page }) {
       ? html`<p class="message" role="status">${playlist.problem}</p>`
       : html`<${Problem} problem=${checks.problem} />${playlist.song_count > 0 && check && html`<${Changes} check=${check} checks=${checks} id=${playlist.id} />`}
       <section><h2>${playlist.made ? "Songs it should have now" : "Songs it would have"}</h2>
-        <p class="note">Worked out from your history. ${playlist.made ? "The playlist on Spotify can differ until it is updated." : "One that Spotify can't play in your country becomes another release of that song, if there is one."}</p>
+        <p class="note">Worked out from your history. ${playlist.made ? "The playlist on Spotify can differ until it is updated."
+          : "One that Spotify can't play in your country becomes another release of that song, if there is one."}</p>
         <table class="music">
-          <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th><th scope="col" class="name">Name</th><th scope="col" class="artist">Artist</th><th scope="col" class="plays">Plays</th></tr></thead>
+          <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th><th scope="col" class="name">Name</th>
+            <th scope="col" class="artist">Artist</th><th scope="col" class="plays">Plays</th></tr></thead>
           <tbody>${songs.map((song, i) => html`<tr key=${song.uri}><td class="rank">${i + 1}</td>
-            <th scope="row" class="name"><span class="of-song"><${Picture} src=${song.cover} /><span>${song.plays ? html`<${SongLink} uri=${song.uri}>${song.name}<//>` : song.name}<small>${byText(song)}</small></span></span></th>
+            <th scope="row" class="name"><span class="of-song"><${Picture} src=${song.cover} />
+              <span>${song.plays ? html`<${SongLink} uri=${song.uri}>${song.name}<//>` : song.name}<small>${byText(song)}</small></span></span></th>
             <td class="artist"><${By} song=${song} /></td><td class="plays">${number(song.plays)}</td></tr>`)}</tbody>
         </table></section>`,
   };

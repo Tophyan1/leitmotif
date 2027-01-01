@@ -207,11 +207,11 @@ def create_app(library: Library) -> FastAPI:
 
     @app.get("/covers/{album}")
     def cover(album: str) -> FileResponse:
-        return _picture(library.cover(album))
+        return _picture(library.pictures.cover(album))
 
     @app.get("/pictures/{artist}")
     def picture(artist: str) -> FileResponse:
-        return _picture(library.picture(artist))
+        return _picture(library.pictures.picture(artist))
 
     for page in PAGES:
         app.add_api_route(page, _index, methods=["GET"], include_in_schema=False)

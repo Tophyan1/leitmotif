@@ -109,13 +109,16 @@ function List({ page, kind }) {
     ${kind === ARTISTS && html`<p class="note">A song counts in full for each of its artists, so together they have more hours than you listened.</p>`}
     ${view === "grid" ? kind.grid(rows.map(({ row }) => row)) : html`<table class=${sorted.key === "after" ? "music by-age" : "music"}>
       <thead><tr><th scope="col" class="rank"><span class="unseen">Place</span></th>
-        ${columns.map((column) => !column.compare ? html`<th scope="col" class=${column.key}>${column.label}</th>` : html`<th scope="col" class=${column.key} aria-sort=${column !== sorted ? null : list.down ? "descending" : "ascending"}>
+        ${columns.map((column) => !column.compare ? html`<th scope="col" class=${column.key}>${column.label}</th>`
+          : html`<th scope="col" class=${column.key} aria-sort=${column !== sorted ? null : list.down ? "descending" : "ascending"}>
           <button type="button" onClick=${() => sortBy(column)}>${column.label}</button></th>`)}</tr></thead>
       <tbody>${rows.map(({ row, rank }) => html`<tr key=${kind.id(row)}>
         <td class="rank">${rank}</td>
         ${columns.map((column) => column.key === "name"
-          ? html`<th scope="row" class="name"><span class=${`of-${kind.unit}`}><${Picture} src=${kind.picture(row)} /><span>${kind.link(row)}${row.credits && html`<small>${byText(row)}</small>`}</span></span></th>`
-          : html`<td class=${column.key}>${column.cell(row, page)}${column.key === kind.sort && html`<i class="amount" style=${{ width: `${(row[column.key] / most) * 100}%` }}></i>`}</td>`)}</tr>`)}</tbody>
+          ? html`<th scope="row" class="name"><span class=${`of-${kind.unit}`}><${Picture} src=${kind.picture(row)} />
+            <span>${kind.link(row)}${row.credits && html`<small>${byText(row)}</small>`}</span></span></th>`
+          : html`<td class=${column.key}>${column.cell(row, page)}${column.key === kind.sort
+            && html`<i class="amount" style=${{ width: `${(row[column.key] / most) * 100}%` }}></i>`}</td>`)}</tr>`)}</tbody>
     </table>`}
     ${shown.length === 0 && html`<p>Nothing matches.</p>`}
     ${rows.length < shown.length && html`<p ref=${more} class="note">Loading more …</p>`}

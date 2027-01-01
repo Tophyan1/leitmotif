@@ -26,23 +26,6 @@ REGULAR_PLAYS = 20  # in a month: the first one with this many starts regular li
 AGES = ["Under 1 year", "1 to 10 years", "Over 10 years"]
 
 
-def song_releases(history: pd.DataFrame) -> pd.DataFrame:
-    """Per song: when you `discovered` it (its first play of at least 30 seconds), when it was `released` (the earliest
-    date among its releases you played; empty if unknown) and its `plays`, most played first."""
-    songs = (
-        song_plays(history)
-        .groupby("spotify_track_uri")
-        .agg(
-            name=(TITLE, "first"),
-            artist=(ARTIST, "first"),
-            discovered=("discovered", "first"),
-            released=("released", "first"),
-            plays=("started", "size"),
-        )
-    )
-    return songs.sort_values("plays", ascending=False, kind="stable").reset_index()
-
-
 def discovery_rate(history: pd.DataFrame, freq: str = "QS", min_plays: int = 50) -> pd.DataFrame:
     """Per period: `New to you`, the share of plays within 90 days of discovering the song; `Discovered`, the songs
     first played then; and `Kept`, the share of those you played again more than 90 days later.

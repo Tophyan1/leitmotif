@@ -33,7 +33,8 @@ export function Picture({ src, big }) {
 /** Why covers, pictures or genres are missing; nothing if the details of all songs and artists were fetched. */
 export function Missing({ missing: { songs, all_songs, artists } }) {
   const fetch = html`Start the website with <code>--update</code> to fetch them.`;
-  if (all_songs) return html`<section class="missing"><p>Covers and genres are missing, because the details of your songs haven't been fetched from Spotify. Step 2 of the getting-started notebook shows how to connect an app; after that, start the website with <code>--update</code>.</p></section>`;
+  if (all_songs) return html`<section class="missing">
+    <p>Covers and genres are missing, because the details of your songs haven't been fetched from Spotify. Step 2 of the getting-started notebook shows how to connect an app; after that, start the website with <code>--update</code>.</p></section>`;
   if (songs) return html`<section class="missing"><p>${count(songs, "song")} ${songs === 1 ? "has" : "have"} no cover or genres yet. ${fetch}</p></section>`;
   if (artists) return html`<section class="missing"><p>${count(artists, "artist")} ${artists === 1 ? "has" : "have"} no picture or genres yet. ${fetch}</p></section>`;
   return null;
@@ -43,7 +44,8 @@ export function Missing({ missing: { songs, all_songs, artists } }) {
 const amount = ({ amount, unit, about }) => `${about ? "about " : ""}${count(amount, unit)}`;
 /** How old a song was when you first played it: for a column, below a cover, and as a sentence. */
 export const shortAge = (age) => (!age ? "–" : age.amount ? amount(age) : `same ${age.unit}`);
-const thenAge = (age) => (age.reissue ? (age.amount ? `${amount(age)} after this version` : `this version out that same ${age.unit}`) : age.amount ? `then ${amount(age)} old` : `out that same ${age.unit}`);
+const thenAge = (age) => (age.reissue ? (age.amount ? `${amount(age)} after this version` : `this version out that same ${age.unit}`)
+  : age.amount ? `then ${amount(age)} old` : `out that same ${age.unit}`);
 export const ageSentence = (age) => {
   const out = `${age.reissue ? "this version" : "it"} came out`;
   return `First played on Spotify ${age.amount ? `${amount(age)} after ${out}` : `the ${age.unit} ${out}`}.`;

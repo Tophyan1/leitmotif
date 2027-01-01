@@ -66,64 +66,96 @@ def records(
         return []
     song = song[chosen.index]
     by_artist = each_artist(chosen)
-    found = [_busiest(chosen, song, kind, start, end) for kind in ("day", "week", "month")]
+    days = pd.Series(chosen["day"].unique())
+    new = chosen[(chosen["started"] == chosen["discovered"]) & (chosen["started"] >= warmed_up(plays))]
+    found = [
+        *(_busiest(chosen, song, kind, start, end) for kind in ("day", "week", "month")),
+        _session(sessions, start, end),
+        _song_day(chosen, song),
+        _in_a_row(chosen, song),
+        _artist_day(by_artist),
+        *_hundreds(chosen[number[chosen.index] == MANY], warmed_up(plays)),
+        _streak(days),
+        _break(days, plays["day"].max(), start, end, regular),
+        _comeback(chosen, before, song),
+        _most(chosen.groupby("day")["spotify_track_uri"].nunique(), "songs", chosen, song),
+        _most(by_artist.groupby("day")[ARTIST].nunique(), "artists", chosen, song),
+        _most(new.groupby("day").size(), "new_songs", new, song[new.index]),
+    ]
+    return [record for record in found if record]
 
+
+def _session(sessions: pd.DataFrame, start: dt.date, end: dt.date) -> Record | None:
+    """The longest session that began in the period; None if there was only one."""
     began = sessions["start"].dt.tz_localize(None)
     then = sessions[(began >= pd.Timestamp(start)) & (began < pd.Timestamp(end))]
-    if len(then) > 1:
+    if len(then) < 2:
+        return None
 
-        def session(at: Any) -> Record:
-            row = then.loc[at]
-            artist_then = None if pd.isna(row["artist"]) else str(row["artist"])
-            return Record("session", float(row["minutes"]), row["start"].date(), row["end"].date(), artist=artist_then)
+    def session(at: Any) -> Record:
+        row = then.loc[at]
+        artist = None if pd.isna(row["artist"]) else str(row["artist"])
+        return Record("session", float(row["minutes"]), row["start"].date(), row["end"].date(), artist=artist)
 
-        found.append(_best(then["minutes"], session, equals=False))
+    return _best(then["minutes"], session, equals=False)
 
+
+def _song_day(chosen: pd.DataFrame, song: pd.Series) -> Record | None:
+    """The most plays of one song in a day."""
     counts = chosen.groupby(["day", song]).size()
-    if counts.max() > 1:
-        found.append(_best(counts, lambda at: _on_day("song_day", at[0], int(counts[at]), uri=at[1])))
+    if counts.max() < 2:
+        return None
+    return _best(counts, lambda at: _on_day("song_day", at[0], int(counts[at]), uri=at[1]))
+
+
+def _in_a_row(chosen: pd.DataFrame, song: pd.Series) -> Record | None:
+    """The most plays of one song without another in between."""
     run = (song != song.shift()).cumsum()
     runs = chosen.groupby(run).agg(plays=("day", "size"), first=("day", "first"), last=("day", "last"))
-    if runs["plays"].max() > 1:
+    if runs["plays"].max() < 2:
+        return None
 
-        def in_a_row(at: Any) -> Record:
-            first, last = runs["first"][at].date(), runs["last"][at].date()
-            return Record("in_a_row", int(runs["plays"][at]), first, last, uri=song[run == at].iloc[0])
+    def in_a_row(at: Any) -> Record:
+        first, last = runs["first"][at].date(), runs["last"][at].date()
+        return Record("in_a_row", int(runs["plays"][at]), first, last, uri=song[run == at].iloc[0])
 
-        found.append(_best(runs["plays"], in_a_row))
+    return _best(runs["plays"], in_a_row)
+
+
+def _artist_day(by_artist: pd.DataFrame) -> Record | None:
+    """The longest time with one artist in a day."""
     time = by_artist.groupby(["day", by_artist[ARTIST].astype("object")], sort=False)["ms_played"].sum()
-    if len(time):
+    if time.empty:
+        return None
+    return _best(
+        time, lambda at: _on_day("artist_day", at[0], float(time[at]) / MS_PER_MINUTE, artist=at[1]), equals=False
+    )
 
-        def artist_day(at: Any) -> Record:
-            return _on_day("artist_day", at[0], float(time[at]) / MS_PER_MINUTE, artist=at[1])
 
-        found.append(_best(time, artist_day, equals=False))
-
-    found += _hundreds(chosen[number[chosen.index] == MANY], warmed_up(plays))
-
-    days = pd.Series(chosen["day"].unique())
+def _streak(days: pd.Series) -> Record | None:
+    """The most `days` with music in a row."""
     streaks = days.groupby((days.diff() != DAY).cumsum()).agg(["size", "min", "max"])
-    if streaks["size"].max() > 1:
+    if streaks["size"].max() < 2:
+        return None
 
-        def streak(at: Any) -> Record:
-            row = streaks.loc[at]
-            return Record("streak", int(row["size"]), row["min"].date(), row["max"].date())
+    def streak(at: Any) -> Record:
+        row = streaks.loc[at]
+        return Record("streak", int(row["size"]), row["min"].date(), row["max"].date())
 
-        found.append(_best(streaks["size"], streak, least=2))
-    found.append(_break(days, plays["day"].max(), start, end, regular))
+    return _best(streaks["size"], streak, least=2)
+
+
+def _comeback(chosen: pd.DataFrame, before: pd.Series, song: pd.Series) -> Record | None:
+    """The longest time between two plays of a song; `before` has when each was played the time before."""
     away = (chosen["started"] - before[chosen.index]).dt.days
-    if away.max() >= COMEBACK_FROM:
-
-        def comeback(at: Any) -> Record:
-            return Record("comeback", int(away[at]), before[at].date(), chosen["started"][at].date(), uri=song[at])
-
-        found.append(_best(away, comeback, equals=False, least=COMEBACK_FROM))
-
-    new = chosen[(chosen["started"] == chosen["discovered"]) & (chosen["started"] >= warmed_up(plays))]
-    found.append(_most(chosen.groupby("day")["spotify_track_uri"].nunique(), "songs", chosen, song))
-    found.append(_most(by_artist.groupby("day")[ARTIST].nunique(), "artists", chosen, song))
-    found.append(_most(new.groupby("day").size(), "new_songs", new, song[new.index]))
-    return [record for record in found if record]
+    if not away.max() >= COMEBACK_FROM:  # also if no song was played twice
+        return None
+    return _best(
+        away,
+        lambda at: Record("comeback", int(away[at]), before[at].date(), chosen["started"][at].date(), uri=song[at]),
+        equals=False,
+        least=COMEBACK_FROM,
+    )
 
 
 def _hundreds(reached: pd.DataFrame, warm: pd.Timestamp) -> list[Record]:

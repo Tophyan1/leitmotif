@@ -27,7 +27,9 @@ function newGame({ questions, years }) {
 }
 
 function Game({ page }) {
-  const [game, setGame] = useState(() => { const old = kept()?.game; return old?.rounds.every((one) => page.questions[one.question]?.year && one.years.includes(page.questions[one.question].year)) ? old : newGame(page); }); // a new export has other questions
+  const [game, setGame] = useState(() => { const old = kept()?.game;
+    return old?.rounds.every((one) => page.questions[one.question]?.year && one.years.includes(page.questions[one.question].year)) ? old
+    : newGame(page); }); // a new export has other questions
   const next = useRef(null), title = useRef(null);
   const { rounds, answers, shown } = game;
   const change = (now) => { setGame(now); keep({ game: now }); }; // so that it's still there when you come back
@@ -38,7 +40,8 @@ function Game({ page }) {
   const go = (now) => { change(now); title.current.focus(); };
   if (!round) return html`<section class="guess"><h2 tabindex="-1" ref=${title}>${right} of ${rounds.length} right</h2>
     <p>${right / rounds.length >= 0.8 ? "You know your own history well." : right / rounds.length >= 0.5 ? "You remember more than half of it." : "Some of it was a while ago."}</p>
-    <ol class="guessed">${rounds.map(({ question: i }, n) => { const { year, period, songs } = page.questions[i]; return html`<li key=${period}><span class="trio">${songs.map((song) => html`<${Picture} src=${song.cover} />`)}</span>
+    <ol class="guessed">${rounds.map(({ question: i }, n) => { const { year, period, songs } = page.questions[i];
+      return html`<li key=${period}><span class="trio">${songs.map((song) => html`<${Picture} src=${song.cover} />`)}</span>
       <${Link} to="/" period=${period}>${longMonth(`${period}-01`)}<//><span>${answers[n] === year ? "✓ Right" : `✗ You said ${answers[n]}`}</span></li>`; })}</ol>
     <p class="actions"><button type="button" class="button" onClick=${() => go(newGame(page))}>Play again</button></p></section>`;
   return html`<section class="guess">
@@ -46,9 +49,13 @@ function Game({ page }) {
     <h2 tabindex="-1" ref=${title}>In which year did you play these most?</h2>
     <ol class="trio large">${question.songs.map((song) => html`<li key=${song.uri}><${Picture} big src=${song.cover} /><b>${song.name}</b><span>${byText(song)}</span></li>`)}</ol>
     <div class="answers" role="group" aria-label="Years">${round.years.map((year) => { const mark = answer && (year === question.year ? "right" : year === answer ? "wrong" : ""); return html`
-      <button type="button" key=${year} class=${mark || null} disabled=${Boolean(answer)} onClick=${() => change({ ...game, answers: [...answers, year] })}>${mark === "right" ? "✓ " : mark === "wrong" ? "✗ " : ""}${year}</button>`; })}</div>
-    <p class="told" role="status">${answer && html`<b>${answer === question.year ? "Right!" : `No, it was ${question.year}.`}</b> You played all three a lot in <${Link} to="/" period=${question.period}>${longMonth(`${question.period}-01`)}<//>.`}</p>
-    ${answer && html`<p class="actions"><button type="button" class="button" ref=${next} onClick=${() => go({ ...game, shown: shown + 1 })}>${shown + 1 === rounds.length ? "See your score" : "Next"}</button></p>`}
+      <button type="button" key=${year} class=${mark || null} disabled=${Boolean(answer)}
+        onClick=${() => change({ ...game, answers: [...answers, year] })}>${mark === "right" ? "✓ " : mark === "wrong" ? "✗ " : ""}${year}</button>`; })}</div>
+    <p class="told" role="status">${answer && html`<b>${answer === question.year ? "Right!"
+      : `No, it was ${question.year}.`}</b> You played all three a lot in <${Link} to="/"
+      period=${question.period}>${longMonth(`${question.period}-01`)}<//>.`}</p>
+    ${answer && html`<p class="actions"><button type="button" class="button" ref=${next}
+      onClick=${() => go({ ...game, shown: shown + 1 })}>${shown + 1 === rounds.length ? "See your score" : "Next"}</button></p>`}
   </section>`;
 }
 

@@ -39,6 +39,8 @@ TOP_GENRES = 15
 TOP_ARTISTS = 8  # shown per genre
 LAYER_SONGS = 8
 REIGNING = 8  # artists per year
+VARIETY_NAMES = {"Top 10 artists": "top_ten", "Artists per 1,000 plays": "artists"}
+NEW_NAMES = {"New to you": "new", "Discovered": "discovered", "Kept": "kept"}
 
 
 def taste_of(library: Library, text: str) -> Taste:
@@ -56,6 +58,7 @@ def taste_of(library: Library, text: str) -> Taste:
         variety=_variety(library, period),
         new=_new_songs(library, period, every),
         reigns=library.once("reigns", lambda: _reigns(library)),
+        reign_places=REIGNING,
         comebacks=_comebacks(library, period),
         layers=library.once("layers", lambda: _layers(library)),
         ages=Trend(
@@ -89,7 +92,7 @@ def _genres(library: Library, period: Period, artists: dict[str, Any]) -> Genres
 
 
 def _genre_years(library: Library) -> GenreYears:
-    regular = library.music[library.started >= pd.Timestamp(library.regular)]
+    regular = library.regular_plays
     table = genre_years(regular, library.genres)
     groups = alike(regular, library.genres)
     starts: list[Any] = table.columns.tolist()
@@ -112,8 +115,8 @@ def _variety(library: Library, period: Period) -> Variety:
 
 
 def _variety_years(library: Library) -> list[VarietyYear]:
-    regular = library.music[library.started >= pd.Timestamp(library.regular)]
-    table: list[Any] = list(variety(regular).set_axis(["top_ten", "artists"], axis=1).itertuples())
+    regular = library.regular_plays
+    table: list[Any] = list(variety(regular).rename(columns=VARIETY_NAMES).itertuples())
     return [
         VarietyYear(
             year=r.Index.year,
@@ -125,7 +128,7 @@ def _variety_years(library: Library) -> list[VarietyYear]:
 
 
 def _reigns(library: Library) -> list[Place]:
-    regular = library.music[library.started >= pd.Timestamp(library.regular)]
+    regular = library.regular_plays
     hours = listening(regular, "YS")["hours"]
     rows: list[Any] = list(top_artists(regular, "YS", REIGNING).itertuples())
     return [
@@ -201,7 +204,7 @@ def _layers(library: Library) -> Layers | None:
 
 
 def _new_parts(library: Library) -> list[NewPart]:
-    table = discovery_rate(library.music).set_axis(["new", "discovered", "kept"], axis=1)
+    table = discovery_rate(library.music).rename(columns=NEW_NAMES)
     rows: list[Any] = list(table.itertuples())
     return [
         NewPart(

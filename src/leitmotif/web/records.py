@@ -46,7 +46,7 @@ def _card(library: Library, record: Record) -> RecordCard:
         whole_month=whole_month,
         song=_song(library, record.uri) if record.uri else None,
         artist=record.artist,
-        picture=library.picture_address(record.artist) if record.artist else None,
+        picture=library.pictures.picture_address(record.artist) if record.artist else None,
         equalled=record.equalled,
         next=_card(library, record.next) if record.next else None,
     )

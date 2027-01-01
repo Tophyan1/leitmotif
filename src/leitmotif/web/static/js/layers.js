@@ -35,9 +35,11 @@ export function Layers({ page }) {
       <div class="layers">
         <${Plot} lines=${[0, 0.25, 0.5, 0.75, 1]} label=${percent} items=${parts} chosen=${chosenIn(page)} below=${html`<${Years} starts=${parts.map((part) => part.start)} />`}>
           <div class="columns stacked" aria-hidden="true">${parts.map((part) => html`<span key=${part.start} class="column" data-tip=${`${quarter(part)}: hardly any music`}>
-            ${part.values && order.map((i) => part.values[i] > 0 && html`<button type="button" tabindex="-1" key=${years[i]} class=${`part layer${i % 2 ? " odd" : ""}${years[i] === chosen ? " on" : ""}`}
+            ${part.values && order.map((i) => part.values[i] > 0
+              && html`<button type="button" tabindex="-1" key=${years[i]} class=${`part layer${i % 2 ? " odd" : ""}${years[i] === chosen ? " on" : ""}`}
               style=${{ height: `${part.values[i] * 100}%` }} data-tip=${tip(part, i)} onClick=${() => choose(years[i])}></button>`)}</span>`)}</div><//>
-        <div class="layer-names" role="group" aria-label="Year you first played the songs">${order.map((i, at) => html`<button type="button" key=${years[i]} style=${{ top: `${places[at]}px` }} aria-pressed=${years[i] === chosen}
+        <div class="layer-names" role="group" aria-label="Year you first played the songs">${order.map((i,
+          at) => html`<button type="button" key=${years[i]} style=${{ top: `${places[at]}px` }} aria-pressed=${years[i] === chosen}
           onClick=${() => choose(years[i])}>${i ? years[i] : `≤ ${years[i]}`} <span>${exact(now[i])}</span></button>`)}</div>
       </div>
       <${AsTable} head=${["", ...years.map(name)]} rows=${parts.filter((part) => part.values).map((part) => [quarter(part), ...part.values.map(exact)])} />

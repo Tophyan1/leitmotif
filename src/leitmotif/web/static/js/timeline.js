@@ -93,7 +93,8 @@ function Chart({ page, choices, found, kind, go }) {
     <div class="timeline" ref=${element} style=${{ height: `${height}px` }}>
       ${width > 0 && html`
         ${eras.map((era, i) => era.right - era.left > 1 && html`<button type="button" class=${`band ${i % 2 ? "odd" : ""}`} key=${era.id} tabindex="-1" aria-hidden="true"
-          style=${{ left: `${era.left}px`, width: `${era.right - era.left}px`, bottom: `${BOTTOM}px` }} data-tip=${era.label} onClick=${() => go(era.id)}><span>${era.right - era.left > 60 ? era.label : ""}</span></button>`)}
+          style=${{ left: `${era.left}px`, width: `${era.right - era.left}px`, bottom: `${BOTTOM}px` }} data-tip=${era.label}
+            onClick=${() => go(era.id)}><span>${era.right - era.left > 60 ? era.label : ""}</span></button>`)}
         ${lines.map((n) => html`<span class="line" key=${n} style=${{ top: `${y(n)}px`, left: `${LEFT}px`, right: `${RIGHT}px` }}><i>${n}</i></span>`)}
         ${ticks(page.first, page.last, width).map(([ms, text]) => html`<span class="at" key=${ms} style=${{ left: `${x(ms)}px` }}>${text}</span>`)}
         ${[...covers].reverse().map(({ one, at, label }) => html`
@@ -102,11 +103,15 @@ function Chart({ page, choices, found, kind, go }) {
           ${label && html`<span class="song-name" aria-hidden="true" style=${{ left: `${label.left}px`, top: `${at.y - 10}px`, width: `${label.wide}px` }}>${one.name}</span>`}`)}
         ${dots.map(({ one, at }) => html`<button type="button" class="dot" key=${one.uri} aria-label=${tip(one)} data-tip=${tip(one)} aria-expanded=${open === one} onClick=${show(one)}
           style=${{ left: `${at.x}px`, top: `${at.y}px` }}></button>`)}
-        ${open && html`<${Card} one=${open} kind=${kind} close=${close} left=${Math.max(0, Math.min(x(time(open.first)) + size / 2 + 8, width - 330))} top=${Math.max(TOP, Math.min(y(open.burst) - 40, height - 240))} />`}`}
+        ${open && html`<${Card} one=${open} kind=${kind} close=${close}
+          left=${Math.max(0, Math.min(x(time(open.first)) + size / 2 + 8, width - 330))} top=${Math.max(TOP, Math.min(y(open.burst) - 40, height - 240))} />`}`}
     </div>
     <details class="as-table"><summary>Show as a table</summary><div class="scroll"><table>
-      <thead><tr><th scope="col">Song</th><th scope="col">Artist</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Plays</th><th scope="col">Weighted</th><th scope="col">Share</th></tr></thead>
-      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row"><${SongLink} uri=${one.uri}>${one.name}<//></th><td>${byText(one)}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td><td>${percent(one.share)}</td></tr>`)}</tbody>
+      <thead><tr><th scope="col">Song</th><th scope="col">Artist</th><th scope="col">From</th><th scope="col">To</th>
+        <th scope="col">Plays</th><th scope="col">Weighted</th><th scope="col">Share</th></tr></thead>
+      <tbody>${found.map((one) => html`<tr key=${one.uri}><th scope="row"><${SongLink} uri=${one.uri}>${one.name}<//></th>
+        <td>${byText(one)}</td><td>${day(one.first)}</td><td>${day(one.last)}</td><td>${one.plays}</td><td>${one.burst}</td>
+        <td>${percent(one.share)}</td></tr>`)}</tbody>
     </table></div></details>
   </div>`;
 }
