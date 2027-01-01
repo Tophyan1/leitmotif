@@ -4,7 +4,7 @@ from leitmotif.playlists.rediscover import rediscover_ranking
 from leitmotif.songs import merge_releases
 
 from .conftest import WINTER_SPRING_GAP as ERAS
-from .conftest import history_from, names, plays
+from .conftest import history_from, names, play, plays
 
 
 @pytest.fixture
@@ -39,6 +39,12 @@ def test_recent_counts_back_from_the_last_play(tmp_path):
     history = history_from(tmp_path, [*plays("a", 1, 10), *plays("b", 5, 1)])
     assert names(rediscover_ranking(history, ERAS, months=6)) == []  # all of it is recent
     assert names(rediscover_ranking(history, ERAS, months=2)) == ["a"]
+
+
+def test_a_podcast_after_the_last_music_does_not_move_what_is_recent(tmp_path):
+    records = [*plays("a", 1, 10), *plays("b", 5, 1), play("2024-12-01T10:00:00Z", episode="e")]
+    history = history_from(tmp_path, records)
+    assert names(rediscover_ranking(history, ERAS)) == names(rediscover_ranking(merge_releases(history), ERAS)) == []
 
 
 def test_uses_the_era_where_the_song_scores_highest(tmp_path):

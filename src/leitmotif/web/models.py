@@ -557,7 +557,7 @@ class Taste(BaseModel):
     new: NewSongs | None  # null without a year of regular listening
     reigns: list[Place]  # the top 8 of every year, in order
     comebacks: Comebacks | None  # null if there are none in the whole history
-    layers: Layers | None  # null without at least two years to tell apart
+    layers: Layers | None  # null without at least two years to tell apart, or a quarter with enough plays
     ages: Trend
     decades: list[Decade]  # of the plays with a known release date
     dated: float | None  # the share of plays that is; null without plays

@@ -184,7 +184,7 @@ def _new_songs(library: Library, period: Period, every: pd.DataFrame) -> NewSong
 
 def _layers(library: Library) -> Layers | None:
     shares = layers(library.song_plays)
-    if len(shares.columns) < 2:
+    if shares.empty or len(shares.columns) < 2:
         return None
     years = [int(year) for year in shares.columns]
     since, songs = still_played(library.song_plays, LAYER_SONGS)

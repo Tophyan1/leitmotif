@@ -40,6 +40,8 @@ function Years({ weeks }) {
 function Stage({ film, eras }) {
   const { weeks, songs } = film;
   const [at, setAt] = useState(() => Math.min(kept()?.week ?? 0, weeks.length - 1));
+  const [address] = useState(() => location.search);
+  const keepWeek = () => location.pathname === "/film" && location.search === address && keep({ week: at }); // not for another period, whose film is still loading
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = usePlaying(film, at, setAt, speed);
   const week = weeks[at], shown = week.songs.map((i) => songs[i]), top = shown[0];
@@ -47,7 +49,7 @@ function Stage({ film, eras }) {
   const middle = time(week.start) + 3 * DAY, number = eras.findIndex((era) => time(era.first) <= middle && middle <= time(era.last));
   useTone(top?.cover);
   useEffect(() => { // for when you come back; not at every step, as browsers limit how often
-    const later = setTimeout(() => location.pathname === "/film" && keep({ week: at }), 300);
+    const later = setTimeout(keepWeek, 300);
     return () => clearTimeout(later);
   }, [at]);
   useEffect(() => {
@@ -62,7 +64,7 @@ function Stage({ film, eras }) {
     return () => removeEventListener("keydown", key);
   }, []);
   const play = () => { if (!playing && at === weeks.length - 1) setAt(0); setPlaying(!playing); };
-  return html`<div class="film" onClickCapture=${() => keep({ week: at })}>
+  return html`<div class="film" onClickCapture=${keepWeek}>
     <div class="stage">
       <div class="screen" aria-hidden="true">${Array.from({ length: COVERS }, (_, i) => html`<div key=${`${i} ${shown[i]?.uri}`} data-tip=${shown[i] && `${shown[i].name}, ${byText(shown[i])}`}><${Picture} big src=${shown[i]?.cover} /></div>`)}</div>
       <div><p class="film-era">${number < 0 ? "" : `Era ${number + 1}: ${eras[number].label}`}</p>

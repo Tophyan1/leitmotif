@@ -29,7 +29,7 @@ def rediscover_ranking(
 ) -> pd.DataFrame:
     """Faded songs, best first by their highest era score; transitions and quiet periods are ignored.
 
-    "Recent" is the last `months` months up to the last play in `history`, not up to today, so an older export
+    "Recent" is the last `months` months up to the last music play in `history`, not up to today, so an older export
     doesn't make everything look forgotten. `recent_share` is the weighted plays in that time over those in the
     song's best `era`. `weights` are per-play weights aligned with `history` (default: 1 per play).
     """
@@ -46,7 +46,7 @@ def rediscover_ranking(
         "spotify_track_uri"
     )
 
-    is_recent = music["ts"] > history["ts"].max() - pd.DateOffset(months=months)
+    is_recent = music["ts"] > music["ts"].max() - pd.DateOffset(months=months)
     recent = weight[is_recent].groupby(music.loc[is_recent, "spotify_track_uri"]).sum()
     last_played = music.groupby("spotify_track_uri")["ts"].max()
     best = best.assign(
