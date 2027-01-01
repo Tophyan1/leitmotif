@@ -51,3 +51,10 @@ def test_too_few_eras(tmp_path):
     quiet = era("Quiet", "2024-07-01", "2024-08-01", kind="quiet")
     with pytest.raises(ValueError, match="at least 5 eras, and there are 4"):
         life_in_songs(history_from(tmp_path, plays("a", 1, 9)), [*ERAS[:4], quiet])
+
+
+def test_an_era_without_music_gives_no_songs(tmp_path):
+    """Such as one you wrote down yourself, from before the export begins."""
+    eras = [era(f"E{n}", f"2024-0{n}-01", f"2024-0{n + 1}-01") for n in range(1, 6)]
+    history = history_from(tmp_path, [r for month in (2, 3, 5) for r in plays(f"s{month}", month, 3)])
+    assert life_in_songs(history, eras)["era"].tolist() == ["E2", "E3", "E5"]
