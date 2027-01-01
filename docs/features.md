@@ -84,6 +84,9 @@ the setting; you can make them private in the Spotify app.
 | **Rediscover** | Up to 50 songs that once defined an era and that you have hardly played in the last six months ([rule](adr/0005-rediscover-songs-with-little-recent-listening.md)) |
 | **Evergreens** | Up to 75 songs that keep coming back, era after era ([rule](adr/0006-judge-evergreens-by-the-eras-since-they-arrived.md)) |
 | **Obsessions** | Every song you kept playing for months, in the order it happened |
+| **My life in 50 songs** | A few songs from each era, mostly one per artist, in the order you lived through them. Needs at least five eras |
+| **The ones that got away** | 50 random songs of those you heard to the end a few times and then forgot. "Deal 50 new songs" gives you others, and none comes back until all have had their turn ([why random](adr/0017-deal-forgotten-songs-like-cards.md)) |
+| **Found in 2024**, and every other year with enough songs | The 50 songs you first played that year and have played most since |
 | **Spring, Summer, Autumn, Winter, December** | Up to 50 songs that you played more in that season than in the rest of the year, in at least two years |
 
 **Cleanup report** 🔑: *what could go from my playlists?* Lists songs you keep skipping, duplicates, other versions of a song in the

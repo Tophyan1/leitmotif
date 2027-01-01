@@ -7,9 +7,11 @@ The registry lives in git-ignored `data/playlists.toml`, one `[[playlist]]` tabl
 - `kind`: what builds it, one of `kinds.KINDS`, e.g. "era" (one era of an eras file);
 - `source`: for "era", the eras file (relative to `data/`) and the era's name, as "detected-eras.toml#Era 01 · …";
   for "rediscover" and "evergreens", the eras file; for "seasonal", a name in `seasonal.SEASONS`;
-  "obsessions" has none;
+  for "found", the year; "obsessions" has none;
 - `start`, `end`: for "era", the era's dates when last looked up. They find the era again after it is renamed in the
-  eras file; `source` then follows at the next refresh.
+  eras file; `source` then follows at the next refresh;
+- `songs`, `dealt`: for "got_away", the songs dealt last, which it keeps until you deal new ones, and those before them
+  that had their turn.
 
 Updating a registered playlist keeps its URL and its visibility, so a playlist made private in the app stays
 private (the API can't set that, see `writing.create_playlist`).
@@ -39,6 +41,8 @@ class RegisteredPlaylist:
     source: str = ""
     start: dt.date | None = None
     end: dt.date | None = None
+    songs: tuple[str, ...] = ()
+    dealt: tuple[str, ...] = ()
 
     @property
     def eras_file(self) -> Path:
@@ -66,6 +70,8 @@ def load_registry(path: Path = REGISTRY_FILE) -> list[RegisteredPlaylist]:
                 source=str(r.get("source", "")),
                 start=as_date(r["start"]) if "start" in r else None,
                 end=as_date(r["end"]) if "end" in r else None,
+                songs=tuple(str(uri) for uri in r.get("songs", [])),
+                dealt=tuple(str(uri) for uri in r.get("dealt", [])),
             )
             for r in tomllib.load(f).get("playlist", [])
         ]
@@ -76,6 +82,7 @@ def save_registry(entries: list[RegisteredPlaylist], path: Path = REGISTRY_FILE)
         {"name": e.name, "id": e.id, "kind": e.kind}
         | ({"source": e.source} if e.source else {})
         | {key: day for key, day in (("start", e.start), ("end", e.end)) if day}
+        | {key: list(uris) for key, uris in (("songs", e.songs), ("dealt", e.dealt)) if uris}
         for e in entries
     ]
     tomlio.write(path, {"playlist": rows}, header="Playlists made by leitmotif (see leitmotif/playlists/registry.py).")

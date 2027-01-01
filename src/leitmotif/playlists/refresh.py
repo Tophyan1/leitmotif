@@ -41,6 +41,15 @@ def playlist_tracks_for(
     return uris
 
 
+def with_its_songs(
+    entry: RegisteredPlaylist, history: pd.DataFrame, weights: pd.Series | None = None
+) -> RegisteredPlaylist:
+    """`entry` with the songs dealt for it, if it is of a kind that keeps those."""
+    if entry.songs or entry.kind not in KINDS or not KINDS[entry.kind].pool:
+        return entry
+    return replace(entry, songs=tuple(playlist_tracks_for(entry, history, weights)))
+
+
 def create_registered_playlist(
     sp: spotipy.Spotify,
     history: pd.DataFrame,
@@ -53,22 +62,25 @@ def create_registered_playlist(
     dry_run: bool = True,
     require_private: bool = True,
     tracks: list[str] | None = None,
+    songs: tuple[str, ...] = (),
 ) -> RegisteredPlaylist | None:
     """Create a playlist of the given `kind` and register it, so `refresh_playlists` keeps it current.
 
     Raises if one with the same kind and source is registered already (refresh that one instead). With `dry_run`
     (the default) nothing is created or registered. `require_private` is passed to `writing.create_playlist`.
     `tracks` are its tracks if you have them already, from `playlist_tracks_for` and `playable_releases`; without them
-    they are worked out. Returns its entry in the registry. Raises `NotRegistered` if the playlist was made but
-    the registry can't be saved; the playlist stays, and trying again would make a second one.
+    they are worked out. `songs` are those dealt for it, which the registry then keeps. Returns its entry in the
+    registry. Raises `NotRegistered` if the playlist was made but the registry can't be saved; the playlist stays, and
+    trying again would make a second one.
     """
     entries = load_registry(path)
     if registered := find_registered(entries, kind, source):
         raise ValueError(f"Already registered as {registered.name!r} ({registered.id}); use refresh_playlists")
-    entry = current_entry(RegisteredPlaylist(name, "", kind, source))
+    entry = current_entry(RegisteredPlaylist(name, "", kind, source, songs=songs))
     if tracks is None:
         if weights is None:
             weights = listening_weights(sp, history)
+        entry = with_its_songs(entry, history, weights)
         tracks = playable_releases(sp, playlist_tracks_for(entry, history, weights), history)
     new = create_playlist(sp, tracks, name, description, dry_run=dry_run, require_private=require_private)
     if new is None:

@@ -11,6 +11,7 @@ from leitmotif.files import UnreadableFile
 from leitmotif.periods import DAY, Period, era_id
 from leitmotif.playlists.changing import NEW, Built, about
 from leitmotif.playlists.checking import PlaylistCheck
+from leitmotif.playlists.kinds import KINDS
 from leitmotif.songs import as_played
 from leitmotif.web import cards
 from leitmotif.web.library import ERA_LABELS, Library
@@ -37,16 +38,23 @@ def playlists_page(library: Library, text: str) -> Playlists:
     calendar = library.calendar()
     playlists = library.playlists
     checks = playlists.checks()
-    sets: dict[str, list[Built]] = {"Across all eras": [], **{label: [] for label in ERA_LABELS.values()}, "Other": []}
+    sections = {kind: its.section for kind, its in KINDS.items() if its.section}
+    labels = ["Across all eras", *ERA_LABELS.values(), *sections.values(), "Other"]
+    sets: dict[str, list[Built]] = {label: [] for label in labels}
     for entry in playlists.entries():
         built = playlists.built(entry)
         era_set = library.era_set(entry.eras_file) if entry.kind == "era" else None
-        sets["Across all eras" if entry.kind != "era" else ERA_LABELS[era_set] if era_set else "Other"].append(built)
-    for label, found in sets.items():
-        if label != "Across all eras":
-            found.sort(key=lambda built: built.entry.start or dt.date.max)
+        others = sections.get(entry.kind, "Across all eras")
+        sets[others if entry.kind != "era" else ERA_LABELS[era_set] if era_set else "Other"].append(built)
+    for label in [*ERA_LABELS.values(), "Other"]:
+        sets[label].sort(key=lambda built: built.entry.start or dt.date.max)
     possible = [playlists.built(one.entry) for one in playlists.possible() if not one.made]
-    sets["Not made yet"] = [built for built in possible if built.uris]
+    sets["Not made yet"] = []
+    for built in possible:
+        if built.uris:
+            sets[sections.get(built.entry.kind, "Not made yet")].append(built)
+    for label in sections.values():
+        sets[label].sort(key=lambda built: built.entry.source, reverse=True)
     return Playlists(
         period=period_info(calendar, calendar.period(text)),
         sets=[
@@ -95,6 +103,12 @@ def update(library: Library, playlist: str, checked: str) -> Check:
 def make(library: Library, playlist: str, version: str) -> Made:
     """Make one of the "Not made yet" playlists, see `ProjectPlaylists.make`; `version` is what the page showed."""
     return Made(id=library.playlists.make(playlist, version).id)
+
+
+def deal(library: Library, playlist: str, version: str) -> PlaylistPage:
+    """Deal new songs for this playlist, see `ProjectPlaylists.deal`, and show it."""
+    library.playlists.deal(playlist, version)
+    return playlist_page(library, "all", playlist)
 
 
 def _check(library: Library, check: PlaylistCheck, expected: list[str]) -> Check:
@@ -166,6 +180,7 @@ def _card(library: Library, built: Built, covers: int, checks: dict[str, Playlis
         name=entry.name,
         about=about(entry),
         made=not entry.id.startswith(NEW),
+        deals=not entry.id.startswith(NEW) and entry.kind in KINDS and KINDS[entry.kind].pool is not None,
         song_count=len(built.uris),
         covers=different_covers(_songs(library, built), covers),
         problem=built.problem,

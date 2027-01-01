@@ -50,6 +50,9 @@ const make = (id, version, then) => run("Making …", "The playlist wasn't made.
   then(made.id);
 });
 
+/** Gives a playlist new random songs, here and not on Spotify, and gives its page to `then`. */
+const deal = (id, version, then) => run("Dealing …", "No new songs were dealt.", async () => then(await post("deal", { id, version })));
+
 /** `of(playlist)`: its last check; `problem`: why the last work stopped; `doing`: what is going on. */
 export function useChecks() {
   const [{ doing, results, problem }, show] = useState(state);
@@ -64,5 +67,5 @@ export function useChecks() {
     if (!result || (check && result.checked < check.checked)) return check;
     return check?.checked === result.checked ? { ...result, outdated: result.outdated || check.outdated } : result;
   };
-  return { of, start, update, make, problem, doing };
+  return { of, start, update, make, deal, problem, doing };
 }
