@@ -12,7 +12,6 @@ from leitmotif.discovery import (
     release_ages,
     release_decades,
     song_plays,
-    song_releases,
     still_played,
 )
 
@@ -49,11 +48,10 @@ def test_another_release_of_a_song_is_not_a_discovery(tmp_path, released):
     same_title = {"master_metadata_track_name": "Song"}
     first = play("2024-01-01T10:00:00Z", "single") | same_title
     later = [play(f"2024-06-0{day}T10:00:00Z", "album") | same_title for day in (1, 2)]
-    songs = song_releases(history_from(tmp_path, [first, *later]))
-    assert songs["spotify_track_uri"].tolist() == ["spotify:track:album"]
-    assert songs["discovered"][0].date() == pd.Timestamp("2024-01-01").date()
-    assert songs["released"][0] == pd.Timestamp("2019-03-01")
-    assert songs["plays"][0] == 3
+    found = song_plays(history_from(tmp_path, [first, *later]))
+    assert found["spotify_track_uri"].tolist() == ["spotify:track:album"] * 3
+    assert found["discovered"].dt.date.unique().tolist() == [dt.date(2024, 1, 1)]
+    assert found["released"].unique().tolist() == [pd.Timestamp("2019-03-01")]
 
 
 def test_a_short_first_play_is_not_a_discovery(tmp_path):
@@ -65,9 +63,9 @@ def test_a_short_first_play_is_not_a_discovery(tmp_path):
             play("2024-01-01T11:00:00Z", "b", ms=5000),
         ],
     )
-    songs = song_releases(history)
-    assert songs["name"].tolist() == ["Song a"]
-    assert songs["discovered"][0].month == 2
+    found = song_plays(history)
+    assert found["spotify_track_uri"].tolist() == ["spotify:track:a"]
+    assert found["discovered"].dt.month.tolist() == [2]
 
 
 def test_discovery_rate(tmp_path):
@@ -113,6 +111,7 @@ def test_release_decades(tmp_path, released):
     decades = release_decades(history)
     assert decades["plays"].to_dict() == {"1970s": 2, "2020s": 1, "Unknown": 1}
     assert decades["share"].sum() == 1
+    assert decades["hours"].tolist() == pytest.approx([400 / 3600, 200 / 3600, 200 / 3600])
 
 
 def test_without_cached_metadata(tmp_path):
@@ -209,3 +208,14 @@ def test_ages_go_by_the_first_counted_play_and_the_earliest_release(tmp_path, re
     metadata._recordings.cache_clear()
     (age,) = first_ages(history_from(tmp_path, records)).values()
     assert (age.amount, age.unit) == (3, "month")
+
+
+@pytest.mark.parametrize("exact", ["single", "album"])
+def test_of_releases_with_the_same_date_the_exact_one_counts(tmp_path, released, exact):
+    """One is from 1 January 2024, the other only from 2024, which is kept as that day."""
+    other = {"single": "album", "album": "single"}[exact]
+    released(**{exact: "2024-01-01", other: "2024"})
+    same_title = {"master_metadata_track_name": "Song"}
+    records = [play(f"2024-01-0{day}T10:00:00Z", track) | same_title for day, track in ((3, "single"), (4, "album"))]
+    (age,) = first_ages(history_from(tmp_path, records)).values()
+    assert (age.amount, age.unit, age.about) == (2, "day", False)

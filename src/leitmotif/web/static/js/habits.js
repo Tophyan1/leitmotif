@@ -26,10 +26,13 @@ function SessionLengths({ page, go }) {
   const lines = minuteSteps(Math.max(...years.map((year) => year.long))), most = lines.at(-1);
   const items = years.map((year) => ({ ...year, start: `${year.year}-01-01`, last: `${year.year}-12-31` }));
   const tip = (year) => `${year.year}: ${count(year.sessions, "session")}, typically ${duration(year.typical)}, one in ten over ${duration(year.long)}`;
-  return html`<${Plot} lines=${lines} label=${minutes} items=${items} chosen=${chosenIn(page)} below=${html`<div class="ticks" aria-hidden="true">${years.map((year) => html`<span>${year.year}</span>`)}</div>`}>
+  return html`<${Plot} lines=${lines} label=${minutes} items=${items} chosen=${chosenIn(page)}
+    below=${html`<div class="ticks" aria-hidden="true">${years.map((year) => html`<span>${year.year}</span>`)}</div>`}>
       <div class="columns spreads" aria-hidden="true">${years.map((year) => html`
       <button type="button" tabindex="-1" key=${year.year} class="column" data-tip=${tip(year)} onClick=${() => go(String(year.year))}>
-        <i class="reach" style=${{ bottom: `${(year.typical / most) * 100}%`, height: `${((year.long - year.typical) / most) * 100}%` }}></i><i class="typical" style=${{ bottom: `${(year.typical / most) * 100}%` }}></i></button>`)}</div><//>
+        <i class="reach" style=${{ bottom: `${(year.typical / most) * 100}%`,
+          height: `${((year.long - year.typical) / most) * 100}%` }}></i>
+          <i class="typical" style=${{ bottom: `${(year.typical / most) * 100}%` }}></i></button>`)}</div><//>
     <${AsTable} head=${["", "Sessions", "Typical", "One in ten over"]} rows=${years.map((year) => [year.year, number(year.sessions), duration(year.typical), duration(year.long)])} />`;
 }
 
@@ -47,13 +50,16 @@ export function HabitsPage({ page, choices, go }) {
     <//>`,
     body: html`
       ${week && html`<section><${Week} large title="Through the week" week=${week} /></section>`}
-      ${years.length > 0 && html`<section><${Hours} title="Hours of the day, year by year" note="The stronger the colour, the more of that year's plays. In local time." rows=${years.map(({ year, plays }) => ({
-        name: year, short: html`<${Link} to="/habits" period=${String(year)} aria-current=${period.id === String(year) ? "true" : null}>${year}<//>`, plays, most: Math.max(...plays) }))} /></section>`}
+      ${years.length > 0 && html`<section><${Hours} title="Hours of the day, year by year"
+        note="The stronger the colour, the more of that year's plays. In local time." rows=${years.map(({ year, plays }) => ({
+        name: year, short: html`<${Link} to="/habits" period=${String(year)}
+          aria-current=${period.id === String(year) ? "true" : null}>${year}<//>`, plays, most: Math.max(...plays) }))} /></section>`}
       <${Shares} title="Devices" page=${page} trend=${devices} go=${go} />
       <${Shares} title="How songs start" page=${page} trend=${starts} go=${go} />
       <${Skips} page=${page} go=${go} />
       <${Topic} title="Listening sessions" note="Music without a break of more than half an hour, counted without the pauses. Dot: a typical session. Top of the line: 1 in 10 is longer."
-        figures=${[{ name: sessions.count === 1 ? "session" : "sessions", value: number(sessions.count) }, { name: "Typical length", colour: "typical", value: sessions.count ? duration(sessions.typical) : "–" },
+        figures=${[{ name: sessions.count === 1 ? "session" : "sessions", value: number(sessions.count) },
+          { name: "Typical length", colour: "typical", value: sessions.count ? duration(sessions.typical) : "–" },
           { name: "1 in 10 is over", colour: "reach", value: sessions.count ? duration(sessions.long) : "–" }]}>
         ${sessions.years.length > 0 && html`<${SessionLengths} page=${page} go=${go} />`}<//>
       ${sessions.longest.length > 0 && html`<section><h2>Longest sessions</h2><${Longest} sessions=${sessions.longest} /></section>`}`,

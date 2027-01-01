@@ -62,7 +62,8 @@ export function Strip({ choices, period, go }) {
       ${set.eras.map((era, i) => {
         const left = place(time(era.first)), width = place(time(era.last) + DAY) - left;
         return width <= 0 ? null : html`<button type="button" style=${{ left: `${left}%`, width: `calc(${width}% - 2px)` }} aria-pressed=${period.id === era.id}
-          aria-label=${`${set.label}: ${era.label}`} data-tip=${`${era.label}, ${month(era.first)} – ${month(era.last)}`} onClick=${() => go(era.id)}><i class=${i < 9 ? null : "tens"}>${i + 1}</i><span> ${era.label}</span></button>`;
+          aria-label=${`${set.label}: ${era.label}`} data-tip=${`${era.label}, ${month(era.first)} – ${month(era.last)}`}
+            onClick=${() => go(era.id)}><i class=${i < 9 ? null : "tens"}>${i + 1}</i><span> ${era.label}</span></button>`;
       })}
     </div>`)}
   </section>`;

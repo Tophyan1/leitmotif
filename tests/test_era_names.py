@@ -35,6 +35,55 @@ def test_an_era_is_named_after_the_artist_and_season_that_stood_out(tmp_path):
     assert named(tmp_path, records, [SPRING, SUMMER]) == ["A Spring", "B Summer"]
 
 
+def mix(month, shares):
+    """A hundred plays of 200 seconds in a month, as many of each artist as `shares` says."""
+    assert sum(shares.values()) == 100
+    artists = [name for name, count in shares.items() for _ in range(count)]
+    return [
+        play(f"2024-{month:02}-{1 + n % 28:02}T{n // 28:02}:{n % 28:02}:00Z", f"{name}{month}", artist=name)
+        for n, name in enumerate(artists)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("spring", "summer", "name"),
+    [
+        # Share × log2((share + 0.005) / (usual + 0.005)), for Big and for Small:
+        # 0.5 × log2(0.505 / 0.185) = 0.72 and 0.3 × log2(0.305 / 0.005) = 1.78
+        ({"Big": 50, "Small": 30, "x": 10, "y": 10}, {"Big": 18, "Else": 82}, "Small"),
+        # 0.6 × log2(0.605 / 0.105) = 1.52 and 0.13 × log2(0.135 / 0.005) = 0.62
+        ({"Big": 60, "Small": 13, "x": 10, "y": 10, "z": 7}, {"Big": 10, "Else": 90}, "Big"),
+        # Big scores 0.8 × log2(0.805 / 0.405) = 0.79, but is only twice its usual share. Small has 0.62
+        ({"Big": 80, "Small": 13, "x": 7}, {"Big": 40, "Else": 60}, "Small"),
+        # 2.5 times the usual share is enough: 0.5 × log2(0.505 / 0.205) = 0.65, again with 0.62 for Small
+        ({"Big": 50, "Small": 13, "x": 10, "y": 10, "z": 9, "q": 8}, {"Big": 20, "Else": 80}, "Big"),
+        # Big scores 0.9 × log2(0.905 / 0.455) = 0.89 and Small 0.1 × 4.39 = 0.44, but both are ruled out: Big is played
+        # as much at other times, and Small is under 12 %. Then the one that stood out most counts after all
+        ({"Big": 90, "Small": 10}, {"Big": 45, "Else": 55}, "Big"),
+        # 12 % is enough: 0.12 × log2(0.125 / 0.005) = 0.56. Big scores 0.86 × log2(0.865 / 0.505) = 0.67, not by far
+        ({"Big": 86, "Small": 12, "x": 2}, {"Big": 50, "Else": 50}, "Small"),
+    ],
+)
+def test_a_large_usual_artist_against_a_small_unusual_one(tmp_path, spring, summer, name):
+    assert named(tmp_path, mix(4, spring) + mix(7, summer), [SPRING, SUMMER])[0] == f"{name} Spring"
+
+
+def test_the_usual_share_is_the_average_of_the_other_eras(tmp_path):
+    """Big has 50 % against 36 and 0, so 18 on average: 0.72 as above. Small scores 0.3 × log2(0.305 / 0.105) = 0.46.
+    Against the most of the others, Big would be at 0.23 and not stand out by far, and Small would win."""
+    autumn = era("2024-09 to 2024-11", "2024-09-01", "2024-12-01")
+    spring, summer = {"Big": 50, "Small": 30, "x": 10, "y": 10}, {"Big": 36, "Small": 10, "Else": 54}
+    records = mix(4, spring) + mix(7, summer) + mix(10, {"Small": 10, "Other": 90})
+    assert named(tmp_path, records, [SPRING, SUMMER, autumn])[0] == "Big Spring"
+
+
+@pytest.mark.parametrize(("share", "said"), [(9, False), (10, True)])
+def test_a_genre_is_unusual_from_a_tenth_of_the_time(tmp_path, share, said):
+    records = mix(4, {"Jay": share, "Always": 100 - share}) + mix(7, {"Always": 100})
+    first, _ = name_eras(history_from(tmp_path, records), [SPRING, SUMMER], {"Jay": ["jazz"], "Always": ["pop"]})
+    assert ("More jazz than usual." in first.description) == said
+
+
 def test_no_two_eras_are_named_after_the_same_artist(tmp_path):
     autumn = era("2024-09 to 2024-11", "2024-09-01", "2024-12-01")
     records = many(4, ["A", "C"], 20) + many(7, ["A", "B"], 20) + many(10, ["D"], 20)

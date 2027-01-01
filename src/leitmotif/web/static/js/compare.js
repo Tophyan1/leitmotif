@@ -30,7 +30,8 @@ function More({ title, items, unit, here, there, most }) {
   const at = (n) => `${(n / most) * 100}%`;
   return html`<div><h3>${title}</h3>${!items.length && html`<p class="note">Nothing.</p>`}<ol class="list">${items.map((item) => html`<li key=${item.uri ?? item.name}>
     <span class=${item.uri ? "thumb" : "thumb round"}><${Picture} src=${item.picture} /></span>
-    <span class="what">${item.uri ? html`<${SongLink} uri=${item.uri}><b>${item.name}</b><//><span><${By} song=${item} /></span>` : html`<${ArtistLink} name=${item.name}><b>${item.name}</b><//>`}</span>
+    <span class="what">${item.uri ? html`<${SongLink} uri=${item.uri}><b>${item.name}</b><//><span><${By} song=${item} /></span>`
+      : html`<${ArtistLink} name=${item.name}><b>${item.name}</b><//>`}</span>
     <span class="gap" aria-hidden="true"><i style=${{ left: at(Math.min(item.one, item.other)), width: at(Math.abs(item.one - item.other)) }}></i>
       <u class="then" style=${{ left: at(item.other) }}></u><u style=${{ left: at(item.one) }}></u></span>
     <span class="amounts"><b>${amount(item[here])}</b> vs ${amount(item[there])} ${unit}</span></li>`)}</ol></div>`;
@@ -64,6 +65,7 @@ export function ComparePage({ page, choices, go }) {
         ${!per_month && sides[0].last !== period.last && html`<p class="note">Up to ${day(sides[0].last)} and ${day(sides[1].last)}, so that both have as many days.</p>`}
         <${Figures} page=${page} /></section>
       <section><h2>Artists</h2><p class="note">${per_month ? "Hours per 30 days." : "In hours."}</p>${pair(artists, "h")}</section>
-      <section><h2>Songs</h2><p class="note">${per_month ? "Plays per 30 days." : "In plays."}</p>${pair(songs, "plays")}</section>` : html`<p class="message">Choose two periods with music above.</p>`,
+      <section><h2>Songs</h2><p class="note">${per_month ? "Plays per 30 days." : "In plays."}</p>${pair(songs, "plays")}</section>`
+        : html`<p class="message">Choose two periods with music above.</p>`,
   };
 }

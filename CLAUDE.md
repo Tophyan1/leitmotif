@@ -22,8 +22,10 @@ The owner is the main user, but the repo is public: anyone may clone it and run 
   the stubs can't know their columns.
 - Tests: warnings are errors (`[tool.pytest]`); `tests/test_notebooks.py` runs the getting-started and stats notebooks without network
   and checks the package imports of every tracked notebook. Personal ones aren't checked: update them when moving things.
-  `tests/test_web_pages.py` opens the website in Chromium (`uv run playwright install chromium`) and fails on any console error,
-  and if text, pictures or links lie over each other at any of five widths (`tests/layout.js`); add a new page to that test's list.
+  The website's tests are split by page: `tests/web/` asks the server, `tests/browser/` opens the pages in Chromium
+  (`uv run playwright install chromium`) and fails on any console error, and if text, pictures or links lie over each other at any of
+  five widths (`layout.js`; a new page is in that test by itself, a new kind of period isn't). A new chart gets a test with a small
+  known history: that more is drawn higher or darker, and one of its sentences in full.
   No test can reach spotify.com (`no_real_spotify` in `conftest.py`); use `FakeSpotify` in `tests/fakes.py`: the real client up to the request, which it answers like
   Spotify, or fails the test for. Let requests fail with `fail(error, "POST .*/items")` instead of replacing methods.
   `-m "not slow"` skips the notebook runs and the browser.
@@ -103,7 +105,7 @@ The owner is the main user, but the repo is public: anyone may clone it and run 
 - `patterns.py`: `plays_by_hour` (weekday or year × hour, local time), `device_shares`, `start_shares` (shuffle / next in
   order / picked), `skip_shares`; per quarter by default, periods under 50 plays are empty.
 - `discovery.py`: how much of your listening is new to you and how old the music was, per song, from plays of ≥ 30 s:
-  `song_releases` (discovered, earliest release date among the releases played), `discovery_rate` (plays within 90 days of
+  `song_plays` (each play with when its song was `discovered` and, by the earliest of the releases played, `released`), `discovery_rate` (plays within 90 days of
   discovery; empty in the first 12 months of regular listening), `release_ages`, `release_decades`; `layers` (plays per year their song was discovered in; the first year has all before it too) and `still_played`; `first_plays` (when you discovered each song, first 12 months included) and
   `first_ages` (how old it was then; `Age` says how exactly that is known). Release dates come from
   `metadata.cached_recordings`; fetches nothing. `regular_since` is the one rule for when regular listening began: the first month with 20 plays of ≥ 30 s.

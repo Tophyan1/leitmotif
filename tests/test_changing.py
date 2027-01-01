@@ -1,4 +1,4 @@
-"""The rules for changing playlists, without the website; `test_web.py` has what each answer looks like there."""
+"""The rules for changing playlists, without the website; `web/test_playlists.py` has its answers there."""
 
 import pytest
 import requests

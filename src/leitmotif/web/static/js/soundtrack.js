@@ -25,8 +25,12 @@ export function Soundtrack({ months }) {
     <p class="note">The song you played most in each month. An outline joins neighbouring months with the same song, and faded months had no clear favourite: fewer than ${WEAK} plays.</p>
     <div class="soundtrack" aria-hidden="true">
       <div><span></span>${Array.from({ length: 12 }, (_, i) => html`<span class="month-name">${shortMonth(`2024-${String(i + 1).padStart(2, "0")}-01`)}</span>`)}</div>
-      ${years.map((year) => html`<div key=${year}><b>${year}</b>${runsOf(year, months).map((run) => (run ? html`<div class=${run.length > 1 ? "run joined" : "run"} style=${{ gridColumn: `span ${run.length}` }}>
-        ${run.map((month) => html`<${Link} key=${month.period} to="/" period=${month.period} tabindex="-1" class=${month.song.plays < WEAK ? "weak" : ""} data-tip=${about(month)}><${Picture} src=${month.song.cover} /><//>`)}</div>` : html`<span></span>`))}</div>`)}
+      ${years.map((year) => html`<div key=${year}>
+        <b>${year}</b>${runsOf(year, months).map((run) => (run
+        ? html`<div class=${run.length > 1 ? "run joined" : "run"} style=${{ gridColumn: `span ${run.length}` }}>
+        ${run.map((month) => html`<${Link} key=${month.period} to="/" period=${month.period} tabindex="-1"
+          class=${month.song.plays < WEAK ? "weak" : ""} data-tip=${about(month)}><${Picture} src=${month.song.cover} /><//>`)}</div>`
+          : html`<span></span>`))}</div>`)}
     </div>
     <p class="actions"><${Link} to="/film" class="button">▶ Play it back<//><${Link} to="/guess" class="button">Guess the year<//></p>
     <${AsTable} head=${["", "Most played song", "Artist", "Plays"]} rows=${played.map(({ start, song }) => [longMonth(start), song.name, byText(song), song.plays])} />

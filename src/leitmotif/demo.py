@@ -27,6 +27,7 @@ from leitmotif.genres import known_genres
 from leitmotif.playlists.registry import save_registry
 from leitmotif.scoring import play_weights
 from leitmotif.web.library import Library
+from leitmotif.web.pictures import COVERS, PICTURES
 
 FIRST, LAST = dt.date(2019, 2, 4), dt.date(2025, 11, 30)
 NEWER = 2017  # songs from this year on get a day they came out, older ones only a year
@@ -169,7 +170,7 @@ def fill_cache(cache: Path, catalogue: dict[str, list[Song]]) -> None:
     numbers = {name: n for n, name in enumerate(name for names in ARTISTS.values() for name in names)}
     tracks: dict[str, Any] = {}
     artists: dict[str, Any] = {}
-    covers, portraits = cache / "album-covers", cache / "artist-pictures-320"
+    covers, portraits = cache / COVERS, cache / PICTURES
     covers.mkdir(parents=True)
     portraits.mkdir()
 

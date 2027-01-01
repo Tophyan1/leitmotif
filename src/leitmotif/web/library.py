@@ -1,10 +1,8 @@
 """The history the site shows, loaded once, and what was already calculated from it."""
 
 import datetime as dt
-from collections import defaultdict
 from collections.abc import Callable, Hashable
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 import pandas as pd
@@ -17,21 +15,20 @@ from leitmotif.genres import artist_genres
 from leitmotif.localtime import country_zones, local_times
 from leitmotif.lookup import song_table
 from leitmotif.metadata import artist_uris as credited_artists
-from leitmotif.metadata import cache_folder, cached_artists, cached_recordings, cached_tracks
+from leitmotif.metadata import cached_artists, cached_recordings, cached_tracks
 from leitmotif.overview import listening
 from leitmotif.periods import Calendar, Period
-from leitmotif.pictures import artist_uris, picture_address, saved_picture
+from leitmotif.pictures import artist_uris
 from leitmotif.playlists.changing import ProjectPlaylists
 from leitmotif.playlists.registry import REGISTRY_FILE
 from leitmotif.scoring import play_weights
 from leitmotif.sessions import session_plays, sessions_of
 from leitmotif.skips import early_skips
 from leitmotif.songs import merge_releases
+from leitmotif.web.pictures import Pictures
 
 ERA_LABELS = {"detected": "Detected eras", "life": "Life eras"}
 ERA_FILES = {"detected": DETECTED_ERAS_FILE, "life": ERAS_FILE}
-COVER_SIZE = 480  # pixels
-PICTURE_SIZE = 320
 
 
 class NotFound(LookupError):
@@ -43,7 +40,7 @@ class Library:
 
     `music` has the plays with songs merged over the whole history (`songs.merge_releases`), so that a song is the same
     one in every period. On every page a play belongs to when it `started`. Nothing is fetched from
-    Spotify's API; covers and pictures are downloaded when first shown, from the addresses in the metadata cache.
+    Spotify's API; `pictures` downloads covers and artists' pictures when they are first shown.
     `demo` says that the history is invented (`leitmotif.demo`): every page says so, and playlists can't be changed.
     """
 
@@ -91,31 +88,17 @@ class Library:
         )
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
         self._results: dict[Hashable, Any] = {}
-        self._locks: defaultdict[Path, Lock] = defaultdict(Lock)
 
         tracks = cached_tracks()
-        albums = {uri: track["album"] for uri, track in tracks.items() if track and track.get("album")}
-        self._album_of = {uri: str(album["id"]) for uri, album in albums.items() if album.get("id")}
-        self._cover_urls = {
-            str(album["id"]): url
-            for album in albums.values()
-            if album.get("id") and (url := picture_address(album.get("images"), COVER_SIZE))
-        }
         artists = cached_artists()
         songs = set(self.music["spotify_track_uri"])
         self.song_count = len(songs)
         self.songs_missing = len(songs - tracks.keys())  # without details, so without cover
         played = {uri: tracks.get(uri) for uri in self._songs}  # the cache also has songs from playlists
         self.artists_missing = len(set(credited_artists(played)) - artists.keys())
-        self._artist_ids: dict[str, str] = {}
-        self._picture_urls: dict[str, str] = {}
         uris = artist_uris(self.music, min_plays=1, tracks=tracks)
         self.genres = artist_genres(uris, artists)
-        for name, uri in uris.items():
-            artist = artists.get(uri)
-            if artist and (url := picture_address(artist.get("images"), PICTURE_SIZE)):
-                self._artist_ids[name] = uri.rsplit(":", 1)[-1]
-                self._picture_urls[self._artist_ids[name]] = url
+        self.pictures = Pictures(tracks, artists, uris)
 
     def calendar(self) -> Calendar:
         """The periods there are now: a changed era file counts at once."""
@@ -136,6 +119,16 @@ class Library:
     def plays(self, period: Period) -> pd.DataFrame:
         """The music plays that started in `period`, with one URI, title and artist per song."""
         return self.music[period.contains(self.started)]
+
+    @property
+    def regular_plays(self) -> pd.DataFrame:
+        """The music plays since regular listening began, without the stray ones before."""
+
+        def calculate() -> pd.DataFrame:
+            since: pd.DataFrame = self.music[self.started >= pd.Timestamp(self.regular)]
+            return since
+
+        return self.once("regular plays", calculate)
 
     def artist_of(self, name: str) -> str:
         """The artist whose songs these are now, for one whose releases were all merged with somebody else's, or
@@ -235,29 +228,4 @@ class Library:
     def top_cover(self, period: Period) -> str | None:
         """Where the site has the cover of the song played most in `period`, which colours the page."""
         uris = self.songs(period)["spotify_track_uri"]
-        return None if uris.empty else self.cover_address(uris.iloc[0])
-
-    def cover_address(self, uri: str) -> str | None:
-        """Where the site has the cover of a track's album, if Spotify has one."""
-        album = self._album_of.get(uri)
-        return f"/covers/{album}" if album in self._cover_urls else None
-
-    def picture_address(self, artist: str) -> str | None:
-        """Where the site has an artist's picture, if Spotify has one."""
-        found = self._artist_ids.get(artist)
-        return f"/pictures/{found}" if found else None
-
-    def cover(self, album: str) -> Path | None:
-        """The file with an album's cover, downloaded if it isn't there yet."""
-        return self._saved(self._cover_urls.get(album), "album-covers", album, COVER_SIZE)
-
-    def picture(self, artist: str) -> Path | None:
-        """The file with an artist's picture, downloaded if it isn't there yet."""
-        return self._saved(self._picture_urls.get(artist), f"artist-pictures-{PICTURE_SIZE}", artist, PICTURE_SIZE)
-
-    def _saved(self, url: str | None, folder: str, name: str, size: int) -> Path | None:
-        if url is None:  # also for any name that isn't an ID from the cache, so `name` is safe in a path
-            return None
-        file = cache_folder() / folder / f"{name}.webp"
-        with self._locks[file]:  # a page can ask for the same one twice at once
-            return saved_picture(url, file, size)
+        return None if uris.empty else self.pictures.cover_address(uris.iloc[0])

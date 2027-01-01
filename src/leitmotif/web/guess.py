@@ -9,6 +9,7 @@ from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Guess, Question, Song
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import first_of_each
 
 COVERS = 3
 
@@ -30,10 +31,7 @@ def _questions(library: Library) -> list[Question]:
     for month, table in found.groupby("month"):
         rows: list[Any] = list(table.itertuples())
         songs = [cards.song(Song, library, r.spotify_track_uri, r.name, r.artist, r.plays) for r in rows]
-        by_cover: dict[str, Song] = {}
-        for song in songs:
-            by_cover.setdefault(song.cover or song.uri, song)  # the most played one of each cover
-        different = list(by_cover.values())
+        different = first_of_each(songs, lambda song: song.cover or song.uri)
         if len(different) >= COVERS:
             start = pd.Timestamp(str(month))
             questions.append(Question(year=start.year, period=f"{start:%Y-%m}", songs=different[:COVERS]))

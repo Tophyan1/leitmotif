@@ -60,7 +60,10 @@ function Months({ profile, period, choices, go, total, milestones }) {
       ${(choices.era_sets[0]?.eras ?? []).filter((era) => time(era.last) >= time(months[0].start)).map((era, i) => html`<button type="button" tabindex="-1" aria-hidden="true" key=${era.id}
         class=${i % 2 ? "band odd" : "band"} style=${stretch(era.first, era.last)} data-tip=${era.label} onClick=${() => go(era.id)}><span>${era.label}</span></button>`)}
       <${Grid} lines=${lines} label=${number} />
-      <div class="columns" aria-hidden="true">${months.map((m, i) => html`<button type="button" tabindex="-1" key=${m.start} class=${!inside(m) ? "column outside" : total && period.kind !== "all" ? "column within" : "column"} data-tip=${tip(m, i)} onClick=${() => go(m.period, "/")}>
+      <div class="columns" aria-hidden="true">${months.map((m,
+        i) => html`<button type="button" tabindex="-1" key=${m.start}
+        class=${!inside(m) ? "column outside" : total && period.kind !== "all" ? "column within" : "column"} data-tip=${tip(m, i)}
+        onClick=${() => go(m.period, "/")}>
         ${!total && html`<span class="bar" style=${{ height: `${(m.plays / most) * 100}%` }}></span>`}</button>`)}</div>
       ${total && html`<${Total} profile=${profile} milestones=${milestones} place=${place} most=${most} />`}
       <span class="best" style=${stretch(profile.best_first, profile.best_last)} data-tip="Best 90 days"></span>
@@ -83,7 +86,9 @@ function EraShares({ sets }) {
     const most = Math.max(...set.eras.map((era) => era.share)) || 1;
     return html`<div key=${set.label}><h2>${set.label}</h2><p class="note">Share of your listening in each era.</p>
       <ol class="shares">${set.eras.map((era) => html`<li key=${era.id}><${Link} to="/" period=${era.id}>${era.label}<//>
-        <span class="track"><i style=${{ width: `${(era.share / most) * 100}%` }}></i></span><span>${era.share ? (era.share < 0.001 ? "< 0.1%" : era.share < 0.1 ? `${(era.share * 100).toFixed(1)}%` : percent(era.share)) : "–"}</span></li>`)}</ol></div>`;
+        <span class="track"><i style=${{ width: `${(era.share / most) * 100}%` }}></i></span>
+          <span>${era.share ? (era.share < 0.001 ? "< 0.1%" : era.share < 0.1 ? `${(era.share * 100).toFixed(1)}%` : percent(era.share))
+          : "–"}</span></li>`)}</ol></div>`;
   });
 }
 
@@ -95,7 +100,9 @@ function Body({ page, choices, go, what, children }) {
   }));
   return html`
     <section><h2>${total ? "Plays so far" : "Plays per month"}</h2>
-      <div class="views" role="group" aria-label="Show">${[["Per month", false], ["Total so far", true]].map(([label, value]) => html`<button type="button" aria-pressed=${total === value} onClick=${() => setTotal(value)}>${label}</button>`)}</div>
+      <div class="views" role="group" aria-label="Show">${[["Per month", false],
+        ["Total so far", true]].map(([label, value]) => html`<button type="button" aria-pressed=${total === value}
+        onClick=${() => setTotal(value)}>${label}</button>`)}</div>
       <div class="on-page"><${Picker} choices=${choices} period=${period} go=${go} /></div>
       <${Inside} profile=${profile} period=${period} what=${what} />
       <${Months} profile=${profile} period=${period} choices=${choices} go=${go} total=${total} milestones=${milestones} />
@@ -119,7 +126,8 @@ export const SongPage = ({ page, choices, go }) => ({
 
 export const ArtistPage = ({ page, choices, go }) => ({
   head: html`<${Head} what="Artist" name=${page.artist.name} picture=${page.artist.picture} round profile=${page.profile}
-    spotify=${page.artist.picture && `https://open.spotify.com/artist/${encodeURIComponent(page.artist.picture.split("/").pop())}`} more=${[[page.song_count === 1 ? "song" : "songs", number(page.song_count)]]} />`,
+    spotify=${page.artist.picture && `https://open.spotify.com/artist/${encodeURIComponent(page.artist.picture.split("/").pop())}`}
+      more=${[[page.song_count === 1 ? "song" : "songs", number(page.song_count)]]} />`,
   body: html`<${Body} page=${page} choices=${choices} go=${go} what="artist">
     <section><h2>Most played songs</h2><${SongWall} songs=${page.songs} />
       ${page.song_count > page.songs.length && html`<p class="more"><${Link} class="button" to="/songs" period="all" id=${page.artist.name}>All ${number(page.song_count)} songs<//></p>`}

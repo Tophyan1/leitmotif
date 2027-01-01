@@ -50,7 +50,8 @@ export function Columns({ title, items, unit, least, scale = short }) {
   };
   return html`<figure class="chart">
     <figcaption><h2>${title}</h2></figcaption>
-    <${Plot} lines=${lines} label=${scale} below=${html`<div class="ticks" aria-hidden="true">${items.map((item) => html`<span>${item.tick}${item.tick && item.cut && html`<small>${item.cut}</small>`}</span>`)}</div>`}>
+    <${Plot} lines=${lines} label=${scale} below=${html`<div class="ticks"
+      aria-hidden="true">${items.map((item) => html`<span>${item.tick}${item.tick && item.cut && html`<small>${item.cut}</small>`}</span>`)}</div>`}>
       <div class="columns">${items.map(column)}</div><//>
     <${AsTable} head=${["", unit]} rows=${items.map((item) => [item.cut ? `${item.label}, ${item.cut}` : item.label, item.shown])} />
   </figure>`;
@@ -81,7 +82,8 @@ export function Hours({ title, note, rows, large, children }) {
 export function Week({ title, week, large }) {
   const most = Math.max(...week.flat()), at = week.flat().indexOf(most), hour = at % 24;
   return html`<${Hours} title=${title} large=${large} rows=${week.map((plays, d) => ({ name: WEEKDAYS[d], short: WEEKDAYS[d].slice(0, 3), plays, most }))}>
-    ${most > 0 && html`<div class="shades"><span>None</span>${[0, 20, 40, 60, 80, 100].map((share) => html`<i class="hour" aria-hidden="true" style=${{ "--share": `${share}%` }}></i>`)}<span>${count(most, "play")}</span>
+    ${most > 0 && html`<div class="shades"><span>None</span>${[0, 20, 40, 60, 80,
+      100].map((share) => html`<i class="hour" aria-hidden="true" style=${{ "--share": `${share}%` }}></i>`)}<span>${count(most, "play")}</span>
       <span class="busiest">Busiest: ${WEEKDAYS[Math.floor(at / 24)]}, ${clock(hour)}–${clock((hour + 1) % 24)}</span></div>`}<//>`;
 }
 

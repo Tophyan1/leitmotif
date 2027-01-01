@@ -28,6 +28,7 @@ from leitmotif.web.trends import quarters, shares_of
 
 SKIPS = ["All plays", "Shuffle on", "Shuffle off"]
 LONGEST = 10
+LENGTH_NAMES = {"Sessions": "sessions", "Typical minutes": "typical", "Long minutes": "long"}
 
 
 def habits_of(library: Library, text: str) -> Habits:
@@ -87,7 +88,7 @@ def _sessions(library: Library, period: Period) -> Sessions:
     found = every[period.contains(every["start"].dt.tz_localize(None))]
     longest: list[Any] = list(found.nlargest(LONGEST, "minutes").itertuples())
     lengths = library.once("session lengths", lambda: session_lengths(every).dropna())
-    years: list[Any] = list(lengths.set_axis(["sessions", "typical", "long"], axis=1).itertuples())
+    years: list[Any] = list(lengths.rename(columns=LENGTH_NAMES).itertuples())
     return Sessions(
         count=len(found),
         typical=round(found["minutes"].median()) if len(found) else 0,
@@ -99,7 +100,7 @@ def _sessions(library: Library, period: Period) -> Sessions:
                 minutes=round(r.minutes),
                 plays=r.plays,
                 artist=cards.text(r.artist),
-                picture=library.picture_address(r.artist),
+                picture=library.pictures.picture_address(r.artist),
             )
             for r in longest
         ],

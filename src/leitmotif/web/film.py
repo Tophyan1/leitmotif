@@ -8,6 +8,7 @@ from leitmotif.web import cards
 from leitmotif.web.library import Library
 from leitmotif.web.models import Film, FilmWeek, Song
 from leitmotif.web.periods import period_info
+from leitmotif.web.shared import first_of_each
 
 COVERS = 10
 CANDIDATES = 25  # enough for that many different covers
@@ -27,14 +28,15 @@ def _film(library: Library, period: Period) -> Film:
     first = max(period.start, library.regular if period.kind == "all" else library.first)
     last = min(period.end - DAY, library.last)
     if first > last:
-        return Film(period=about, first="", last="", songs=[], weeks=[])
+        return Film(period=about, first="", last="", songs=[], weeks=[], covers=COVERS)
     found = library.once(
         "weekly favourites",
         lambda: weekly_favourites(library.song_plays, library.first, library.last, CANDIDATES),
     )
     weeks = found[(found.index > pd.Timestamp(first - 7 * DAY)) & (found.index <= pd.Timestamp(last))]
     plays = library.once("plays per song", lambda: library.song_plays["spotify_track_uri"].astype(str).value_counts())
-    shown = [_different(library, songs) for songs in weeks["songs"]]
+    cover_of = library.pictures.cover_address
+    shown = [first_of_each(songs, lambda uri: cover_of(uri) or uri)[:COVERS] for songs in weeks["songs"]]
     place = {uri: i for i, uri in enumerate(dict.fromkeys(uri for songs in shown for uri in songs))}
     return Film(
         period=about,
@@ -45,12 +47,5 @@ def _film(library: Library, period: Period) -> Film:
             FilmWeek(start=f"{week:%Y-%m-%d}", minutes=round(minutes), songs=[place[uri] for uri in songs])
             for week, minutes, songs in zip(weeks.index, weeks["minutes"], shown, strict=True)
         ],
+        covers=COVERS,
     )
-
-
-def _different(library: Library, uris: list[str]) -> list[str]:
-    """The first songs with different covers."""
-    covers: dict[str, str] = {}
-    for uri in uris:
-        covers.setdefault(library.cover_address(uri) or uri, uri)
-    return list(covers.values())[:COVERS]

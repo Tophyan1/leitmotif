@@ -60,7 +60,9 @@ function Next({ kind, next }) {
 const Card = ({ record }) => {
   const { value, who } = KINDS[record.kind];
   return html`<li>
-    <${Link} to="/" period=${record.period} aria-hidden="true" tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>` : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>
+    <${Link} to="/" period=${record.period} aria-hidden="true"
+      tabindex="-1">${record.kind === "streak" || record.kind === "break" ? html`<span class="blank">${record.value}</span>`
+      : html`<${Picture} src=${record.song ? record.song.cover : record.picture} />`}<//>
     <b>${value(record.value, record)}</b><p>${titleOf(record)}</p>
     <p>${who && html`${who(record)}<br />`}<${Link} to="/" period=${record.period}>${when(record)}<//>${again(record)}</p><${Next} ...${record} /></li>`;
 };
@@ -81,9 +83,11 @@ export function RecordsPage({ page, choices, go }) {
   const said = new Set(days.flat());
   return {
     head: html`<${PlainHead} title="Records" beside=${html`<${Picker} choices=${choices} period=${period} go=${go} />`}>
-      <p class="lead">${records.length ? `Your personal bests ${period.kind === "all" ? "of all time" : period.kind === "custom" ? "in these days" : `in ${period.label}`}. Each leads to its day.` : "No music in this period."}</p>
+      <p class="lead">${records.length ? `Your personal bests ${period.kind === "all" ? "of all time" : period.kind === "custom"
+        ? "in these days" : `in ${period.label}`}. Each leads to its day.` : "No music in this period."}</p>
     <//>`,
-    body: html`${days.length > 0 && html`<section><h2>${days.length === 1 ? "A day with several records" : "Days with several records"}</h2><ol class="record-days">${days.map((found) => html`<${Day} key=${found[0].first} records=${found} />`)}</ol></section>`}
+    body: html`${days.length > 0 && html`<section><h2>${days.length === 1 ? "A day with several records" : "Days with several records"}</h2>
+      <ol class="record-days">${days.map((found) => html`<${Day} key=${found[0].first} records=${found} />`)}</ol></section>`}
     ${GROUPS.map(([title, kinds]) => {
       const found = records.filter((record) => kinds[record.kind] && !said.has(record));
       return found.length > 0 && html`<section key=${title}><h2>${title}</h2><ol class="records">${found.map((record) => html`<${Card} key=${record.kind} record=${record} />`)}</ol></section>`;

@@ -23,7 +23,7 @@ def song[S: Song](kind: type[S], library: Library, uri: str, name: Any, artist: 
         credits=credits_of(library, uri, artist),
         uri=uri,
         plays=plays,
-        cover=library.cover_address(uri),
+        cover=library.pictures.cover_address(uri),
         **more,
     )
 
@@ -38,4 +38,4 @@ def credits_of(library: Library, uri: str, artist: Any) -> list[Credit]:
 
 def artist[A: Artist](kind: type[A], library: Library, name: Any, hours: float, **more: Any) -> A:
     """An artist with their picture; `more` as for a song."""
-    return kind(name=text(name), hours=hours, picture=library.picture_address(name), **more)
+    return kind(name=text(name), hours=hours, picture=library.pictures.picture_address(name), **more)

@@ -20,14 +20,20 @@ export function Places({ year }) {
     <p class="actions"><button type="button" class="button" aria-expanded=${shown} onClick=${() => { show(!shown); choose(null); }}>${shown ? "Hide countries" : "Show countries"}</button></p>
     ${shown && error && html`<p role="alert">${error}</p>`}
     ${shown && data && (stays.length === 0 ? html`<p class="told">No stays elsewhere${year ? " in this year" : ""}.</p>` : html`
-      <div class="stays">${years.map((one) => { const start = Date.UTC(one, 0, 1), length = Date.UTC(one + 1, 0, 1) - start; return html`<div class="calendar" key=${one}><b>${one}</b><div class="at-home">
+      <div class="stays">${years.map((one) => { const start = Date.UTC(one, 0, 1), length = Date.UTC(one + 1, 0, 1) - start;
+        return html`<div class="calendar" key=${one}><b>${one}</b><div class="at-home">
         ${stays.filter((stay) => inYear(stay, one)).map((stay, i, its) => {
           const at = (ms) => ((Math.min(Math.max(ms, start), start + length) - start) / length) * 100;
           const from = at(time(stay.first)), width = at(time(stay.last) + DAY) - from, next = its[i + 1] ? at(time(its[i + 1].first)) : 100;
           const room = Math.max(width, Math.min(next - from, ROOM)); // the name ends where the next stay begins
-          return html`<button type="button" key=${stay.first} class="stay" aria-pressed=${stay === open} aria-label=${`${named(stay)}, ${day(stay.first)} to ${day(stay.last)}`} data-tip=${`${named(stay)}: ${day(stay.first)} – ${day(stay.last)}`}
-            style=${{ left: `${from}%`, width: `${room}%` }} onClick=${() => choose(stay === open ? null : stay)}><span>${named(stay)}</span><i style=${{ width: `${(width / room) * 100}%` }}></i></button>`; })}</div></div>`; })}</div>
-      ${open ? html`<p class="told" role="status"><b>${named(open)}</b>, <${Link} to="/" period=${open.period}>${open.first.slice(0, 4) === open.last.slice(0, 4) ? dayMonth(open.first) : day(open.first)} to ${day(open.last)}<//>: ${count(days(open), "day")} with ${duration(open.minutes)} of music. Most played then:</p><${SongWall} even songs=${open.songs} />`
+          return html`<button type="button" key=${stay.first} class="stay" aria-pressed=${stay === open}
+            aria-label=${`${named(stay)}, ${day(stay.first)} to ${day(stay.last)}`} data-tip=${`${named(stay)}: ${day(stay.first)} – ${day(stay.last)}`}
+            style=${{ left: `${from}%`, width: `${room}%` }} onClick=${() => choose(stay === open ? null : stay)}>
+              <span>${named(stay)}</span><i style=${{ width: `${(width / room) * 100}%` }}></i></button>`; })}</div></div>`; })}</div>
+      ${open ? html`<p class="told" role="status">
+        <b>${named(open)}</b>, <${Link} to="/" period=${open.period}>${open.first.slice(0, 4) === open.last.slice(0, 4)
+        ? dayMonth(open.first) : day(open.first)} to ${day(open.last)}<//>: ${count(days(open),
+        "day")} with ${duration(open.minutes)} of music. Most played then:</p><${SongWall} even songs=${open.songs} />`
         : html`<p class="told" role="status">Press a stay to see what you played then.</p>`}`)}
   </section>`;
 }

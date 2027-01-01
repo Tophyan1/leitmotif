@@ -6,7 +6,6 @@ import { DAY, time } from "./periods.js";
 import { By, byText, Picture, SongLink } from "./songs.js";
 
 const STEP = 520, LATE = 1500; // ms per week, and the longest to wait for a cover
-const COVERS = 10;
 const lastDay = (week) => new Date(time(week.start) + 6 * DAY).toISOString().slice(0, 10);
 const loaded = new Map();
 /** Done when these covers can be shown at once, or can't be loaded. */
@@ -34,11 +33,12 @@ function usePlaying(film, at, setAt, speed) {
 function Years({ weeks }) {
   const last = Math.max(weeks.length - 1, 1), starts = weeks.flatMap((week, i) => (i && week.start.slice(0, 4) !== weeks[i - 1].start.slice(0, 4) ? [[i, week.start.slice(0, 4)]] : []));
   const marks = starts.length > 1 ? starts : [[0, day(weeks[0].start)], [last, day(lastDay(weeks.at(-1)))]];
-  return html`<div class=${starts.length > 1 ? "film-years" : "film-years ends"} aria-hidden="true">${marks.map(([i, text]) => html`<span key=${i} style=${{ "--at": i / last }}>${text}</span>`)}</div>`;
+  return html`<div class=${starts.length > 1 ? "film-years" : "film-years ends"}
+    aria-hidden="true">${marks.map(([i, text]) => html`<span key=${i} style=${{ "--at": i / last }}>${text}</span>`)}</div>`;
 }
 
 function Stage({ film, eras }) {
-  const { weeks, songs } = film;
+  const { weeks, songs, covers } = film;
   const [at, setAt] = useState(() => Math.min(kept()?.week ?? 0, weeks.length - 1));
   const [address] = useState(() => location.search);
   const keepWeek = () => location.pathname === "/film" && location.search === address && keep({ week: at }); // not for another period, whose film is still loading
@@ -66,7 +66,9 @@ function Stage({ film, eras }) {
   const play = () => { if (!playing && at === weeks.length - 1) setAt(0); setPlaying(!playing); };
   return html`<div class="film" onClickCapture=${keepWeek}>
     <div class="stage">
-      <div class="screen" aria-hidden="true">${Array.from({ length: COVERS }, (_, i) => html`<div key=${`${i} ${shown[i]?.uri}`} data-tip=${shown[i] && `${shown[i].name}, ${byText(shown[i])}`}><${Picture} big src=${shown[i]?.cover} /></div>`)}</div>
+      <div class="screen" aria-hidden="true">${Array.from({ length: covers },
+        (_, i) => html`<div key=${`${i} ${shown[i]?.uri}`} data-tip=${shown[i] && `${shown[i].name}, ${byText(shown[i])}`}>
+        <${Picture} big src=${shown[i]?.cover} /></div>`)}</div>
       <div><p class="film-era">${number < 0 ? "" : `Era ${number + 1}: ${eras[number].label}`}</p>
         <h1 class="long">Week of ${day(week.start)}</h1>
         <div class="film-meter"><i style=${{ width: `${(week.minutes / most) * 100}%` }}></i></div>
@@ -78,7 +80,8 @@ function Stage({ film, eras }) {
       <button type="button" class="button" onClick=${play}>${playing ? "❚❚ Pause" : "▶ Play"}</button>
       <div class="switch" role="group" aria-label="Speed">${[1, 2, 4].map((n) => html`<button type="button" key=${n} aria-pressed=${n === speed} onClick=${() => setSpeed(n)}>×${n}</button>`)}</div>
     </div>
-    <input type="range" min="0" max=${weeks.length - 1} value=${at} aria-label="Week" aria-valuetext=${`Week of ${day(week.start)}`} onInput=${(event) => { setPlaying(false); setAt(Number(event.target.value)); }} />
+    <input type="range" min="0" max=${weeks.length - 1} value=${at} aria-label="Week" aria-valuetext=${`Week of ${day(week.start)}`}
+      onInput=${(event) => { setPlaying(false); setAt(Number(event.target.value)); }} />
     <${Years} weeks=${weeks} />
   </div>`;
 }
@@ -90,8 +93,12 @@ export function FilmPage({ page, choices }) {
   return {
     head: html`<${Stage} key=${period.id} film=${page} eras=${choices.era_sets[0]?.eras ?? []} />`,
     body: html`<section>
-      <p class="note">${period.kind === "all" ? "Your whole history" : period.label}, week by week. The covers are the songs you played most in the four weeks up to then, the first ones largest. The bar is the music in that week. Choose a year or an era above to play back only that. The arrow keys go a week back or on.</p>
-      <${AsTable} head=${["Week of", "Music", "Most played in four weeks"]} rows=${weeks.map((week) => [day(week.start), week.minutes ? duration(week.minutes) : "–", week.songs.length ? `${songs[week.songs[0]].name}, ${byText(songs[week.songs[0]])}` : "–"])} />
+      <p class="note">${period.kind === "all" ? "Your whole history"
+        : period.label}, week by week. The covers are the songs you played most in the four weeks up to then, the first ones largest. The
+          bar is the music in that week. Choose a year or an era above to play back only that. The arrow keys go a week back or on.</p>
+      <${AsTable} head=${["Week of", "Music", "Most played in four weeks"]}
+        rows=${weeks.map((week) => [day(week.start), week.minutes ? duration(week.minutes) : "–",
+        week.songs.length ? `${songs[week.songs[0]].name}, ${byText(songs[week.songs[0]])}` : "–"])} />
     </section>`,
   };
 }

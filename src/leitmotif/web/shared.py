@@ -1,6 +1,7 @@
 """What more than one page shows, besides songs and artists (`cards`) and shares (`trends`)."""
 
 import datetime as dt
+from collections.abc import Callable, Hashable, Iterable
 from typing import Any
 
 import pandas as pd
@@ -102,11 +103,17 @@ def skipped_shares(library: Library, plays: pd.DataFrame) -> list[float | None] 
     return rounded(pd.Series([part.mean() for part in (skipped, skipped[shuffle], skipped[~shuffle])]))
 
 
+def first_of_each[T](items: Iterable[T], key: Callable[[T], Hashable]) -> list[T]:
+    """The items without those whose key an earlier one has, such as the best song of each cover."""
+    found: dict[Hashable, T] = {}
+    for item in items:
+        found.setdefault(key(item), item)
+    return list(found.values())
+
+
 def different_covers(songs: list[Song], count: int) -> list[str]:
     """Different covers, and one per song: its edits and remixes often have the same picture on another release."""
     titles = song_titles(pd.Series([song.name for song in songs], dtype="object"))
-    covers: dict[tuple[str, str], str] = {}
-    for title, song in zip(titles, songs, strict=True):
-        if song.cover:
-            covers.setdefault((title, song.artist), song.cover)
-    return list(dict.fromkeys(covers.values()))[:count]
+    pictured = [(title, song) for title, song in zip(titles, songs, strict=True) if song.cover]
+    covers = [song.cover for _, song in first_of_each(pictured, lambda one: (one[0], one[1].artist)) if song.cover]
+    return list(dict.fromkeys(covers))[:count]
