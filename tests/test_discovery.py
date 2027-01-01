@@ -7,6 +7,7 @@ import pytest
 from leitmotif import metadata
 from leitmotif.discovery import (
     discovery_rate,
+    first_ages,
     layers,
     release_ages,
     release_decades,
@@ -146,3 +147,65 @@ def test_songs_you_still_play(tmp_path):
 
 def test_no_layers_without_regular_listening(tmp_path):
     assert layers(song_plays(history_from(tmp_path, daily("a", "2022-01-01", 5)))).empty
+
+
+def ages_of(tmp_path, first, **album):
+    """The age of a song first played on this day, from an album with these details."""
+    track = {"name": "A", "duration_ms": 200_000, "album": {"name": "A", **album}}
+    (tmp_path / "cache").mkdir(exist_ok=True)
+    (tmp_path / "cache" / "tracks.json").write_text(json.dumps({"spotify:track:a": track}), encoding="utf-8")
+    metadata._recordings.cache_clear()
+    return first_ages(history_from(tmp_path, [play(f"{first}T10:00:00Z", "a")])).get("spotify:track:a")
+
+
+@pytest.mark.parametrize(
+    ("released", "first", "amount", "unit", "about"),
+    [
+        ("2024-03-10", "2024-03-10", 0, "day", False),
+        ("2024-03-10", "2024-03-09", 0, "day", False),  # time zones
+        ("2024-03-10", "2024-03-23", 13, "day", False),
+        ("2024-03-10", "2024-03-24", 2, "week", False),
+        ("2024-03-10", "2024-05-09", 8, "week", False),
+        ("2024-03-10", "2024-05-10", 2, "month", False),
+        ("2023-03-10", "2025-03-09", 23, "month", False),
+        ("2023-03-10", "2025-03-10", 2, "year", False),
+        ("2024", "2024-11-01", 0, "year", True),
+        ("2012", "2024-01-05", 12, "year", True),
+        ("2024-03", "2024-03-20", 0, "month", True),
+        ("2024-03", "2024-05-01", 2, "month", True),
+        ("2020-03", "2024-02-01", 3, "year", True),
+    ],
+)
+def test_how_old_a_song_was_when_first_played(tmp_path, released, first, amount, unit, about):
+    age = ages_of(tmp_path, first, release_date=released)
+    assert (age.amount, age.unit, age.about, age.reissue) == (amount, unit, about, False)
+
+
+def test_no_age_without_a_release_date_before_the_first_play(tmp_path):
+    assert ages_of(tmp_path, "2024-03-10", release_date="2024-03-12") is None
+    assert ages_of(tmp_path, "2024-03-10", release_date="2025") is None
+    assert ages_of(tmp_path, "2024-03-10", release_date="0000") is None
+    assert ages_of(tmp_path, "2024-03-10") is None
+
+
+@pytest.mark.parametrize(
+    ("album", "reissue"),
+    [
+        ({"name": "A (2011 Remaster)"}, True),
+        ({"name": "Greatest Hits"}, True),
+        ({"name": "Summer", "album_type": "compilation"}, True),
+        ({"name": "Goldmaster", "album_type": "album"}, False),
+    ],
+)
+def test_a_reissue_says_little_about_the_song(tmp_path, album, reissue):
+    assert ages_of(tmp_path, "2024-03-10", release_date="2024-03-01", **album).reissue == reissue
+
+
+def test_ages_go_by_the_first_counted_play_and_the_earliest_release(tmp_path, released):
+    released(a="2024-02-01", b="2023-12-01")
+    same = {"master_metadata_track_name": "Song"}
+    records = [play("2024-02-05T10:00:00Z", "b", ms=5_000) | same]
+    records += [play(f"2024-{month:02}-05T10:00:00Z", "a") | same for month in (3, 4, 5)]
+    metadata._recordings.cache_clear()
+    (age,) = first_ages(history_from(tmp_path, records)).values()
+    assert (age.amount, age.unit) == (3, "month")

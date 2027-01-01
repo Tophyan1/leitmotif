@@ -23,6 +23,7 @@ from leitmotif.web.models import (
     History,
     MissingDetails,
     MonthTop,
+    NewSong,
     Numbers,
     Overview,
     PeriodInfo,
@@ -154,7 +155,20 @@ def _first_played(library: Library, period: Period) -> FirstPlayed | None:
     table = library.songs(period)
     new = table[table["spotify_track_uri"].isin(first_played(library, period))]
     rows: list[Any] = list(new.head(FIRST_SONGS).itertuples())
-    return FirstPlayed(count=len(new), songs=[_song(library, row) for row in rows]) if rows else None
+    ages = library.first_ages
+    songs = [
+        cards.song(
+            NewSong,
+            library,
+            r.spotify_track_uri,
+            r.name,
+            r.artist,
+            r.plays,
+            age=ages.get(r.spotify_track_uri),
+        )
+        for r in rows
+    ]
+    return FirstPlayed(count=len(new), songs=songs) if songs else None
 
 
 def _song(library: Library, row: Any) -> Song:

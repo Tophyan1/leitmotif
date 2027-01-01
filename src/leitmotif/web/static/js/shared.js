@@ -38,7 +38,7 @@ export const Defining = ({ songs, children }) => html`<section><h2>Songs that de
 /** The songs you had never played before this period, with a link to all of them. */
 export const FirstPlayed = ({ page: { period, first_played: found } }) => found && html`<section>
   <h2>First played ${period.kind === "era" ? "in this era" : period.kind === "custom" ? "in these days" : `in ${period.label}`}</h2>
-  <${SongWall} even songs=${found.songs} />
+  <${SongWall} even ages songs=${found.songs} />
   ${found.count > found.songs.length && html`<p class="more"><${Link} class="button" to="/songs" period=${period.id} first>All ${number(found.count)} songs<//></p>`}
 </section>`;
 

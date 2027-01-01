@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from leitmotif.discovery import Age
 from leitmotif.periods import PeriodKind
 from leitmotif.records import RecordKind
 
@@ -300,6 +301,7 @@ class SongRow(Song):
     last: str
     over_time: list[int] = []  # only in lists: the plays from each of their `times`
     new: bool = False  # only in lists: whether you first played it in their period
+    age: Age | None = None  # when you first played it, ever; null if its release date isn't known
 
 
 class ArtistRow(Artist):
@@ -715,11 +717,15 @@ class Guess(BaseModel):
     questions: list[Question]
 
 
+class NewSong(Song):
+    age: Age | None
+
+
 class FirstPlayed(BaseModel):
     """Songs you had never played before the period, also in the first year of listening, when most are."""
 
     count: int
-    songs: list[Song]  # the most played ones in it
+    songs: list[NewSong]  # the most played ones in it
 
 
 class Overview(BaseModel):

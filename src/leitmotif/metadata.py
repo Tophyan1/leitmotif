@@ -5,6 +5,7 @@ so each URI is fetched only once.
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
@@ -27,6 +28,10 @@ TRACK_COLUMNS = [
     "artist_uris",
 ]
 ARTIST_COLUMNS = ["artist_uri", "name", "genres", "popularity", "followers"]
+_REISSUE = re.compile(
+    r"\b(re-?master(ed)?|re-?issued?|greatest hits|best of|anniversary|deluxe|expanded|(special|legacy) edition)\b",
+    re.IGNORECASE,
+)
 BATCH_SIZE = 50  # API maximum for /tracks and /artists
 
 
@@ -41,6 +46,7 @@ class Album(TypedDict):
     id: NotRequired[str | None]
     images: NotRequired[list[dict[str, Any]] | None]
     release_date: NotRequired[str | None]
+    album_type: NotRequired[str | None]
 
 
 class Track(TypedDict):
@@ -83,8 +89,9 @@ def cached_artists(cache_dir: Path | None = None) -> dict[str, Artist | None]:
 
 def cached_recordings(cache_dir: Path | None = None) -> pd.DataFrame:
     """`duration_ms`, `isrc` (the recording's code), `release_date` and `artists` (all names) per URI, of the tracks in
-    the cache; fetches nothing. A date with only a year or month is the first day of it; a missing or invalid one is
-    empty."""
+    the cache; fetches nothing. A date with only a year or month is the first day of it, and `date_unit` says so ("day",
+    "month" or "year"); a missing or invalid one is empty. `reissue`: remasters, compilations and the like, as far as
+    they are labelled; the song itself may be older."""
     cache_file = _cache_file("tracks", cache_dir)
     return _recordings(cache_file, cache_file.stat().st_mtime_ns if cache_file.exists() else None)
 
@@ -97,15 +104,26 @@ def _recordings(cache_file: Path, modified: int | None) -> pd.DataFrame:
             (track.get("external_ids") or {}).get("isrc"),
             (track.get("album") or {}).get("release_date"),
             tuple(artist["name"] for artist in track.get("artists") or []),
+            _is_reissue(track),
         )
         for uri, track in _read_cache(cache_file).items()
         if track
     }
-    frame = pd.DataFrame.from_dict(rows, orient="index", columns=["duration_ms", "isrc", "release_date", "artists"])
+    frame = pd.DataFrame.from_dict(
+        rows, orient="index", columns=["duration_ms", "isrc", "release_date", "artists", "reissue"]
+    )
+    units = frame["release_date"].str.len().map({4: "year", 7: "month", 10: "day"})
     released = pd.to_datetime(frame["release_date"], format="ISO8601", errors="coerce")
     return frame.astype({"duration_ms": "float", "isrc": "object"}).assign(
-        release_date=released.where(released.dt.year >= 1000)  # Spotify has "0000" for some
+        release_date=released.where(released.dt.year >= 1000),  # Spotify has "0000" for some
+        date_unit=units,
     )
+
+
+def _is_reissue(track: Track) -> bool:
+    album = track.get("album") or {}
+    names = f"{track.get('name') or ''}\n{album.get('name') or ''}"
+    return album.get("album_type") == "compilation" or _REISSUE.search(names) is not None
 
 
 def artist_uris(tracks: dict[str, Track | None]) -> list[str]:
