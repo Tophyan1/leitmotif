@@ -661,6 +661,26 @@ def test_first_played_in_a_period(tmp_path):
     assert [(row["uri"][-1], row["new"]) for row in rows] == [("a", False), ("c", True), ("d", True)]
 
 
+def test_how_old_songs_were_when_first_played(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    dates = {"a": "2023-12-20", "b": "1999"}
+    tracks = {
+        f"spotify:track:{t}": {"duration_ms": 200_000, "album": {"release_date": d}, "artists": []}
+        for t, d in dates.items()
+    }
+    (cache / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    client = site(history_from(tmp_path, plays("a", 1, 9) + plays("b", 1, 6) + plays("c", 1, 5) + plays("a", 5, 9)))
+
+    days = {"days": 12, "amount": 12, "unit": "day", "about": False, "reissue": False}
+    first = overview(client, "2024")["first_played"]["songs"]
+    assert first[0]["age"] == days and first[2]["age"] is None
+    assert (first[1]["age"]["amount"], first[1]["age"]["unit"], first[1]["age"]["about"]) == (25, "year", True)
+    later = get(client, "songs", period="2024-05")["rows"]
+    assert later[0]["age"] == days and not later[0]["new"]  # the first play ever, not the first in the period
+    assert get(client, "song", id="a")["song"]["age"] == days
+
+
 def test_taste_without_music_or_details(client):
     page = get(client, "taste", period="2022")
     assert page["genres"]["known"] is page["ages"]["now"] is page["dated"] is page["cover"] is None

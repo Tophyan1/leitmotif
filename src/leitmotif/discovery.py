@@ -7,6 +7,7 @@ date is that of a re-release: some labels put the same year in all their codes.
 
 import datetime as dt
 from dataclasses import dataclass
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -14,6 +15,8 @@ from leitmotif.export import ARTIST, MS_PER_HOUR, TITLE, counted, played_uris
 from leitmotif.grouping import every_period, period_starts, to_periods
 from leitmotif.metadata import cached_recordings
 from leitmotif.songs import merge_releases
+
+AgeUnit = Literal["day", "week", "month", "year"]
 
 NEW_DAYS = 90  # a song is new to you this long after its first play
 JUDGED_AFTER_DAYS = 180  # whether you kept a song is only judged this long after its first play
@@ -190,6 +193,52 @@ def song_plays(history: pd.DataFrame) -> pd.DataFrame:
     )
     plays = counted(merged)
     return plays.assign(discovered=plays.groupby("spotify_track_uri")["started"].transform("min"))
+
+
+@dataclass(frozen=True)
+class Age:
+    """How old a song was when you first played it."""
+
+    days: int  # to sort by
+    amount: int  # in `unit`; 0 is the day (or month, or year) it came out
+    unit: AgeUnit
+    about: bool  # only the year or month it came out is known
+    reissue: bool  # by the date of a remaster, compilation or the like, so the song itself may be older
+
+
+def first_ages(history: pd.DataFrame) -> dict[str, Age]:
+    """Per song (URI): its age at the first play of at least 30 seconds, also in the first 12 months. Goes by the
+    earliest release you played. Songs without a release date, or played before it, are left out."""
+    merged = merge_releases(history)
+    found = pd.DataFrame({"song": merged["spotify_track_uri"], "played": played_uris(merged)}).drop_duplicates()
+    found = found.join(cached_recordings()[["release_date", "date_unit", "reissue"]], on="played")
+    found = found.dropna(subset=["song", "release_date"]).assign(
+        vague=lambda table: table["date_unit"] != "day", reissue=lambda table: table["reissue"].astype(bool)
+    )
+    found = found.sort_values(["release_date", "reissue", "vague"], kind="stable").drop_duplicates("song")
+    first = first_plays(song_plays(merged))
+    rows: list[Any] = list(found.itertuples())
+    ages = {r.song: _age(first[r.song], r.release_date, r.date_unit, r.reissue) for r in rows if r.song in first.index}
+    return {song: age for song, age in ages.items() if age is not None}
+
+
+def _age(first: pd.Timestamp, released: pd.Timestamp, known: str, reissue: bool) -> Age | None:
+    days = (first.normalize() - released).days
+    if days < (-1 if known == "day" else 0):  # a day early is a matter of time zones
+        return None
+    days = max(days, 0)
+    months = (first.year - released.year) * 12 + first.month - released.month
+    if known == "year":
+        return Age(days, first.year - released.year, "year", True, reissue)
+    if known == "day":
+        if days < 14:
+            return Age(days, days, "day", False, reissue)
+        if days < 61:
+            return Age(days, days // 7, "week", False, reissue)
+        months -= first.day < released.day
+    if months < 24:
+        return Age(days, months, "month", known == "month", reissue)
+    return Age(days, months // 12, "year", known == "month", reissue)
 
 
 def warmed_up(plays: pd.DataFrame) -> pd.Timestamp:

@@ -842,6 +842,61 @@ def test_songs_first_played_in_a_period(page, other_site):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
 
 
+def test_how_long_after_release(page, other_site, tmp_path):
+    """Every wording, on the period's page, in the list and on the song's page."""
+    dates = {"day": "2024-03-01", "weeks": "2024-02-10", "years": "2010-05-05", "about": "1999", "again": "2024-02-25"}
+    tracks = {
+        f"spotify:track:{t}": {"duration_ms": 200_000, "album": {"release_date": d}, "artists": []}
+        for t, d in dates.items()
+    }
+    tracks["spotify:track:again"]["album"]["album_type"] = "compilation"
+    (tmp_path / "cache").mkdir(exist_ok=True)
+    (tmp_path / "cache" / "tracks.json").write_text(json.dumps(tracks), encoding="utf-8")
+    address = other_site([r for n, name in enumerate([*dates, "unknown"]) for r in plays(name, 3, 20 - n)])
+    page.goto(f"{address}/?period=2024")
+    under = page.locator("section", has=page.get_by_role("heading", name="First played in 2024")).locator("li")
+    expect(under).to_contain_text(
+        [
+            "out that same day",
+            "then 2 weeks old",
+            "then 13 years old",
+            "then about 25 years old",
+            "5 days after this version",
+            "15 plays",  # no release date
+        ]
+    )
+
+    page.goto(f"{address}/songs")
+    page.get_by_label("Sort by").select_option(label="After release")
+    cells = page.locator(".music tbody .after")
+    ages = ["same day", "5 days", "2 weeks", "13 years", "about 25 years"]
+    expect(cells).to_have_text([*ages, "–"])
+    expect(cells.first).to_be_visible()
+    page.get_by_role("button", name="After release").click()
+    expect(cells).to_have_text([*reversed(ages), "–"])  # without a date still last
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+
+    sentences = {
+        "day": "the day it came out.",
+        "weeks": "2 weeks after it came out.",
+        "about": "about 25 years after it came out.",
+        "again": "5 days after this version came out.",
+    }
+    for song, text in sentences.items():
+        page.goto(f"{address}/song?id={song}")
+        expect(page.locator(".age")).to_have_text(f"First played on Spotify {text}")
+    page.goto(f"{address}/song?id=unknown")
+    expect(page.locator("h1")).to_have_text("Song unknown")
+    expect(page.locator(".age")).to_have_count(0)
+
+
+def test_no_column_without_release_dates(page, other_site):
+    page.goto(f"{other_site(plays('a', 1, 9))}/songs")
+    expect(page.locator(".music tbody tr")).to_have_count(1)
+    expect(page.locator(".music .after")).to_have_count(0)
+    expect(page.get_by_label("Sort by").locator("option", has_text="After release")).to_have_count(0)
+
+
 def test_the_soundtrack(page, address):
     page.goto(address)
     covers = page.locator(".soundtrack a")

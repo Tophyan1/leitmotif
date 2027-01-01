@@ -40,9 +40,19 @@ export function Missing({ missing: { songs, all_songs, artists } }) {
 }
 
 /** Covers in rows; the first two larger unless `even`. */
-export const SongWall = ({ songs, even }) => html`<ol class=${even ? "wall even" : "wall"}>${songs.map((song) => html`<li key=${song.uri}>
+const amount = ({ amount, unit, about }) => `${about ? "about " : ""}${count(amount, unit)}`;
+/** How old a song was when you first played it: for a column, below a cover, and as a sentence. */
+export const shortAge = (age) => (!age ? "–" : age.amount ? amount(age) : `same ${age.unit}`);
+const thenAge = (age) => (age.reissue ? (age.amount ? `${amount(age)} after this version` : `this version out that same ${age.unit}`) : age.amount ? `then ${amount(age)} old` : `out that same ${age.unit}`);
+export const ageSentence = (age) => {
+  const out = `${age.reissue ? "this version" : "it"} came out`;
+  return `First played on Spotify ${age.amount ? `${amount(age)} after ${out}` : `the ${age.unit} ${out}`}.`;
+};
+
+/** With `ages`, how old each song was when you first played it, where that is known, instead of its plays. */
+export const SongWall = ({ songs, even, ages }) => html`<ol class=${even ? "wall even" : "wall"}>${songs.map((song) => html`<li key=${song.uri}>
   <${SongLink} uri=${song.uri}><${Picture} src=${song.cover} /><b>${song.name}</b><//>
-  <span><${By} song=${song} /></span><span>${count(song.plays, "play")}</span></li>`)}</ol>`;
+  <span><${By} song=${song} /></span><span>${ages && song.age ? thenAge(song.age) : count(song.plays, "play")}</span></li>`)}</ol>`;
 
 export const SongList = ({ songs }) => html`<ol class="list">${songs.map((song, i) => html`<li key=${song.uri}>
   <span class="rank">${i + 1}</span><${Picture} src=${song.cover} />

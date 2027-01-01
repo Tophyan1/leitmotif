@@ -29,6 +29,7 @@ from leitmotif.scoring import play_weights
 from leitmotif.web.library import Library
 
 FIRST, LAST = dt.date(2019, 2, 4), dt.date(2025, 11, 30)
+NEWER = 2017  # songs from this year on get a day they came out, older ones only a year
 MADE = 4  # so many playlists look as if they were made already
 
 # Genre -> its artists
@@ -84,6 +85,16 @@ def songs(random: np.random.Generator) -> dict[str, list[Song]]:
                     }
                 )
     return found
+
+
+def date_releases(random: np.random.Generator, catalogue: dict[str, list[Song]], records: list[dict[str, Any]]) -> None:
+    """Gives the newer songs a day they came out, not after their first play, so that some were found at once."""
+    first: dict[str, str] = {}
+    for record in records:
+        first.setdefault(record["spotify_track_uri"], record["ts"])
+    for song in (song for found in catalogue.values() for song in found if int(song["released"]) >= NEWER):
+        heard = dt.datetime.fromisoformat(first.get(f"spotify:track:{song['id']}", f"{FIRST}"))
+        song["released"] = f"{heard - dt.timedelta(days=int(random.exponential(1) ** 3 * 60)):%Y-%m-%d}"
 
 
 def listening(random: np.random.Generator, catalogue: dict[str, list[Song]]) -> list[dict[str, Any]]:
@@ -211,9 +222,11 @@ def demo_library() -> Iterator[Library]:
         folder = Path(made)
         random = np.random.default_rng(7)
         catalogue = songs(random)
-        fill_cache(folder / "cache", catalogue)
         export = folder / "Streaming_History_Audio_0.json"
-        export.write_text(json.dumps(listening(random, catalogue)), encoding="utf-8")
+        records = listening(random, catalogue)
+        export.write_text(json.dumps(records), encoding="utf-8")
+        date_releases(random, catalogue, records)
+        fill_cache(folder / "cache", catalogue)
         usual = metadata.cache_folder()
         setattr(metadata, "CACHE_DIR", folder / "cache")  # noqa: B010
         try:

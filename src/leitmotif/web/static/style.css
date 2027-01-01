@@ -108,6 +108,7 @@ h1.long { font-size: clamp(36px, 5.2vw, 76px); }
 .switch [aria-pressed="true"] { background: #fff; color: #111; font-weight: 600; }
 
 .by { font-size: 22px; }
+.age { font-size: 19px; margin-top: 6px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 24px; }
 .button { display: inline-block; padding: 8px 20px; border: 1px solid currentColor; border-radius: 99px; text-decoration: none; }
 .button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
@@ -236,9 +237,10 @@ main > section { padding: 44px var(--gutter) 8px; }
 .shape path, .total path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .amount { display: block; height: 4px; margin: 2px 0 0 auto; background: var(--accent); border-radius: 2px; }
 .music .rank { width: 56px; color: var(--muted); }
-.music .artist { width: 24%; text-align: left; }
+.music .artist { width: 20%; text-align: left; }
 .music :is(.plays, .hours, .songs) { width: 90px; }
-.music :is(.first, .last) { width: 128px; }
+.music :is(.first, .last) { width: 116px; }
+.music .after { width: 120px; padding-right: 0; }
 .music .name { text-align: left; white-space: normal; }
 .music tbody .name > span { display: flex; gap: 12px; align-items: center; font-weight: 600; overflow-wrap: anywhere; }
 .music .picture { flex: 0 0 44px; width: 44px; }
@@ -620,6 +622,8 @@ footer { padding: 24px var(--gutter) 64px; max-width: 80ch; font-size: 14px; col
   .music .rank { width: 40px; }
   .music :is(.plays, .hours, .songs) { width: 58px; padding-right: 0; }
   .music .songs { display: none; }
+  .music:not(.by-age) .after, .by-age .hours { display: none; } /* there is room for one of them */
+  .music .after { width: 108px; }
   .wall.even { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .over-eras .band span { display: none; }
   .versions :is(th, td) { padding-right: 8px; }

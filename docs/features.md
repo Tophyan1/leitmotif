@@ -24,6 +24,8 @@ on this page show an invented listener: the artists, songs, plays and covers are
 - **Calendar and single days:** *what did I play that day?* Every day is a square, darker for more music. Press one to see
   that day song by song, with its sessions.
 - **This week in other years:** *what was I playing at this time of year?* The song you played most in this week of each earlier year.
+- **After release** 🔑: *was I there when it came out?* How long after its release you first played a song on Spotify: on its page, in the
+  list of songs, and for the songs first played in a period. Remasters and compilations are called "this version", if labelled as such.
 - **Songs and artists:** *how long has this been a favourite?* Lists of everything you played, to sort and filter. Each song and
   artist you played a few times has a page: plays per month, its best 90 days, when it reached 10, 50 or 100 plays, and its share of each era.
 - **Search:** finds a song or artist, whatever the accents or capitals.

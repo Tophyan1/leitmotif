@@ -219,6 +219,7 @@ def _songs(library: Library, table: pd.DataFrame) -> list[SongRow]:
             hours=round(r.hours, 2),
             first=f"{r.first:%Y-%m-%d}",
             last=f"{r.last:%Y-%m-%d}",
+            age=library.first_ages.get(r.spotify_track_uri),
         )
         for r in rows
     ]
