@@ -16,8 +16,10 @@ import requests
 import uvicorn
 from playwright.sync_api import Error, expect, sync_playwright
 
-from leitmotif import eras
+from leitmotif import eras, metadata
+from leitmotif.demo import demo_library
 from leitmotif.lookup import _PLAIN_LETTERS, plain
+from leitmotif.paths import DATA_DIR
 from leitmotif.playlists.registry import RegisteredPlaylist, era_source, save_registry
 from leitmotif.web.app import create_app
 from leitmotif.web.library import Library
@@ -1430,3 +1432,35 @@ def test_an_update_that_stops_partway_asks_for_a_new_check(browser, obsessed, mo
     expect(page.get_by_role("button", name="Update")).to_be_visible()
     expect(alert).to_have_count(0)
     page.close()
+
+
+def test_the_demo(page, monkeypatch):
+    """Every page has something to show and says it is a demo; Spotify isn't asked, and `data/` stays as it is."""
+    monkeypatch.setattr(
+        "leitmotif.playlists.changing.spotify_client", lambda *a, **k: pytest.fail("The demo used the login")
+    )
+    monkeypatch.setattr("leitmotif.web.library.saved_picture", lambda url, file, size: file)  # all drawn already
+    before = {file: file.stat().st_mtime_ns for file in DATA_DIR.rglob("*")}
+    usual = metadata.cache_folder()
+    with demo_library() as library, running(library) as address:
+        made = metadata.cache_folder()
+        assert made != usual
+        for path in ["/", "/timeline", "/eras", "/songs", "/artists", "/habits", "/taste", "/compare?period=2024"]:
+            page.goto(address + path)
+            expect(page.get_by_text("Demo: an invented listener")).to_be_visible()
+            expect(page.locator("main section").first).to_be_visible()
+            page.wait_for_load_state("networkidle")
+        song = library.music["spotify_track_uri"].mode()[0].removeprefix("spotify:track:")
+        page.goto(f"{address}/song?id={song}")
+        expect(page.locator("main section").first).to_be_visible()
+        expect(page.get_by_role("link", name="Open in Spotify")).to_have_count(0)  # it isn't there
+        answer = requests.post(f"{address}/api/check?id=demo0", headers={"Origin": address}, timeout=30)
+        assert (answer.status_code, "This is a demo" in answer.json()["detail"]) == (503, True)
+        possible = next(one.entry for one in library.playlists.possible() if not one.made)
+        version = library.playlists.built(possible).version
+        query = {"id": possible.id, "version": version}
+        answer = requests.post(f"{address}/api/make", params=query, headers={"Origin": address}, timeout=30)
+        assert (answer.status_code, "This is a demo" in answer.json()["detail"]) == (503, True)
+    assert not made.exists()
+    assert metadata.cache_folder() == usual
+    assert {file: file.stat().st_mtime_ns for file in DATA_DIR.rglob("*")} == before

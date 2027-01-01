@@ -129,6 +129,8 @@ The owner is the main user, but the repo is public: anyone may clone it and run 
 - `first_run.py`: `check_setup`, `song_weights` and `song_genres` (go on with what's cached if Spotify can't be asked), `keep_eras` (never
   overwrites `data/detected-eras.toml`); used by the getting-started notebook.
 - `charts.py`: `heatmap`, `stacked_shares`, `share_lines`: SVG strings from those tables; shared colours and `svg_text`.
+- `demo.py`: `demo_library()`: the website's library with an invented listener, in a temporary folder, for `leitmotif --demo` and the
+  screenshots; points `metadata.CACHE_DIR` there until it ends. `demo_pictures.py` draws its covers and portraits, in styles per genre.
 - `files.py`: `write_text` replaces a file only once the new one is complete; use it for anything kept in `data/`. `reading(path)` around reading
   one that people edit (eras, registered playlists) raises `UnreadableFile`, which says what is wrong; the website shows its message.
 - `tomlio.py`: minimal TOML writer (`tomllib` only reads). `eras.save_eras` writes `Era`s with their `kind`.
@@ -149,7 +151,7 @@ Notebooks: `notebooks/getting_started.ipynb` (for a first run), `notebooks/stats
 
 Scripts (`scripts/`): standalone one-off checks, deliberately outside the package (no tests);
 `check_export_completeness.py` compares the export in use with older Extended / Account Data exports;
-`docs_screenshots.py` takes the pictures in `docs/images/` again, from an invented history: run it when a page in them looks different.
+`docs_screenshots.py` takes the pictures in `docs/images/` again, from the demo's invented history: run it when a page in them looks different.
 `docs/features.md` says what each feature is for: add new ones there.
 
 ## Data (git-ignored, personal)

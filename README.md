@@ -17,6 +17,19 @@ them, such as one playlist per era of your life. Everything runs locally, with y
 
 Not affiliated with or endorsed by Spotify.
 
+## Try it without your own data
+
+With [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+git clone https://github.com/Tophyan1/leitmotif.git
+cd leitmotif
+uv run leitmotif --demo
+```
+
+This opens the website with an invented listener: made-up artists, songs and covers. It needs no export and no Spotify app,
+and never asks Spotify anything. Stop it with Ctrl+C.
+
 ## Setup
 
 You need:

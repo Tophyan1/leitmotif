@@ -44,11 +44,17 @@ class Library:
     `music` has the plays with songs merged over the whole history (`songs.merge_releases`), so that a song is the same
     one in every period. On every page a play belongs to when it `started`. Nothing is fetched from
     Spotify's API; covers and pictures are downloaded when first shown, from the addresses in the metadata cache.
+    `demo` says that the history is invented (`leitmotif.demo`): every page says so, and playlists can't be changed.
     """
 
     def __init__(
-        self, history: pd.DataFrame, era_files: dict[str, Path] | None = None, playlists_file: Path | None = None
+        self,
+        history: pd.DataFrame,
+        era_files: dict[str, Path] | None = None,
+        playlists_file: Path | None = None,
+        demo: bool = False,
     ) -> None:
+        self.demo = demo
         self.music = merge_releases(history)
         if self.music.empty:
             raise ValueError("There is no music in this export")
@@ -81,6 +87,7 @@ class Library:
             self.era_files,
             registry,
             registry.with_name("playlist-checks.json"),
+            demo,
         )
         self._eras: dict[Path, tuple[int, list[Era]]] = {}
         self._results: dict[Hashable, Any] = {}

@@ -12,7 +12,7 @@ from threading import Lock
 import pandas as pd
 import spotipy
 
-from leitmotif.client import PROBLEMS, spotify_client
+from leitmotif.client import PROBLEMS, OnlyADemo, spotify_client
 from leitmotif.eras import load_eras, music_eras_only
 from leitmotif.periods import era_id
 from leitmotif.playlists.checking import PlaylistCheck, check_playlist, load_checks, now, save_check
@@ -76,7 +76,8 @@ class ProjectPlaylists:
 
     `music` has its songs merged (`songs.merge_releases`), with a weight for each play in `weights`; `song_of` gives all
     releases of a song the same URI. `era_files` are the files with eras by the name of their set, `registry_file` says
-    which playlists were made, and `checks_file` keeps the last check of each.
+    which playlists were made, and `checks_file` keeps the last check of each. In a `demo` those three
+    raise `OnlyADemo`, as the saved login is for a real account.
     """
 
     def __init__(
@@ -87,6 +88,7 @@ class ProjectPlaylists:
         era_files: dict[str, Path],
         registry_file: Path,
         checks_file: Path,
+        demo: bool = False,
     ) -> None:
         self._music = music
         self._weights = weights
@@ -94,6 +96,7 @@ class ProjectPlaylists:
         self._era_files = era_files
         self._registry_file = registry_file
         self._checks_file = checks_file
+        self._demo = demo
         self._built: dict[tuple[RegisteredPlaylist, int], Built] = {}
         self._own: set[str] = set()  # the IDs of the playlists in the account
         self._own_until = 0.0  # by `time.monotonic`
@@ -168,7 +171,7 @@ class ProjectPlaylists:
             raise ValueError(built.problem or "There are no songs for this playlist")
         with _asking:
             last = self.checks().get(playlist)
-            sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
+            sp = self._spotify()
             if self._is_own(sp, playlist):
                 check = check_playlist(sp, playlist, built.uris, self._music, self._song_of)
                 if last and last.public:
@@ -193,7 +196,7 @@ class ProjectPlaylists:
                 raise ValueError("This isn't the last check any more. Check again to see what would change now")
             if last.found == last.wanted:
                 raise ValueError("The playlist is up to date already")
-            sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
+            sp = self._spotify()
             self._own_until = 0.0  # ask again: it may just have been deleted
             there = playlist_items(sp, playlist, only_tracks=False) if self._is_own(sp, playlist) else None
             if there is None or there["spotify_track_uri"].tolist() != last.found:
@@ -233,7 +236,7 @@ class ProjectPlaylists:
             built = self.built(one.entry)
             if not built.uris or built.version != version:
                 raise ValueError("It would have other songs by now. Reload the page to see them")
-            sp = spotify_client(PLAYLIST_SCOPE, saved_login=True)
+            sp = self._spotify()
             wanted = playable_releases(sp, built.uris, self._music)
             made = create_registered_playlist(
                 sp,
@@ -252,6 +255,11 @@ class ProjectPlaylists:
             with suppress(OSError):  # the playlist is there and registered; it only counts as not checked yet
                 save_check(made.id, done, self._checks_file)
         return made
+
+    def _spotify(self) -> spotipy.Spotify:
+        if self._demo:
+            raise OnlyADemo
+        return spotify_client(PLAYLIST_SCOPE, saved_login=True)
 
     def _is_own(self, sp: spotipy.Spotify, playlist: str) -> bool:
         """Whether the playlist is in the account. Spotify still answers for deleted ones, but no longer lists them."""

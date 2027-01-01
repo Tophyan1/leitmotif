@@ -1,4 +1,5 @@
 import zipfile
+from contextlib import nullcontext
 from functools import partial
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -11,6 +12,7 @@ from leitmotif.client import NoSpotifyApp, RateLimited
 from leitmotif.eras import save_eras
 from leitmotif.new_export import ExportError, era_changes, import_export
 from leitmotif.web import __main__ as web_command
+from leitmotif.web.library import Library
 
 from .conftest import RECORDS, era, play, write_export
 
@@ -275,6 +277,22 @@ def test_era_changes():
         'new:   2024-10-01 to 2025-01-01, for example "Metal Autumn"',
         "new:   2025-01-01 to 2025-04-01",
     ]
+
+
+def test_the_demo_command(monkeypatch, history, capsys):
+    """It serves the invented library without looking for an export, and never together with `--update`."""
+    served = []
+    monkeypatch.setattr(web_command, "demo_library", lambda: nullcontext(Library(history, {}, demo=True)))
+    monkeypatch.setattr(web_command, "history_files", lambda: pytest.fail("The demo looked for an export"))
+    monkeypatch.setattr(web_command, "in_use", lambda port: False)
+    monkeypatch.setattr(web_command, "prepare", lambda library, closing: None)
+    monkeypatch.setattr(web_command.uvicorn, "run", lambda app, **options: served.append(options["port"]))
+    web_command.main(["--demo", "--no-browser", "--port", "8799"])
+    assert served == [8799]
+    assert "The demo is at http://127.0.0.1:8799/" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        web_command.main(["--demo", "--update"])
+    assert "--demo never asks Spotify" in capsys.readouterr().err
 
 
 def test_the_short_commands_exist():
