@@ -46,7 +46,7 @@ def life_in_songs(
         ranking = ranking[ranking["weighted"] > 0].assign(era=era.name)
         ranking["song"] = ranking["spotify_track_uri"].map(song_of)
         best = best_windows(filter_by_date(music, era.start, era.end))["start"]
-        waiting.append(list(ranking.assign(start=ranking["song"].map(best)).itertuples()))
+        waiting.append(list(ranking.assign(start=best.reindex(ranking["song"]).array).itertuples()))
 
     chosen: list[list[Any]] = [[] for _ in eras]
     songs: set[str] = set()
