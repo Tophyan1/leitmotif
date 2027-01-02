@@ -44,9 +44,12 @@ You need:
 
 - [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/)
 - your Extended streaming history
-- **your own Spotify app: highly recommended.** It's free, but needs Spotify Premium. Much of this project builds on it: playlists,
-  covers and artist pictures, genres, the age of your music, and song lengths, which make eras and skips more exact. Without
-  one you still get the other statistics, less exact eras and a plainer website.
+- **your own Spotify developer app: highly recommended.** You register it on
+  [Spotify for Developers](https://developer.spotify.com/dashboard), and its client ID and secret let this project look up
+  songs and artists in Spotify's API and create playlists in your account. It's free, takes a few minutes and needs Spotify
+  Premium; the getting-started notebook walks you through it. Much of this project builds on it: playlists, covers and
+  artist pictures, genres, the age of your music, and song lengths, which make eras and skips more exact. Without one you
+  still get the other statistics, less exact eras and a plainer website.
 
 1. **Request your export now:** Spotify → Account → Privacy settings → **Extended streaming history** (not "Account data").
    It can take days to weeks, and you get an email when it's ready.
